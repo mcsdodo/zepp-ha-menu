@@ -17,7 +17,9 @@ The script writes (SPEC.md, "Row icons"):
   - ha-app/tools/MDI-LICENSE.txt               the license of the MDI package.
 
 MDI puts its icons at U+F0001 and up, above U+FFFF. --pua moves them to U+E000 and up, in
-the order of the names, if the watch cannot draw the MDI code points (SPEC.md, open question 5).
+the order of the names. The app needs --pua: on the watch, the system emoji font has its own
+glyphs at the MDI code points, and it wins over the font of the app (found 2026-12-02: the
+garage row showed a handshake emoji, the car row a wine glass).
 
 Needs fontTools. Do not edit the output files by hand: run this script again.
 """
@@ -27,11 +29,15 @@ import sys
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
 
 VERSION = '7.4.47'
 TAG = 'Home Automation'
 # Icons that the rules of shared/icons.js give and that are not in TAG.
 EXTRA = ['car', 'circle-small']
+# The icons of the rules (shared/icons.js ROW_ICONS). The watch keeps their code points
+# (ROW_GLYPHS) for a menu of an older app version in its cache (shared/assets.js).
+RULE_ICONS = ['garage', 'car', 'door', 'television', 'desktop-tower', 'lightbulb', 'circle-small']
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
@@ -77,6 +83,13 @@ def main():
         for t in font['cmap'].tables:
             t.cmap = dict(new)
         font['cmap'].tables = [t for t in font['cmap'].tables if t.format in (4, 12)]
+        # All code points are below U+FFFF now: add the usual BMP table (platform 3,
+        # encoding 1, format 4), for a font engine that reads only that one.
+        if not any(t.format == 4 for t in font['cmap'].tables):
+            bmp = CmapSubtable.newSubtable(4)
+            bmp.platformID, bmp.platEncID, bmp.language = 3, 1, 0
+            bmp.cmap = dict(new)
+            font['cmap'].tables.insert(0, bmp)
     else:
         glyphs = {n: by_name[n] for n in names}
     missing = [n for n in names if (by_name[n] if not pua else glyphs[n]) not in font.getBestCmap()]
@@ -96,6 +109,12 @@ def main():
         'export const MDI_GLYPHS = {',
     ]
     lines += ["  '%s': 0x%x," % (n, glyphs[n]) for n in names]
+    lines[-1] = lines[-1].rstrip(',')
+    lines += ['}', '',
+              '// The code points of the icons of the rules, for the watch (shared/assets.js). A',
+              '// separate export, so that the watch pages do not get MDI_GLYPHS.',
+              'export const ROW_GLYPHS = {']
+    lines += ["  '%s': 0x%x," % (n, glyphs[n]) for n in RULE_ICONS]
     lines[-1] = lines[-1].rstrip(',')
     lines += ['}', '']
     open(OUT_JS, 'w', encoding='utf-8').write('\n'.join(lines))

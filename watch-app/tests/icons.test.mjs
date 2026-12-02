@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 
 import { rowIcon, ROW_ICONS, DEFAULT_ICON, glyphOf, iconFromHa } from '../app/shared/icons.js'
 import { MDI_GLYPHS } from '../app/shared/mdi-glyphs.js'
+const G = MDI_GLYPHS
 import { parseMenu } from '../app/shared/menu.js'
 import { FIXTURE_MENU } from './mock_ha.mjs'
 
@@ -55,6 +56,6 @@ test('iconFromHa: only an mdi: icon of the font', () => {
   assert.equal(iconFromHa(null), null)
   assert.equal(iconFromHa(undefined), null)
   assert.equal(iconFromHa('mdi:constructor'), null, 'no prototype keys')
-  assert.equal(glyphOf('garage'), 0xf06d9)
+  assert.equal(glyphOf('garage'), G.garage)
   assert.equal(glyphOf('toString'), null)
 })

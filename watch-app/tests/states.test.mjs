@@ -7,6 +7,7 @@ import { buildStateTemplate, parseStateResult, decorateStates, stateSources } fr
 import { createRequestHandler } from '../app/shared/side-handler.js'
 import { startMockHa, FIXTURE_MENU } from './mock_ha.mjs'
 import { makeZeppFetch } from './zepp_fetch.mjs'
+import { MDI_GLYPHS as G } from '../app/shared/mdi-glyphs.js'
 
 const fixtureText = readFileSync(FIXTURE_MENU, 'utf8')
 const menu = parseMenu(fixtureText)
@@ -114,13 +115,13 @@ test('MENU: one GET of the menu and one POST /api/template, the items carry the 
   assert.equal(renders[0], buildStateTemplate(menu).template)
   assert.equal(answerMenu.error, undefined)
   assert.deepEqual(answerMenu.items[0], {
-    path: '0', name: 'Garáž', type: 'template', icon: 'garage', glyph: 0xf06d9, action: true, state: 'zatvorená', color: 'ok', lead: 'lock'
+    path: '0', name: 'Garáž', type: 'template', icon: 'garage', glyph: G.garage, action: true, state: 'zatvorená', color: 'ok', lead: 'lock'
   })
   assert.deepEqual(answerMenu.items[2], {
-    path: '2', name: 'Front door', type: 'tap', icon: 'door', glyph: 0xf081a, action: true, confirm: 'Open the front door?'
+    path: '2', name: 'Front door', type: 'tap', icon: 'door', glyph: G.door, action: true, confirm: 'Open the front door?'
   })
   assert.deepEqual(answerMenu.items[4].items[2], {
-    path: '4/2', name: 'left wall', type: 'toggle', icon: 'lightbulb', glyph: 0xf0335, action: true, state: 'on', on: true
+    path: '4/2', name: 'left wall', type: 'toggle', icon: 'lightbulb', glyph: G.lightbulb, action: true, state: 'on', on: true
   })
   assert.deepEqual(JSON.parse(JSON.stringify(answerMenu)), answerMenu)
   assert.ok(!mock.calls.some((c) => c.path.startsWith('/api/services/')), 'no service call')
@@ -185,8 +186,8 @@ test('decorateStates: an MDI icon of the font replaces the icon of the rules; ot
   result['2#icon'] = 'mdi:door-open'
   result['4/0#icon'] = null
   const st = decorateStates(menu, result)
-  assert.deepEqual(st['0'], { state: 'zatvorená', color: 'ok', lead: 'lock', icon: 'garage-open', glyph: 0xf06da })
+  assert.deepEqual(st['0'], { state: 'zatvorená', color: 'ok', lead: 'lock', icon: 'garage-open', glyph: G['garage-open'] })
   assert.equal(st['1'].icon, undefined)
-  assert.deepEqual(st['2'], { icon: 'door-open', glyph: 0xf081c }, 'a tap item gets a record with the icon only')
+  assert.deepEqual(st['2'], { icon: 'door-open', glyph: G['door-open'] }, 'a tap item gets a record with the icon only')
   assert.deepEqual(st['4/0'], { state: 'on', on: true })
 })

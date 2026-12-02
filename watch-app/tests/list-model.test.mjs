@@ -6,6 +6,7 @@ import { buildScreen, applyStates, screenShape, rowFor, ROW_KINDS } from '../app
 import { parseMenu, toWatchMenu } from '../app/shared/menu.js'
 import { decorateStates, parseStateResult } from '../app/shared/states.js'
 import { FIXTURE_MENU } from './mock_ha.mjs'
+import { MDI_GLYPHS as G } from '../app/shared/mdi-glyphs.js'
 
 const menu = parseMenu(readFileSync(FIXTURE_MENU, 'utf8'))
 // The sample states of spec/screens.json: garage closed, car locked,
@@ -32,7 +33,7 @@ test('home screen: the rows of screens.json "home"', () => {
   ])
   assert.deepEqual(screen.rows.map((r) => r.kind), ['item', 'item', 'item', 'item', 'group'])
   assert.deepEqual(screen.rows.map((r) => r.iconTone), ['ok', 'ok', 'plain', 'plain', 'on'])
-  assert.deepEqual(screen.rows.map((r) => r.glyph), [0xf06d9, 0xf010b, 0xf081a, 0xf0502, 0xf0335])
+  assert.deepEqual(screen.rows.map((r) => r.glyph), [G.garage, G.car, G.door, G.television, G.lightbulb])
 })
 
 test('group screen: the rows of screens.json "group"', () => {
