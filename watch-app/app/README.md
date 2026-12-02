@@ -17,7 +17,7 @@ The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3
 | [app-side/index.js](./app-side/index.js) | Side Service | Answers the watch requests. All HTTP calls to HA. |
 | [setting/index.js](./setting/index.js) | Settings App | HA address, second HA address, token, menu address (labels of screens.json "settings"), the Test button and its result. The token field never shows the token: its value is empty and the placeholder shows the first 10 characters and "... (skrytý)". An empty field keeps the stored token. |
 | [shared/](./shared/) | all | Pure logic, plain ES modules, no `@zos` imports. Node tests run it. |
-| [assets/default.r/icon.png](./assets/default.r/icon.png) | all | App icon. |
+| [assets/default.r/icon.png](./assets/default.r/icon.png) | all | App icon: the Home Assistant logo, white on `#18bcf2`. [../tools/make_app_icon.py](../tools/make_app_icon.py) makes it. Do not edit it by hand. |
 | [assets/default.r/icons/](./assets/default.r/icons/) | Device App | Row icons (also the black icons of a confirm row), lead icons, toggle pills, check and x, `>` and `<`. [../tools/make_icons.py](../tools/make_icons.py) makes them from the shapes of the spec page. Do not edit them by hand. |
 
 [shared/](./shared/):

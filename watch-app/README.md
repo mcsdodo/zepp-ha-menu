@@ -15,6 +15,7 @@ A Zepp OS mini app (`appType: app`). It shows the Home Assistant menu of the Gar
 | [app/](./app/) | **The app**: the Zeus project (Device App, Side Service, Settings App). Layout, messages, timeouts, build, test and simulator steps: [app/README.md](./app/README.md). | Yes |
 | [tests/](./tests/) | Node tests, the local mock of HA, and the fake HA for the simulator (`sim_mock.mjs`). | Yes |
 | [tools/make_icons.py](./tools/make_icons.py) | Makes the icon PNGs of the app from the shapes of the spec page. | Yes |
+| [tools/make_app_icon.py](./tools/make_app_icon.py) | Makes the app icon: the Home Assistant logo (Material Design Icons) on the HA blue. | Yes |
 
 ## Common jobs
 
