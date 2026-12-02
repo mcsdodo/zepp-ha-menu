@@ -3,10 +3,17 @@
 //
 //   node ha-app/tests/sim_mock.mjs [port] [token]
 //
-// It listens on 127.0.0.1 only. The simulator on the Windows PC reaches it
-// through the SSH tunnel: add "-L 8123:127.0.0.1:8123" to the ssh command.
-// Then set the HA address in the Settings App to http://127.0.0.1:8123 and
-// the token to the one given here (default "sim-token").
+// The Side Service of the simulator cannot reach the Windows PC at
+// 127.0.0.1 (found 2026-12-02: its fetch hangs, so MENU gets no answer and
+// the watch shows "Bez odpovede" or "Telefón nedostupný"). So listen on the
+// LAN address of the VM:
+//   HOST=0.0.0.0 node ha-app/tests/sim_mock.mjs 8123
+// open the port for the Windows PC only (remove the rule after the test):
+//   ufw allow from 192.0.2.10 to any port 8123 proto tcp
+// and set the HA address in the Settings App Simulator to
+// http://192.0.2.20:8123, the token to the one given here (default
+// "sim-token"). Each request is printed, so the VM sees what the Side
+// Service does.
 //
 // It serves the fixture menu.json, answers POST /api/template with the
 // sample states below (all paths every time), and changes the states on a
@@ -16,6 +23,8 @@ import { startMockHa } from './mock_ha.mjs'
 
 const port = Number(process.argv[2] || 8123)
 const token = process.argv[3] || 'sim-token'
+// HOST=0.0.0.0 also listens on the LAN address of the VM.
+const host = process.env.HOST || '127.0.0.1'
 
 const s = {
   garage: 'closed',
@@ -49,5 +58,5 @@ function service(domain, name, data) {
   return []
 }
 
-const mock = await startMockHa({ port, token, template: render, service })
+const mock = await startMockHa({ port, token, template: render, service, printAll: true, host })
 console.log('fake HA on ' + mock.url + ', token "' + token + '" (a test value, not the HA token)')

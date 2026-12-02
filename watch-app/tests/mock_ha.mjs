@@ -41,6 +41,7 @@ export async function startMockHa(opts = {}) {
         body: body || null
       }
       calls.push(call)
+      if (opts.printAll) console.log(new Date().toISOString() + ' ' + req.method + ' ' + req.url)
 
       const send = (status, payload, type = 'application/json') => {
         res.writeHead(status, { 'Content-Type': type })
@@ -86,7 +87,7 @@ export async function startMockHa(opts = {}) {
     })
   })
 
-  await new Promise((resolve) => server.listen(opts.port ?? 0, '127.0.0.1', resolve))
+  await new Promise((resolve) => server.listen(opts.port ?? 0, opts.host ?? '127.0.0.1', resolve))
   const { port } = server.address()
 
   return {
