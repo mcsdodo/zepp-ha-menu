@@ -184,10 +184,13 @@ export function createRowActions(opts) {
   }
 
   // row: a row of list-model.js. source: 'touch' | 'key'.
+  // blocked: a red strip shows (link.js): every call fails, so the tap sends
+  // nothing. It buzzes, cancels a confirm and returns 'blocked'; the page
+  // blinks the strip. A group row still opens: that sends nothing.
   // Returns what happened: 'ignored' (a touch after a drag), 'open',
-  // 'none' (the row has no action), 'busy' (the row is sending),
+  // 'blocked', 'none' (the row has no action), 'busy' (the row is sending),
   // 'armed', 'early' (second tap before CONFIRM_GAP_MS), 'sent'.
-  function tap(row, source) {
+  function tap(row, source, blocked) {
     if (dead || !row) return 'ignored'
     const now = timers.now()
     // The 3 s end counts by the clock too, not only by the timer: a late
@@ -195,8 +198,9 @@ export function createRowActions(opts) {
     if (confirm && now - confirm.at >= CONFIRM_MS) cancelConfirm()
     if (source === 'touch' && now - scroll.lastDragAt < DRAG_TAP_GUARD_MS) return 'ignored'
     buzz('tap')
-    if (confirm && confirm.path !== row.path) cancelConfirm()
+    if (confirm && (blocked || confirm.path !== row.path)) cancelConfirm()
     if (row.action === 'open') return 'open'
+    if (blocked) return 'blocked'
     if (row.action !== 'call') return 'none'
     const e = calls.get(row.path)
     if (e && e.phase === PHASES.sending) return 'busy'
@@ -355,9 +359,11 @@ export function countdownOf(left, total) {
   return { seconds: Math.max(1, Math.ceil(l / 1000)), start: -90, end: -90 + Math.round((360 * l) / t) }
 }
 
-// The spinner of a sending row: an arc of 270 degrees that turns once a second.
+// The spinner of a sending row: an arc of 270 degrees that turns once a
+// second. span: the arc length in degrees (the first start screen uses 110,
+// as spec_page.py draws it).
 export const SPIN_TURN_MS = 1000
-export function spinAngles(now) {
+export function spinAngles(now, span) {
   const a = Math.round(((now % SPIN_TURN_MS) / SPIN_TURN_MS) * 360)
-  return { start: a, end: a + 270 }
+  return { start: a, end: a + (typeof span === 'number' ? span : 270) }
 }

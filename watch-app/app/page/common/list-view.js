@@ -12,6 +12,10 @@ import {
   ROW_PARTS,
   RING,
   RESULT_BORDER,
+  STRIP,
+  LOADING,
+  DIM_ALPHA,
+  headLayout,
   rowTop,
   contentHeight,
   scrollForRow
@@ -19,6 +23,7 @@ import {
 import { rowIconSrc, leadSrc, rightSrc, BACK_SRC } from '../../shared/assets.js'
 import { screenShape } from '../../shared/list-model.js'
 import { countdownOf, spinAngles } from '../../shared/row-actions.js'
+import { TEXTS } from '../../shared/texts.js'
 
 // Colors of spec/screens.json and tools/spec_page.py (black background,
 // the accent #ff9933 for "on" and for the focus ring).
@@ -50,9 +55,32 @@ function passTouch(w) {
   return w
 }
 
-// The list screen: a title (with a back button on a group screen), a note
-// line for errors, a status text for an empty screen, and a VIEW_CONTAINER
-// with one BUTTON per row. The page gives the rows (shared/list-model.js).
+// The last resort when the view cannot be made: a red text in the middle of
+// the screen, so the screen is not black (research.md: AmazHA 0.12.7).
+export function showFatal(text) {
+  try {
+    hmUI.createWidget(hmUI.widget.TEXT, {
+      x: px(60),
+      y: px(150),
+      w: px(360),
+      h: px(180),
+      color: COLORS.error,
+      text_size: px(24),
+      align_h: hmUI.align.CENTER_H,
+      align_v: hmUI.align.CENTER_V,
+      text_style: hmUI.text_style.WRAP,
+      text: text
+    })
+  } catch (e) {
+    // nothing more to do
+  }
+}
+
+// The list screen: a title (with a back button on a group screen), a red
+// strip, a note line (age, loading, errors), a status text for an empty
+// screen, the first start spinner, and a VIEW_CONTAINER with one BUTTON per
+// row. The page gives the rows (shared/list-model.js) and the head
+// (shared/link.js headOf).
 //
 // opts: { back: bool, onBack(), onRowTap(index), onScroll(yoffset) }
 export function createListView(opts) {
@@ -64,8 +92,17 @@ export function createListView(opts) {
     children: [], // every widget in the container, to delete them one by one
     rows: [], // per row: { row, widgets: { icon, name, sub, lead, right } }
     ring: null,
+    focusIndex: -1,
     shape: '',
     posY: 0, // the container pos_y: 0, or negative when the list scrolled down
+    layout: headLayout(false), // noteY, listY, listH: they move with the strip
+    hasStrip: false,
+    stripKey: '',
+    noteKey: '',
+    dim: false,
+    lastRows: [],
+    made: 0, // widgets made in the container (to see a new widget over a dim cover)
+    loading: null, // { track, arc, text } of the first start screen
     dead: false
   }
 
@@ -128,6 +165,34 @@ export function createListView(opts) {
     text_style: hmUI.text_style.WRAP,
     text: ''
   })
+  // The red strip (screens.json "offline"), hidden until there is a reason.
+  v.stripBg = passTouch(
+    hmUI.createWidget(hmUI.widget.FILL_RECT, {
+      x: px(STRIP.x),
+      y: px(STRIP.y),
+      w: px(STRIP.w),
+      h: px(STRIP.h),
+      radius: px(STRIP.radius),
+      color: STRIP.color
+    })
+  )
+  v.stripText = passTouch(
+    hmUI.createWidget(hmUI.widget.TEXT, {
+      x: px(STRIP.x + 8),
+      y: px(STRIP.y),
+      w: px(STRIP.w - 16),
+      h: px(STRIP.h),
+      color: COLORS.text,
+      text_size: px(STRIP.size),
+      align_h: hmUI.align.CENTER_H,
+      align_v: hmUI.align.CENTER_V,
+      text_style: hmUI.text_style.ELLIPSIS,
+      text: ''
+    })
+  )
+  v.stripBg.setProperty(hmUI.prop.VISIBLE, false)
+  v.stripText.setProperty(hmUI.prop.VISIBLE, false)
+  v.stripShown = false
 
   function setText(w, text) {
     if (w) w.setProperty(hmUI.prop.TEXT, text || '')
@@ -144,6 +209,7 @@ export function createListView(opts) {
     v.children = []
     v.rows = []
     v.ring = null
+    v.focusIndex = -1
     if (v.container) {
       try {
         hmUI.deleteWidget(v.container)
@@ -159,7 +225,29 @@ export function createListView(opts) {
   function child(type, props, touch) {
     const w = v.container.createWidget(type, props)
     v.children.push(w)
+    v.made += 1
     return touch ? w : passTouch(w)
+  }
+
+  // The dim cover of a row: a black FILL_RECT with alpha over the row. It is
+  // made last, so it lies over the icon and the texts. A widget made later
+  // (a new icon, a spinner) lies over it, so drawRowParts makes it again.
+  function setDimCover(entry, i, on) {
+    if (entry.dimW) {
+      removeChild(entry.dimW)
+      entry.dimW = null
+    }
+    if (!on) return
+    const top = rowTop(i)
+    entry.dimW = child(hmUI.widget.FILL_RECT, {
+      x: px(ROW.x),
+      y: px(top),
+      w: px(ROW.w),
+      h: px(ROW.h),
+      radius: px(ROW.radius),
+      color: COLORS.bg,
+      alpha: DIM_ALPHA
+    })
   }
 
   function removeChild(w) {
@@ -283,6 +371,12 @@ export function createListView(opts) {
   // row: a row of list-model.js, or a row of row-actions.js displayRow()
   // (with style, ring, spin). now: the time for the spinner.
   function drawRowParts(entry, row, i, now) {
+    const made = v.made
+    drawRowInner(entry, row, i, now)
+    if (entry.dimW && v.made !== made) setDimCover(entry, i, true)
+  }
+
+  function drawRowInner(entry, row, i, now) {
     const top = rowTop(i)
     const rx = ROW.x
     const P = ROW_PARTS
@@ -350,11 +444,12 @@ export function createListView(opts) {
   function buildRows(rows, now) {
     deleteContainer()
     if (!rows.length) return
+    v.lastRows = rows
     v.container = hmUI.createWidget(hmUI.widget.VIEW_CONTAINER, {
       x: px(LIST.x),
-      y: px(LIST.y),
+      y: px(v.layout.listY),
       w: px(LIST.w),
-      h: px(LIST.h),
+      h: px(v.layout.listH),
       scroll_enable: 1,
       pos_y: 0,
       // yoffset (API_LEVEL 3.0): the scroll position, in the pos_y sign
@@ -401,9 +496,11 @@ export function createListView(opts) {
         border: border,
         widgets: {},
         srcs: {},
-        keys: { fillOn: false, borderOn: false }
+        keys: { fillOn: false, borderOn: false },
+        dimW: null
       }
       drawRowParts(entry, row, i, now)
+      setDimCover(entry, i, v.dim)
       v.rows.push(entry)
     })
     // Room under the last row, so that the last row can scroll up to the
@@ -415,22 +512,157 @@ export function createListView(opts) {
     }
   }
 
+  // The ring on row index, and the scroll that puts the row in the middle.
+  function focus(index) {
+    if (!v.container) return
+    if (index < 0 || index >= v.rows.length) {
+      removeChild(v.ring)
+      v.ring = null
+      v.focusIndex = -1
+      return
+    }
+    v.focusIndex = index
+    const props = { x: px(ROW.x), y: px(rowTop(index)), w: px(ROW.w), h: px(ROW.h) }
+    if (!v.ring) {
+      v.ring = child(
+        hmUI.widget.STROKE_RECT,
+        Object.assign({ color: COLORS.accent, line_width: px(RING.lineWidth), radius: px(ROW.radius) }, props)
+      )
+    } else {
+      v.ring.setProperty(hmUI.prop.MORE, props)
+    }
+    const posY = -px(scrollForRow(index, v.rows.length, v.layout.listY))
+    if (posY !== v.posY) {
+      v.posY = posY
+      v.container.setProperty(hmUI.prop.MORE, { pos_y: posY })
+    }
+  }
+
+  function setNote(text, isError) {
+    if (!v.note) return
+    const props = {
+      x: px(NOTE.x),
+      y: px(v.layout.noteY),
+      w: px(NOTE.w),
+      h: px(NOTE.h),
+      color: isError ? COLORS.error : COLORS.note,
+      text: text || ''
+    }
+    const k = JSON.stringify(props)
+    if (k === v.noteKey) return
+    v.noteKey = k
+    v.note.setProperty(hmUI.prop.MORE, props)
+  }
+
+  // The strip moves the note line and the list down. The list cannot move
+  // (setting y of a VIEW_CONTAINER is not verified), so it is built again
+  // with the same rows; the ring comes back on the same row.
+  function relayout(strip, now) {
+    if (strip === v.hasStrip) return
+    v.hasStrip = strip
+    v.layout = headLayout(strip)
+    if (!v.container) return
+    const ring = v.focusIndex
+    const shape = v.shape
+    buildRows(v.lastRows, now || 0)
+    v.shape = shape
+    if (ring >= 0) focus(ring)
+  }
+
+  function setDim(on) {
+    if (on === v.dim) return
+    v.dim = on
+    v.rows.forEach((entry, i) => setDimCover(entry, i, on))
+    // The ring stays over the cover.
+    if (v.ring && on && v.focusIndex >= 0) {
+      const i = v.focusIndex
+      removeChild(v.ring)
+      v.ring = null
+      focus(i)
+    }
+  }
+
+  // The first start screen: a ring, a turning accent arc, "Načítavam...".
+  function setLoading(on, now) {
+    if (!on) {
+      if (v.loading) {
+        for (const k of ['track', 'arc', 'text']) {
+          try {
+            hmUI.deleteWidget(v.loading[k])
+          } catch (e) {
+            // already gone
+          }
+        }
+        v.loading = null
+      }
+      return
+    }
+    const L = LOADING
+    const box = {
+      x: px(L.cx - L.r - L.lineWidth / 2),
+      y: px(L.cy - L.r - L.lineWidth / 2),
+      w: px(2 * L.r + L.lineWidth),
+      h: px(2 * L.r + L.lineWidth),
+      radius: px(L.r),
+      line_width: px(L.lineWidth)
+    }
+    const a = spinAngles(now || 0, L.span)
+    if (!v.loading) {
+      v.loading = {
+        track: passTouch(
+          hmUI.createWidget(hmUI.widget.ARC, Object.assign({ start_angle: 0, end_angle: 360, color: L.track }, box))
+        ),
+        arc: passTouch(
+          hmUI.createWidget(hmUI.widget.ARC, Object.assign({ start_angle: a.start, end_angle: a.end, color: COLORS.accent }, box))
+        ),
+        text: passTouch(
+          hmUI.createWidget(hmUI.widget.TEXT, {
+            x: px(60),
+            y: px(L.textY),
+            w: px(360),
+            h: px(L.textH),
+            color: COLORS.note,
+            text_size: px(L.size),
+            align_h: hmUI.align.CENTER_H,
+            align_v: hmUI.align.CENTER_V,
+            text: TEXTS.loading
+          })
+        ),
+        key: ''
+      }
+    }
+    const k = a.start + ':' + a.end
+    if (k !== v.loading.key) {
+      v.loading.key = k
+      v.loading.arc.setProperty(hmUI.prop.MORE, Object.assign({ start_angle: a.start, end_angle: a.end, color: COLORS.accent }, box))
+    }
+  }
+
   return {
     setTitle(text) {
       setText(v.title, text)
     },
     // isError: red text, else grey.
-    setNote(text, isError) {
-      if (!v.note) return
-      v.note.setProperty(hmUI.prop.MORE, {
-        x: px(NOTE.x),
-        y: px(NOTE.y),
-        w: px(NOTE.w),
-        h: px(NOTE.h),
-        color: isError ? COLORS.error : COLORS.note,
-        text: text || ''
-      })
+    setNote: setNote,
+    // head: shared/link.js headOf(). now: the time for a rebuild.
+    setHead(head, now) {
+      const strip = !!head.strip
+      relayout(strip, now)
+      const sk = strip + '|' + head.strip + '|' + head.stripOn
+      if (sk !== v.stripKey) {
+        v.stripKey = sk
+        if (strip) setText(v.stripText, head.strip)
+        const on = strip && head.stripOn
+        if (on !== v.stripShown) {
+          v.stripShown = on
+          v.stripBg.setProperty(hmUI.prop.VISIBLE, on)
+          v.stripText.setProperty(hmUI.prop.VISIBLE, on)
+        }
+      }
+      setNote(head.note, head.noteRed)
+      setDim(!!head.dim)
     },
+    setLoading: setLoading,
     setStatus(text) {
       setText(v.status, text)
       v.status.setProperty(hmUI.prop.VISIBLE, !!text)
@@ -445,6 +677,7 @@ export function createListView(opts) {
       const shape = screen && typeof screen.shape === 'string' ? screen.shape : screenShape(screen)
       if (shape === v.shape && v.container) {
         rows.forEach((row, i) => drawRowParts(v.rows[i], row, i, now || 0))
+        v.lastRows = rows
         return false
       }
       buildRows(rows, now || 0)
@@ -460,28 +693,7 @@ export function createListView(opts) {
     },
     // The focus ring on row index, and scroll so that the row is in the
     // middle of the screen. -1: no ring.
-    focus(index) {
-      if (!v.container) return
-      if (index < 0 || index >= v.rows.length) {
-        removeChild(v.ring)
-        v.ring = null
-        return
-      }
-      const props = { x: px(ROW.x), y: px(rowTop(index)), w: px(ROW.w), h: px(ROW.h) }
-      if (!v.ring) {
-        v.ring = child(
-          hmUI.widget.STROKE_RECT,
-          Object.assign({ color: COLORS.accent, line_width: px(RING.lineWidth), radius: px(ROW.radius) }, props)
-        )
-      } else {
-        v.ring.setProperty(hmUI.prop.MORE, props)
-      }
-      const posY = -px(scrollForRow(index, v.rows.length))
-      if (posY !== v.posY) {
-        v.posY = posY
-        v.container.setProperty(hmUI.prop.MORE, { pos_y: posY })
-      }
-    },
+    focus: focus,
     destroy() {
       v.dead = true
     }

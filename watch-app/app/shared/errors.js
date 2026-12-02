@@ -4,6 +4,7 @@
 export const ERROR_CODES = {
   NO_ADDRESS: 'NO_ADDRESS', // no valid HA address in the settings
   NETWORK: 'NETWORK', // fetch failed: no route, DNS, TLS
+  TIMEOUT: 'TIMEOUT', // no answer in time (a fetch of the Side Service, or the CALL timer of the watch)
   AUTH: 'AUTH', // HTTP 401
   HTTP: 'HTTP', // other HTTP status that is not 2xx
   BAD_BODY: 'BAD_BODY', // the body is not valid JSON

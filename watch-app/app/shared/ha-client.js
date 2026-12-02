@@ -9,6 +9,7 @@ import { ERROR_CODES, haError } from './errors.js'
 import { baseUrls, joinUrl } from './url.js'
 import { parseMenu } from './menu.js'
 import { parseStateResult } from './states.js'
+import { READ_FETCH_MS, READ_BUDGET_MS, SERVICE_FETCH_MS } from './messages.js'
 
 function headersFor(settings, hasBody) {
   const headers = { Accept: 'application/json' }
@@ -33,42 +34,108 @@ export function parseJsonBody(body) {
   }
 }
 
+// A fetch that gets no answer in time rejects with this marker. The fetch
+// itself goes on (the runtime has no abort), and its late answer is dropped.
+const LATE = { late: true }
+
+function withTimeout(promise, ms, timers) {
+  return new Promise((resolve, reject) => {
+    const id = timers.setTimeout(() => reject(LATE), ms)
+    promise.then(
+      (v) => {
+        timers.clearTimeout(id)
+        resolve(v)
+      },
+      (e) => {
+        timers.clearTimeout(id)
+        reject(e)
+      }
+    )
+  })
+}
+
+const GLOBAL_TIMERS = {
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  clearTimeout: (id) => clearTimeout(id)
+}
+
 // settings: the output of readSettings().
 // preferBase: optional, the HA address that answered the last request of
-// this Side Service (see lastBase()). callService() uses only one address:
-// the address that answered in this client, else preferBase, else the first.
-export function createHaClient({ fetch, settings, preferBase }) {
+// this Side Service (see lastBase()).
+// timers: { setTimeout, clearTimeout }, now(): the clock (tests give fakes).
+// readMs: the time for one read fetch. budgetMs: the time for all reads of
+// this client, counted from its creation (messages.js READ_BUDGET_MS).
+// serviceMs: the time for the service POST.
+//
+// The Zepp docs list only url, method, headers and body for fetch. zml adds
+// timeout: 10000, and it is not verified that the phone uses it. So the
+// client has its own timer for each fetch, and also passes timeout.
+export function createHaClient({
+  fetch,
+  settings,
+  preferBase,
+  timers = GLOBAL_TIMERS,
+  now = () => Date.now(),
+  readMs = READ_FETCH_MS,
+  budgetMs = READ_BUDGET_MS,
+  serviceMs = SERVICE_FETCH_MS
+}) {
   let lastBase = null
+  const deadline = now() + budgetMs
 
-  // Sends one request. Tries the first HA address, then the second, but
-  // only if the fetch itself fails (no answer). An HTTP error answer comes
-  // from a reachable HA, so the client does not try the next address.
-  // once: try only one address (see callService).
+  // Sends one request.
+  // A read tries the address that answered last first (in this client, else
+  // preferBase), then the other one, but only if the fetch itself fails or
+  // gets no answer in time. An HTTP error answer comes from a reachable HA,
+  // so the client does not try the next address.
+  // once: a service POST. Only one address (see callService), its own time,
+  // and no answer in time gives TIMEOUT, not NETWORK.
   async function request(path, { method = 'GET', body, once = false } = {}) {
     let bases = /^https?:\/\//i.test(path) ? [''] : baseUrls(settings)
     if (bases.length === 0) throw haError(ERROR_CODES.NO_ADDRESS)
+    const known = lastBase || preferBase
     if (once) {
       // The address that answered in this client (the menu GET of a CALL),
       // else the one that answered last in this Side Service, else the first.
-      const known = lastBase || preferBase
       bases = [known && bases.indexOf(known) !== -1 ? known : bases[0]]
+    } else if (known && bases.indexOf(known) > 0) {
+      bases = [known].concat(bases.filter((b) => b !== known))
     }
     const hasBody = body !== undefined
     let lastError = null
     for (const base of bases) {
+      const ms = once ? serviceMs : Math.min(readMs, deadline - now())
+      if (ms <= 0) {
+        lastError = lastError || haError(ERROR_CODES.TIMEOUT, { message: 'no time left' })
+        break
+      }
       const url = base ? joinUrl(base, path) : path
       let res
       try {
-        res = await fetch({
-          url: url,
-          method: method,
-          headers: headersFor(settings, hasBody),
-          body: hasBody ? JSON.stringify(body) : undefined
-        })
+        let p
+        try {
+          p = Promise.resolve(
+            fetch({
+              url: url,
+              method: method,
+              headers: headersFor(settings, hasBody),
+              body: hasBody ? JSON.stringify(body) : undefined,
+              timeout: ms
+            })
+          )
+        } catch (e) {
+          p = Promise.reject(e)
+        }
+        res = await withTimeout(p, ms, timers)
       } catch (e) {
-        lastError = haError(ERROR_CODES.NETWORK, {
-          message: e && e.message ? String(e.message) : 'fetch failed'
-        })
+        if (e === LATE) {
+          lastError = haError(ERROR_CODES.TIMEOUT, { message: 'no answer in ' + ms + ' ms' })
+          if (once) throw lastError
+        } else {
+          lastError = haError(ERROR_CODES.NETWORK, {
+            message: e && e.message ? String(e.message) : 'fetch failed'
+          })
+        }
         continue
       }
       checkStatus(res)

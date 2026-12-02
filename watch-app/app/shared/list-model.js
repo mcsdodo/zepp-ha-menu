@@ -158,3 +158,33 @@ export function screenShape(screen) {
   if (!screen) return ''
   return screen.rows.map((r) => r.path + ':' + r.kind + (r.rightSlot ? ':r' : '')).join('|')
 }
+
+// The state fields of a watch item (messages.js: state, color, lead, on).
+const STATE_FIELDS = ['state', 'color', 'lead', 'on']
+
+// A new MENU answer that came without states (its template failed) keeps
+// the states of the old menu, but only for an item with the same path, type
+// and name: menu.json can have changed. The input is not changed.
+export function carryStates(newMenu, oldMenu) {
+  if (!newMenu || !Array.isArray(newMenu.items)) return newMenu
+  const old = {}
+  const index = (items) => {
+    for (const it of items || []) {
+      if (it && typeof it.path === 'string') old[it.path] = it
+      if (it && it.items) index(it.items)
+    }
+  }
+  if (oldMenu && Array.isArray(oldMenu.items)) index(oldMenu.items)
+  const copy = (item) => {
+    const out = Object.assign({}, item)
+    const o = old[item.path]
+    if (o && o.type === item.type && o.name === item.name) {
+      for (const f of STATE_FIELDS) {
+        if (Object.prototype.hasOwnProperty.call(o, f) && !Object.prototype.hasOwnProperty.call(out, f)) out[f] = o[f]
+      }
+    }
+    if (item.items) out.items = item.items.map(copy)
+    return out
+  }
+  return Object.assign({}, newMenu, { items: newMenu.items.map(copy) })
+}

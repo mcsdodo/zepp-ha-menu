@@ -30,10 +30,31 @@ export const METHODS = {
   CALL: 'CALL'
 }
 
-// Time that the watch waits for the MENU answer (SPEC.md, "States and errors": 10 s).
-export const MENU_TIMEOUT_MS = 10000
-// Time that the watch waits for the STATES answer.
-export const STATES_TIMEOUT_MS = 10000
-// Time that the watch waits for the CALL answer (SPEC.md, "States and errors":
-// "Call sent, no answer in 8 s").
+// Timeouts (SPEC.md, "States and errors"). The times fit together like this:
+//
+//   Side Service, each read fetch (menu GET, POST /api/template): READ_FETCH_MS.
+//   A read that gets no answer in time goes on to the second HA address.
+//   All reads of one request share READ_BUDGET_MS, so MENU and STATES answer
+//   in less than READ_BUDGET_MS, also when both addresses are dead.
+//   The watch shows the reason after REASON_MS (MENU 10 s). It still waits for
+//   the answer until READ_TIMEOUT_MS (the zml timeout), so a slow answer
+//   through the second address is not lost.
+//
+//   CALL: the watch waits CALL_TIMEOUT_MS (8 s). The Side Service does not
+//   start the service POST later than CALL_SEND_LIMIT_MS after the request
+//   came (the menu GET after a Side Service restart can take time), so the
+//   door does not open after the watch shows "Bez odpovede". The service POST
+//   itself has SERVICE_FETCH_MS.
+
+// The screen shows the reason when no MENU or STATES answer came in this time.
+export const REASON_MS = 10000
+// The zml request timeout of MENU and STATES on the watch.
+export const READ_TIMEOUT_MS = 15000
+// Time that the watch waits for the CALL answer ("Call sent, no answer in 8 s").
 export const CALL_TIMEOUT_MS = 8000
+// Side Service: one read fetch, and all reads of one request.
+export const READ_FETCH_MS = 4000
+export const READ_BUDGET_MS = 9000
+// Side Service: the service POST, and the latest time to start it.
+export const SERVICE_FETCH_MS = 7000
+export const CALL_SEND_LIMIT_MS = 5000

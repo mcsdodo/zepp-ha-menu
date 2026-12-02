@@ -1,6 +1,6 @@
 # HA Menu -- Zeus project
 
-The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3 Pro (48mm). The specification is [../spec/SPEC.md](../spec/SPEC.md). Milestone: M3 "Actions" (built, not run in the simulator yet).
+The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3 Pro (48mm). The specification is [../spec/SPEC.md](../spec/SPEC.md). Milestone: M4 "Cache and errors" (built, not run in the simulator yet).
 
 ## Layout
 
@@ -10,11 +10,12 @@ The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3
 | [app.js](./app.js) | Device App | `App(BaseApp(...))`. zml needs it for messaging. |
 | [page/home/index.page.js](./page/home/index.page.js) | Device App | Home screen (screens.json "home"). |
 | [page/group/index.page.js](./page/group/index.page.js) | Device App | Group screen (screens.json "group"), with a back button in the title. The router params carry the group path. |
-| [page/common/list-page.js](./page/common/list-page.js) | Device App | The page logic of both screens: MENU, STATES and CALL requests, the menu in `globalData`, a tap on a row, the buzz (`Vibrator`), the animation interval, errors on the screen. |
-| [page/common/list-view.js](./page/common/list-view.js) | Device App | The widgets: title, note line, status text, a `VIEW_CONTAINER` with one `BUTTON` per row, the confirm fill (`FILL_RECT`) and the result border (`STROKE_RECT`) of each row, the spinner and the countdown ring (`ARC`), the focus ring (`STROKE_RECT`). |
+| [page/common/list-page.js](./page/common/list-page.js) | Device App | The page logic of both screens: MENU, STATES and CALL requests, the menu and the connection state in `globalData`, the cache, Bluetooth (`onBleChanged` and `connectStatus()`), a tap on a row, the buzz (`Vibrator`), the animation interval, the 5 s clock (age, Bluetooth), errors on the screen. |
+| [page/common/list-view.js](./page/common/list-view.js) | Device App | The widgets: title, red strip, note line, status text, the first start spinner, a `VIEW_CONTAINER` with one `BUTTON` per row, the confirm fill (`FILL_RECT`) and the result border (`STROKE_RECT`) of each row, the dim cover (`FILL_RECT` with `alpha`), the spinner and the countdown ring (`ARC`), the focus ring (`STROKE_RECT`). If the view cannot be made, `showFatal()` writes the error in the middle of the screen. |
+| [page/common/cache-store.js](./page/common/cache-store.js) | Device App | `LocalStorage` of `@zos/storage` for the cache, and `connectStatus()` of `@zos/ble`. |
 | [page/common/keys.js](./page/common/keys.js) | Device App | `onKey`: maps the key constants to [shared/key-nav.js](./shared/key-nav.js). |
 | [app-side/index.js](./app-side/index.js) | Side Service | Answers the watch requests. All HTTP calls to HA. |
-| [setting/index.js](./setting/index.js) | Settings App | HA address, second HA address, token, menu address. |
+| [setting/index.js](./setting/index.js) | Settings App | HA address, second HA address, token, menu address, the Test button and its result. |
 | [shared/](./shared/) | all | Pure logic, plain ES modules, no `@zos` imports. Node tests run it. |
 | [assets/default.r/icon.png](./assets/default.r/icon.png) | all | App icon. |
 | [assets/default.r/icons/](./assets/default.r/icons/) | Device App | Row icons (also the black icons of a confirm row), lead icons, toggle pills, check and x, `>` and `<`. [../tools/make_icons.py](../tools/make_icons.py) makes them from the shapes of the spec page. Do not edit them by hand. |
@@ -39,7 +40,11 @@ The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3
 | [key-nav.js](./shared/key-nav.js) | The keys: focus ring, SELECT, SELECT held, fast move. |
 | [texts.js](./shared/texts.js) | Watch texts (Slovak) and the text for each error code. |
 | [errors.js](./shared/errors.js) | Error codes. Errors are plain objects, so they survive JSON. |
-| [messages.js](./shared/messages.js) | Message names, answer shapes and the request timeouts. |
+| [messages.js](./shared/messages.js) | Message names, answer shapes and all timeouts (see "Timeouts" below). |
+| [cache.js](./shared/cache.js) | The `localStorage` cache: `{ v, at, menu }` as one JSON string. A broken or old cache is no cache. |
+| [link.js](./shared/link.js) | The connection state (age, strip, note) and the head of a screen: the strip, the note line, the dim rows, the first start spinner, the blink. Error classes: which error gives which strip. |
+| [reader.js](./shared/reader.js) | MENU and STATES of a page: one at a time, the reason after 10 s, `abandon()` when Bluetooth goes away. |
+| [settings-test.js](./shared/settings-test.js) | The Test button: the test, its text, and the request and result keys in `settingsStorage`. |
 
 Messages (details in [shared/messages.js](./shared/messages.js)):
 
@@ -57,6 +62,31 @@ Keys (SPEC.md, "Keys and gestures"): UP and DOWN move the focus ring (the first 
 - Rows work in parallel. A row that is sending ignores a new tap.
 - A touch tap less than 0.3 s after a drag of the list is ignored.
 - After the page is destroyed, no answer and no timer acts.
+
+## Cache and errors (M4)
+
+SPEC.md, "States and errors"; screens.json "offline" and "loading".
+
+- **Cache.** Each full good MENU or STATES answer, and each CALL result, writes the menu with its states to `localStorage` (key `ha-menu.cache`). `at` is the time of the last full good answer. A CALL result changes one item but not `at`. At the first page of an app session, the cached menu draws at once, with its age under the title ("pred 12 min"), and the page sends `MENU` (menu.json can have changed). Later pages and SELECT held send `STATES`.
+- **Age.** It shows while the states come from the cache, and when they are 1 min old or more. A good answer of this session ends it. Texts: "pred chvíľou" (under 1 min), "pred N min", "pred N h", "pred N d". The 5 s clock of the page updates it.
+- **First start, no cache.** The title "HA Menu", a turning arc and "Načítavam...". An error shows its reason in the red strip at once. With no answer after 10 s: "Telefón nedostupný" with no Bluetooth, else "Bez odpovede". The read still waits until 15 s, so a late answer draws the menu.
+- **Strips.** "Telefón nedostupný" (no Bluetooth: `connectStatus()`, `onBleChanged`, zml codes 1, 2, 3, or a 10 s silence with no Bluetooth), "HA nedostupný" (`NETWORK` or `TIMEOUT` of the Side Service: no route, no answer from both addresses), "Zlý token" (HTTP 401; the menu GET needs no token, so this comes from the state template), "Chýba adresa HA" (no valid address). With a strip, the list moves down, the rows are dimmed, a tap or SELECT sends nothing: a short buzz and the strip blinks. A group row still opens (that sends nothing). A strip cancels a confirm.
+- **The way out of a strip.** SELECT held reads again. Bluetooth back (`onBleChanged(true)` or the 5 s clock) reads again. A good answer ends the strip.
+- **Other read errors** ("Chyba: HTTP 500", "Chybné menu") show in red in the note line, after the age. They do not dim the rows.
+- **Errors in the page code** show in red in the note line. If the view itself cannot be made, a red text shows in the middle of the screen, not a black screen.
+- **Test button (Settings App).** It writes a new id to `testRequest`. The Side Service (`onSettingsChange`, also at its start) runs the test once per id: one GET of the menu, one `POST /api/template`. It writes `testResult` = `{ id, ok, text }`: "OK, N položiek" (N: the items of the top level) or the error text. The Settings App shows "Testujem..." until the ids match. The result never holds the token.
+
+### Timeouts
+
+| Where | Time | What happens |
+|---|---|---|
+| Side Service, one read fetch | 4 s | No answer: the next HA address. The client has its own timer and also passes `timeout` to `fetch` (not verified that the phone uses it). |
+| Side Service, all reads of one request | 9 s | MENU and STATES answer before 9 s, also with both addresses dead (test `timeouts.test.mjs`). After one failover, reads try the address that answered first. |
+| Watch, MENU or STATES | 10 s | The reason shows (SPEC.md: 10 s). |
+| Watch, MENU or STATES (zml timeout) | 15 s | The read ends with zml code 4. |
+| Watch, CALL | 8 s | "Bez odpovede" (SPEC.md). |
+| Side Service, latest start of the service POST | 5 s after the CALL came | Later (a slow menu GET after a restart): no service POST, error `TIMEOUT`. The time on the watch before the request reaches the phone (shake, Bluetooth) is not counted. |
+| Side Service, the service POST | 7 s | Error `TIMEOUT` ("Bez odpovede"), never `NETWORK`, and never the second address. HA can still run the service. |
 
 ## Build
 
@@ -80,6 +110,7 @@ npm test             # node --test ../tests/*.test.mjs
 The tests are in [../tests/](../tests/), outside the Zeus project:
 
 - [*.test.mjs](../tests/): Node built-in test runner. They use only the local mock, never the live HA.
+- [fake_clock.mjs](../tests/fake_clock.mjs): a fake clock (`setTimeout`, `clearTimeout`, `now`) for the timeout tests.
 - [mock_ha.mjs](../tests/mock_ha.mjs): a local mock of HA. It serves `fixtures/menu.json`, needs the token for `/api/*`, records each call, and answers `/api/services/*` from a test function. Every test of a service call uses it, never the live HA. Run it alone with `node ../tests/mock_ha.mjs [port] [token]`.
 - [zepp_fetch.mjs](../tests/zepp_fetch.mjs): wraps the Node `fetch` in the shape of the Side Service `fetch` (`{ url, method, headers, body }` to `{ status, body }`).
 - [fixtures/menu.json](../tests/fixtures/menu.json): a copy of the live `menu.json`.
@@ -88,4 +119,4 @@ The tests are in [../tests/](../tests/), outside the Zeus project:
 
 ## Before an install on a watch
 
-The appId in [app.json](./app.json) is `1139344`, registered by the operator. Only `zeus build` was run for M1, M2 and M3. The simulator, the bridge and the watch are not tested. The state template was run once against the live HA (2026-12-02): 7 values, valid JSON.
+The appId in [app.json](./app.json) is `1139344`, registered by the operator. Only `zeus build` was run for M1 to M4. The simulator, the bridge and the watch are not tested. The state template was run once against the live HA (2026-12-02): 7 values, valid JSON.

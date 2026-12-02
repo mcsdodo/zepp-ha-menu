@@ -113,3 +113,30 @@ test('screenShape: same paths and kinds give the same shape', () => {
   assert.notEqual(screenShape(a), screenShape(buildScreen(watchMenu, '4')))
   assert.equal(screenShape(null), '')
 })
+
+test('carryStates keeps old states only for the same path, type and name', async () => {
+  const { carryStates } = await import('../app/shared/list-model.js')
+  const old = {
+    title: 'Home',
+    items: [
+      { path: '0', name: 'Garáž', type: 'template', state: 'zatvorená', color: 'ok', lead: 'lock' },
+      { path: '1', name: 'Auto', type: 'template', state: 'zamknuté', color: 'ok', lead: 'lock' },
+      { path: '4', name: 'Svetlá', type: 'group', items: [{ path: '4/0', name: 'A', type: 'toggle', state: 'on', on: true }] }
+    ]
+  }
+  const fresh = {
+    title: 'Home',
+    items: [
+      { path: '0', name: 'Garáž', type: 'template' },
+      { path: '1', name: 'Brána', type: 'template' },
+      { path: '4', name: 'Svetlá', type: 'group', items: [{ path: '4/0', name: 'A', type: 'toggle' }] }
+    ]
+  }
+  const out = carryStates(fresh, old)
+  assert.equal(out.items[0].state, 'zatvorená')
+  assert.equal(out.items[0].lead, 'lock')
+  assert.equal(out.items[1].state, undefined, 'another name: no old state')
+  assert.equal(out.items[2].items[0].on, true)
+  assert.equal(fresh.items[0].state, undefined, 'the input is not changed')
+  assert.deepEqual(carryStates(fresh, null).items[0], { path: '0', name: 'Garáž', type: 'template' })
+})

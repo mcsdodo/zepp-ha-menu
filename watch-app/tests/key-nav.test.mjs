@@ -176,3 +176,16 @@ test('geometry: rows each 88 px, the last row can scroll to the middle', () => {
   const y = LIST.y + rowTop(3) + ROW.h / 2 - scrollForRow(3, 5)
   assert.equal(y, SCREEN.h / 2)
 })
+
+test('scrollForRow with the list under the strip', async () => {
+  const { headLayout, LIST_UNDER_STRIP_Y } = await import('../app/shared/list-geometry.js')
+  const l = headLayout(true)
+  assert.equal(l.listY, LIST_UNDER_STRIP_Y)
+  assert.equal(l.listH, SCREEN.h - LIST_UNDER_STRIP_Y)
+  assert.deepEqual(headLayout(false), { noteY: 68, listY: LIST.y, listH: LIST.h })
+  // The row is in the middle of the screen, also with the list lower.
+  const y = l.listY + rowTop(3) + ROW.h / 2 - scrollForRow(3, 5, l.listY)
+  assert.equal(y, SCREEN.h / 2)
+  assert.ok(contentHeight(5) - l.listH >= scrollForRow(4, 5, l.listY))
+  assert.equal(scrollForRow(3, 5), scrollForRow(3, 5, LIST.y))
+})

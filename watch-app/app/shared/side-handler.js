@@ -2,16 +2,19 @@
 // app-side/index.js gives it the settings reader and the fetch function.
 
 import { ERROR_CODES, haError, toPlainError } from './errors.js'
-import { METHODS } from './messages.js'
+import { METHODS, CALL_SEND_LIMIT_MS } from './messages.js'
 import { readSettings } from './settings.js'
 import { createHaClient } from './ha-client.js'
 import { toWatchMenu, findItem } from './menu.js'
 import { serviceOf } from './actions.js'
 import { buildStateTemplate, decorateStates } from './states.js'
+import { runSettingsTest } from './settings-test.js'
 
 // getItem: (key) => string, from settingsStorage.
 // fetch: the Zepp Side Service fetch shape (see ha-client.js).
-export function createRequestHandler({ getItem, fetch }) {
+// timers, now: optional, for the tests (ha-client.js).
+export function createRequestHandler({ getItem, fetch, timers, now }) {
+  const clock = now || (() => Date.now())
   // The last menu that the Side Service got. STATES uses it to build the
   // template. The Side Service can restart between two requests, so STATES
   // gets the menu again if there is no copy.
@@ -20,7 +23,9 @@ export function createRequestHandler({ getItem, fetch }) {
   let goodBase = null
 
   function client() {
-    return createHaClient({ fetch: fetch, settings: readSettings(getItem), preferBase: goodBase })
+    const opts = { fetch: fetch, settings: readSettings(getItem), preferBase: goodBase, now: clock }
+    if (timers) opts.timers = timers
+    return createHaClient(opts)
   }
 
   // Keeps the address that answered, also when a later step fails.
@@ -49,7 +54,7 @@ export function createRequestHandler({ getItem, fetch }) {
   // CALL: the item at path in the menu of the Side Service, its service from
   // menu.json (actions.js), then the state of the item read again.
   // Only req.params.path is read: the watch never sends a service name.
-  async function call(ha, req) {
+  async function call(ha, req, start) {
     const params = req && req.params && typeof req.params === 'object' ? req.params : {}
     const path = typeof params.path === 'string' ? params.path : ''
     const menu = lastMenu || (await loadMenu(ha))
@@ -57,6 +62,12 @@ export function createRequestHandler({ getItem, fetch }) {
     const target = serviceOf(node)
     if (!target) {
       throw haError(ERROR_CODES.BAD_ITEM, { message: 'no action at path "' + path + '"' })
+    }
+    // The watch gives up after CALL_TIMEOUT_MS. If the menu GET (after a
+    // restart of the Side Service) took long, the service is not sent: the
+    // watch would show "Bez odpovede" and the door would open later.
+    if (clock() - start > CALL_SEND_LIMIT_MS) {
+      throw haError(ERROR_CODES.TIMEOUT, { message: 'too late to send the service' })
     }
     await ha.callService(target.domain, target.service, target.data)
     // The call is done. A failed read does not make it an error: an error
@@ -78,8 +89,9 @@ export function createRequestHandler({ getItem, fetch }) {
   // or with a thrown value (the caller converts it with toPlainError).
   async function handle(req) {
     const method = req && req.method
+    const start = clock()
     if (method === METHODS.CALL) {
-      return withClient((ha) => call(ha, req))
+      return withClient((ha) => call(ha, req, start))
     }
     if (method === METHODS.MENU) {
       return withClient((ha) => menuAnswer(ha))
@@ -108,5 +120,16 @@ export function createRequestHandler({ getItem, fetch }) {
     }
   }
 
-  return { handle: handle }
+  // The Test button of the Settings App (settings-test.js). It reads the
+  // menu again, also for the next STATES.
+  function test() {
+    return withClient((ha) =>
+      runSettingsTest({
+        getMenu: () => loadMenu(ha),
+        renderStates: (template) => ha.renderStates(template)
+      })
+    )
+  }
+
+  return { handle: handle, test: test }
 }

@@ -525,3 +525,20 @@ test('no row action: buzz only', () => {
   assert.deepEqual(log, ['buzz tap'])
   assert.equal(sent.length, 0)
 })
+
+test('blocked (a strip): a tap buzzes, sends nothing, cancels a confirm; a group still opens', () => {
+  const { log, sent, actions, timers } = setup()
+  assert.equal(actions.tap(DOOR, 'touch'), 'armed')
+  timers.advance(1000)
+  assert.equal(actions.tap(DOOR, 'key', true), 'blocked')
+  assert.equal(actions.view('2'), null, 'the confirm is gone')
+  assert.equal(actions.tap(TV, 'touch', true), 'blocked')
+  assert.equal(actions.tap(NO_ACTION, 'touch', true), 'blocked')
+  assert.equal(sent.length, 0)
+  assert.equal(log.filter((l) => l === 'buzz tap').length, 4)
+  assert.equal(actions.tap(GROUP, 'touch', true), 'open')
+})
+
+test('spinAngles with a span', () => {
+  assert.deepEqual(spinAngles(0, 110), { start: 0, end: 110 })
+})

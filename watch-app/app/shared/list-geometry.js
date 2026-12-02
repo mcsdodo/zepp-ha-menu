@@ -19,6 +19,28 @@ export const STATUS = { x: 60, y: 180, w: 360, h: 120, size: 32 }
 // The scroll container: below the title, to the bottom of the screen.
 export const LIST = { x: 0, y: 90, w: 480, h: 390 }
 
+// The red strip under the title (spec_page.py head(): 250 x 30, radius 15,
+// #b3261e, white text 17 px, top at screen y 72).
+export const STRIP = { x: 115, y: 72, w: 250, h: 30, radius: 15, size: 17, color: 0xb3261e }
+// With a strip, the note line and the list move down (the title stays).
+export const NOTE_UNDER_STRIP_Y = 104
+export const LIST_UNDER_STRIP_Y = 126
+
+// The positions of the note line and of the list, with or without a strip.
+export function headLayout(strip) {
+  const listY = strip ? LIST_UNDER_STRIP_Y : LIST.y
+  return { noteY: strip ? NOTE_UNDER_STRIP_Y : NOTE.y, listY: listY, listH: SCREEN.h - listY }
+}
+
+// The first start screen (spec_page.py screen_svg() 'loading'): a ring of
+// r 34 and 7 px in the middle, an accent arc of 110 degrees that turns, and
+// "Načítavam..." 24 px with its baseline at screen y 306.
+export const LOADING = { cx: 240, cy: 240, r: 34, lineWidth: 7, span: 110, track: 0x24272b, textY: 282, textH: 34, size: 24 }
+
+// The dimmed rows (spec_page.py: opacity .42): a black FILL_RECT over the
+// row with alpha 0.58 x 255.
+export const DIM_ALPHA = 148
+
 // Rows, in container coordinates. spec_page.py: x = 52, w = 376, h = 78,
 // a new row each 88 px. The first row starts 8 px below the container top
 // (screen y 98).
@@ -60,9 +82,11 @@ export function contentHeight(count) {
 // The scroll offset (px of content above the container top, >= 0) that puts
 // row index in the middle of the screen, clamped to the ends of the list.
 // The page sets the VIEW_CONTAINER pos_y to the negative of this value.
-export function scrollForRow(index, count) {
+// listY: the container top (headLayout), default LIST.y.
+export function scrollForRow(index, count, listY) {
+  const top = typeof listY === 'number' ? listY : LIST.y
   const center = rowTop(index) + ROW.h / 2
-  const want = center - (SCREEN.h / 2 - LIST.y)
-  const max = Math.max(0, contentHeight(count) - LIST.h)
+  const want = center - (SCREEN.h / 2 - top)
+  const max = Math.max(0, contentHeight(count) - (SCREEN.h - top))
   return Math.round(Math.min(max, Math.max(0, want)))
 }

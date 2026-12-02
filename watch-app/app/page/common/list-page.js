@@ -7,18 +7,25 @@ import {
   VIBRATOR_SCENE_DURATION
 } from '@zos/sensor'
 
-import { createListView } from './list-view.js'
+import { createListView, showFatal } from './list-view.js'
 import { bindKeys } from './keys.js'
+import { readCache, writeCache, phoneConnected } from './cache-store.js'
 import { createKeyNav } from '../../shared/key-nav.js'
-import { buildScreen, applyStates, screenShape } from '../../shared/list-model.js'
+import { buildScreen, applyStates, screenShape, carryStates } from '../../shared/list-model.js'
 import { createRowActions, displayRow } from '../../shared/row-actions.js'
-import { METHODS, MENU_TIMEOUT_MS, STATES_TIMEOUT_MS, CALL_TIMEOUT_MS } from '../../shared/messages.js'
-import { TEXTS, errorText } from '../../shared/texts.js'
+import { createReader } from '../../shared/reader.js'
+import { initialLink, afterGood, afterMenuNoStates, afterError, afterBle, headOf } from '../../shared/link.js'
+import { METHODS, REASON_MS, READ_TIMEOUT_MS, CALL_TIMEOUT_MS } from '../../shared/messages.js'
+import { ERROR_CODES } from '../../shared/errors.js'
+import { TEXTS } from '../../shared/texts.js'
 
 const logger = Logger.getLogger('ha-menu')
 
-// The rows with a spinner or a countdown ring are drawn again this often.
+// The rows with a spinner or a countdown ring, the first start spinner and
+// a blinking strip are drawn again this often.
 const ANIM_MS = 100
+// The age under the title and the Bluetooth state are checked this often.
+const CLOCK_MS = 5000
 
 // The buzz of a tap, of a good result and of an error (SPEC.md, "States and
 // errors"; scenes from the Vibrator doc: SHORT_MIDDLE and SHORT_STRONG are
@@ -46,11 +53,20 @@ function makeBuzzer() {
 
 export const GROUP_PAGE = 'page/group/index.page'
 
-// The menu of the app session: the MENU answer with the later STATES merged
-// in. It lives in the app globalData, because the router destroys a page on
-// push and builds it again on back (router.md). M4 adds the localStorage cache.
+// The app session state lives in the app globalData, because the router
+// destroys a page on push and builds it again on back (router.md):
+//   menu: the MENU answer with the later states merged in
+//   link: the connection state (shared/link.js): the age, the strip
+// At the first page of the session, both come from the localStorage cache.
 function store() {
-  return getApp()._options.globalData
+  const st = getApp()._options.globalData
+  if (!st.booted) {
+    st.booted = true
+    const cache = readCache()
+    st.menu = cache ? cache.menu : null
+    st.link = initialLink(cache)
+  }
+  return st
 }
 
 // The group path from the router params: a JSON string {"path": "4"}, or an
@@ -86,21 +102,28 @@ export function listPage({ home }) {
       this.view = null
       this.nav = null
       this.screen = null
-      this.busy = false
       this.actions = null
+      this.reader = null
       this.ticker = null
+      this.clock = null
+      this.anim = false
+      this.blinkAt = null
+      this.pageError = ''
+      this.connected = true
     },
 
     build() {
       const life = this.life
       try {
+        const st = store()
         const buzz = makeBuzzer()
+        const timers = {
+          setTimeout: (fn, ms) => setTimeout(fn, ms),
+          clearTimeout: (id) => clearTimeout(id),
+          now: () => Date.now()
+        }
         this.actions = createRowActions({
-          timers: {
-            setTimeout: (fn, ms) => setTimeout(fn, ms),
-            clearTimeout: (id) => clearTimeout(id),
-            now: () => Date.now()
-          },
+          timers: timers,
           // CALL sends only the path (SPEC.md, "The watch sends no service names").
           send: (path) => this.request({ method: METHODS.CALL, params: { path: path } }, { timeout: CALL_TIMEOUT_MS }),
           buzz: buzz,
@@ -108,8 +131,18 @@ export function listPage({ home }) {
           onResult: (path, item) => {
             const states = {}
             states[path] = item
-            store().menu = applyStates(store().menu, states)
+            st.menu = applyStates(st.menu, states)
+            // One item is new; the others are as old as before, so at stays.
+            writeCache(st.menu, st.link.at)
           }
+        })
+        this.reader = createReader({
+          timers: timers,
+          request: (kind) => this.request({ method: kind }, { timeout: READ_TIMEOUT_MS }),
+          reasonMs: REASON_MS,
+          onSlow: () => this.onSlow(),
+          onAnswer: (kind, data) => this.onRead(kind, data),
+          onError: (kind, err) => this.onReadError(err)
         })
         this.view = createListView({
           back: !home,
@@ -128,7 +161,8 @@ export function listPage({ home }) {
             this.actions.setScroll(this.view.scrollY())
           },
           onSelect: (i) => this.act(i, 'key'),
-          onRefresh: () => this.refresh(),
+          // SELECT held: read again. Also the way out of a strip.
+          onRefresh: () => this.read(),
           timers: {
             setInterval: (fn, ms) => setInterval(fn, ms),
             clearInterval: (id) => clearInterval(id),
@@ -136,13 +170,15 @@ export function listPage({ home }) {
           }
         })
         bindKeys(this.nav, () => life.dead, (e) => this.showError(e))
-        if (store().menu) {
-          this.show()
-          this.refresh()
-        } else {
-          this.view.setStatus(TEXTS.loading)
-          this.loadMenu()
-        }
+        this.connected = phoneConnected()
+        if (!this.connected) st.link = afterBle(st.link, false)
+        this.clock = setInterval(() => {
+          if (life.dead) return
+          this.setConnected(phoneConnected())
+          this.redraw()
+        }, CLOCK_MS)
+        this.show()
+        this.read()
       } catch (e) {
         this.showError(e)
       }
@@ -153,12 +189,43 @@ export function listPage({ home }) {
       // No answer and no timer of this page acts after this point
       // (research.md: AmazHA 0.12.5, blank or doubled home screen).
       if (this.actions) this.actions.destroy()
+      if (this.reader) this.reader.destroy()
       this.stopTicker()
+      if (this.clock !== null) {
+        clearInterval(this.clock)
+        this.clock = null
+      }
       if (this.nav) this.nav.stop()
       if (this.view) this.view.destroy()
     },
 
-    // Draws the screen again (a row action changed, or the ticker).
+    // zml page hook (zml page-plugin.js, also in the 0.0.38 dist): the
+    // Bluetooth state changed. The clock checks connectStatus() too.
+    onBleChanged(status) {
+      this.setConnected(status !== false)
+    },
+
+    setConnected(connected) {
+      if (this.life.dead || !this.reader || connected === this.connected) return
+      this.connected = connected
+      const st = store()
+      try {
+        st.link = afterBle(st.link, connected)
+        if (!connected) {
+          // zml does not reject a waiting request when Bluetooth goes away.
+          this.reader.abandon()
+          this.actions.cancelConfirm()
+          this.show()
+        } else {
+          this.show()
+          this.read()
+        }
+      } catch (e) {
+        this.showError(e)
+      }
+    },
+
+    // Draws the screen again (a row action changed, a timer).
     redraw() {
       if (this.life.dead || !this.view) return
       try {
@@ -168,9 +235,9 @@ export function listPage({ home }) {
       }
     },
 
-    // One interval for all spinners and countdown rings, only while one shows.
+    // One interval for all moving parts, only while one shows.
     syncTicker() {
-      const need = !this.life.dead && !!this.actions && this.actions.animating()
+      const need = !this.life.dead && ((!!this.actions && this.actions.animating()) || this.anim)
       if (need && this.ticker === null) {
         const life = this.life
         this.ticker = setInterval(() => {
@@ -191,20 +258,48 @@ export function listPage({ home }) {
 
     // Nobody sees the logs during development, so an error in the page code
     // goes to the screen (research.md: AmazHA 0.12.7, "A screen that fails to
-    // open now says so, instead of going black").
+    // open now says so, instead of going black"). With no view, a plain text.
     showError(e) {
       logger.log('page error: ' + messageOf(e))
+      this.pageError = TEXTS.error + ': ' + messageOf(e)
       try {
-        if (this.view) this.view.setNote(TEXTS.error + ': ' + messageOf(e), true)
+        if (this.view) this.view.setNote(this.pageError, true)
+        else showFatal(this.pageError)
       } catch (e2) {
-        // nothing more to do
+        showFatal(this.pageError)
       }
     },
 
-    // Draws the screen from the menu in globalData, with the state of the
-    // row actions (confirm, sending, done, error) on top.
+    // Draws the head (strip, note, dim) and the rows from the menu in
+    // globalData, with the state of the row actions on top.
     show() {
-      const screen = buildScreen(store().menu, this.groupPath)
+      const st = store()
+      const now = Date.now()
+      const head = headOf(
+        st.link,
+        {
+          hasMenu: !!st.menu,
+          loading: !!this.reader && this.reader.busy(),
+          slow: !!this.reader && this.reader.slow(),
+          blinkAt: this.blinkAt,
+          pageError: this.pageError
+        },
+        now
+      )
+      this.view.setHead(head, now)
+      this.anim = head.animating || head.spinner
+      if (!st.menu) {
+        // First start with no cache (screens.json "loading").
+        this.screen = null
+        this.view.setTitle(TEXTS.appName)
+        this.view.setScreen(null)
+        this.view.setStatus('')
+        this.view.setLoading(head.spinner, now)
+        this.syncTicker()
+        return
+      }
+      this.view.setLoading(false)
+      const screen = buildScreen(st.menu, this.groupPath)
       this.screen = screen
       if (!screen) {
         this.view.setScreen(null)
@@ -223,75 +318,117 @@ export function listPage({ home }) {
         // action does not build the rows again (the ring stays).
         shape: screenShape(screen)
       }
-      if (this.view.setScreen(shown, Date.now())) {
+      if (this.view.setScreen(shown, now)) {
         // New rows: the ring goes away, the keys start again from no ring.
         this.nav.setIndex(-1)
       }
       this.syncTicker()
     },
 
-    loadMenu() {
-      const life = this.life
-      if (this.busy) return
-      this.busy = true
-      this.request({ method: METHODS.MENU }, { timeout: MENU_TIMEOUT_MS })
-        .then((menu) => {
-          if (life.dead) return
-          this.busy = false
-          const error = menu && menu.error
-          if (menu) delete menu.error
-          store().menu = menu
+    // MENU at the first read of the app session (a cached menu can be old:
+    // menu.json can have changed), else STATES (one template request).
+    read() {
+      if (this.life.dead || !this.reader) return
+      const st = store()
+      try {
+        if (!phoneConnected()) {
+          // zml would reject at once with 'ble disconnect'; the strip says it.
+          this.connected = false
+          st.link = afterBle(st.link, false)
+          this.actions.cancelConfirm()
           this.show()
-          this.view.setNote(error ? errorText(error) : '', !!error)
-        })
-        .catch((err) => {
-          if (life.dead) return
-          this.busy = false
-          logger.log('MENU failed: ' + (err && err.code))
-          this.view.setStatus(errorText(err))
-        })
-        .catch((e) => this.showError(e))
+          return
+        }
+        const kind = st.menu && st.link.menuLoaded ? METHODS.STATES : METHODS.MENU
+        if (this.reader.start(kind)) this.show()
+      } catch (e) {
+        this.showError(e)
+      }
     },
 
-    // STATES: one template request for all states. SELECT held calls it.
-    refresh() {
-      const life = this.life
-      if (!store().menu) {
-        this.loadMenu()
-        return
+    onRead(kind, data) {
+      if (this.life.dead) return
+      const st = store()
+      try {
+        const now = Date.now()
+        if (kind === METHODS.MENU) {
+          if (!data || !Array.isArray(data.items)) {
+            this.onReadError({ code: ERROR_CODES.BAD_MENU, message: 'no items' })
+            return
+          }
+          const menu = Object.assign({}, data)
+          const error = menu.error
+          delete menu.error
+          if (error) {
+            // The rows came, the states not: keep the old states, with their age.
+            st.menu = carryStates(menu, st.menu)
+            st.link = afterMenuNoStates(st.link, error, phoneConnected())
+          } else {
+            st.menu = menu
+            st.link = afterGood(st.link, now, true)
+          }
+        } else {
+          st.menu = applyStates(st.menu, data && data.states)
+          st.link = afterGood(st.link, now, false)
+        }
+        // A good read ends the error and "nezmenené" rows (screens.json "error").
+        this.actions.clearResults()
+        if (st.link.strip) this.actions.cancelConfirm()
+        writeCache(st.menu, st.link.at)
+        this.show()
+      } catch (e) {
+        this.showError(e)
       }
-      if (this.busy) return
-      this.busy = true
-      this.view.setNote(TEXTS.loading, false)
-      this.request({ method: METHODS.STATES }, { timeout: STATES_TIMEOUT_MS })
-        .then((res) => {
-          if (life.dead) return
-          this.busy = false
-          store().menu = applyStates(store().menu, res && res.states)
-          // A refresh ends the error and "nezmenené" rows (screens.json "error").
-          this.actions.clearResults()
-          this.show()
-          this.view.setNote('', false)
-        })
-        .catch((err) => {
-          if (life.dead) return
-          this.busy = false
-          logger.log('STATES failed: ' + (err && err.code))
-          this.view.setNote(errorText(err), true)
-        })
-        .catch((e) => this.showError(e))
+    },
+
+    onReadError(err) {
+      if (this.life.dead) return
+      const st = store()
+      try {
+        logger.log('read failed: ' + (err && err.code))
+        st.link = afterError(st.link, err, phoneConnected())
+        if (st.link.strip) this.actions.cancelConfirm()
+        this.show()
+      } catch (e) {
+        this.showError(e)
+      }
+    },
+
+    // REASON_MS with no answer. With no Bluetooth: the phone strip, and the
+    // read is dropped (zml would wait until its own timeout). Else the note
+    // says "Bez odpovede" and the read still waits.
+    onSlow() {
+      if (this.life.dead) return
+      try {
+        if (!phoneConnected()) {
+          this.connected = false
+          this.reader.abandon()
+          store().link = afterBle(store().link, false)
+          this.actions.cancelConfirm()
+        }
+        this.show()
+      } catch (e) {
+        this.showError(e)
+      }
     },
 
     // A tap on row i (source 'touch'), or SELECT on the row with the ring
     // (source 'key'). shared/row-actions.js does the buzz, the confirm and
-    // the CALL.
+    // the CALL. With a strip, a tap sends nothing: a short buzz and the
+    // strip blinks (screens.json "offline").
     act(i, source) {
       try {
         if (this.life.dead) return
         const row = this.screen && this.screen.rows[i]
         if (!row || !this.actions) return
-        if (this.actions.tap(row, source) === 'open') {
+        const st = store()
+        const blocked = !!st.menu && !!st.link.strip
+        const r = this.actions.tap(row, source, blocked)
+        if (r === 'open') {
           push({ url: GROUP_PAGE, params: JSON.stringify({ path: row.path }) })
+        } else if (r === 'blocked') {
+          this.blinkAt = Date.now()
+          this.show()
         }
       } catch (e) {
         this.showError(e)

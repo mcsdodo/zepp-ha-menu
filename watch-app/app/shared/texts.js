@@ -23,7 +23,53 @@ export const TEXTS = {
   noAddress: 'Chýba adresa HA',
   badMenu: 'Chybné menu',
   emptyMenu: 'Menu je prázdne',
-  error: 'Chyba'
+  error: 'Chyba',
+  appName: 'HA Menu', // new in M4: the title before the first menu
+  ageNow: 'pred chvíľou', // new in M4: an age under 1 min
+  agePrefix: 'pred ', // spec: "pred 12 min"
+  testRunning: 'Testujem...', // new in M4: Settings App, Test
+  testOk: 'OK, ' // spec: "OK, N položiek"
+}
+
+// The age of the cached states, under the title (screens.json "offline":
+// "pred 12 min"). ms: the age in milliseconds. A negative age (the watch
+// clock moved back) counts as 0.
+export function ageText(ms) {
+  const age = typeof ms === 'number' && ms > 0 ? ms : 0
+  const min = Math.floor(age / 60000)
+  if (min < 1) return TEXTS.ageNow
+  if (min < 60) return TEXTS.agePrefix + min + ' min'
+  const h = Math.floor(min / 60)
+  if (h < 24) return TEXTS.agePrefix + h + ' h'
+  return TEXTS.agePrefix + Math.floor(h / 24) + ' d'
+}
+
+// "položka" (1), "položky" (2 to 4), "položiek" (0, 5 or more).
+export function itemsWord(n) {
+  if (n === 1) return 'položka'
+  if (n >= 2 && n <= 4) return 'položky'
+  return 'položiek'
+}
+
+// Settings App, Test: "OK, 5 položiek".
+export function testOkText(count) {
+  return TEXTS.testOk + count + ' ' + itemsWord(count)
+}
+
+// The text of a red strip (link.js STRIPS).
+export function stripText(strip) {
+  switch (strip) {
+    case 'phone':
+      return TEXTS.phoneUnavailable
+    case 'ha':
+      return TEXTS.haUnavailable
+    case 'token':
+      return TEXTS.badToken
+    case 'noaddr':
+      return TEXTS.noAddress
+    default:
+      return ''
+  }
 }
 
 // "2 z 5 zapnuté": the state line of a group row.
@@ -61,7 +107,8 @@ export function errorText(err) {
     case 'BAD_ITEM':
       return TEXTS.badItem
     case 'TIMEOUT':
-      // the watch timer of a CALL (row-actions.js)
+      // the CALL timer of the watch (row-actions.js), or a fetch of the
+      // Side Service with no answer in time (ha-client.js)
       return TEXTS.noAnswer
     default:
       return TEXTS.error

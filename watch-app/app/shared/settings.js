@@ -8,7 +8,8 @@ export const SETTINGS_KEYS = {
   haUrl2: 'haUrl2',
   token: 'token',
   menuPath: 'menuPath',
-  // Reserved for the Test button (later milestone).
+  // The Test button (shared/settings-test.js): the Settings App writes a new
+  // id to testRequest; the Side Service writes testResult (JSON { id, ok, text }).
   testRequest: 'testRequest',
   testResult: 'testResult'
 }
