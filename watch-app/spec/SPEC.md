@@ -9,7 +9,7 @@ HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows the H
 ## Goal
 
 - One menu for two watches. A change to `menu.json` changes the Garmin watch and the Amazfit watch.
-- Each action is fast: open the app, tap once (or twice for a door), feel a buzz, see the result.
+- Each action is fast: open the app, tap once (or twice for a door), see the result.
 - The state is always visible with its age. The app never shows an old state as if it is new.
 - The look follows the watch face: black background, the accent color of the face (orange by default) for "on" and for focus.
 
@@ -75,7 +75,7 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 | Watch asks | Side Service does | Answer |
 |---|---|---|
 | `MENU` | `GET <menu address>`, then one `POST /api/template` for all states (below) | items with `name`, `type`, `state`, `icon`, `color`, `path` |
-| `CALL {path, rev}` | checks that `rev` is the revision of its own copy of the menu (else the error "Menu sa zmenilo" and no call), finds the item by `path`, `POST /api/services/<domain>/<service>` with `data`, then reads the state again | `{ok, item}` or `{error}` |
+| `CALL {path, rev, on}` | checks that `rev` is the revision of its own copy of the menu (else the error "Menu sa zmenilo" and no call), finds the item by `path`, `POST /api/services/<domain>/<service>` with `data`, then reads the state again. `on` (a toggle only) is the state that the watch shows. HA answers the POST before a light reports its new state, so the Side Service reads the state of a toggle again every 0.5 s until it is not `on`, for at most 3 s (found on the watch 2026-12-02: the light went on, but the row showed "nezmenené") | `{ok, item}` or `{error}` |
 | `STATES {rev}` | one `POST /api/template` | states only |
 
 - **One request for all states.** The Side Service builds one template that renders a JSON object: the `content` of each `template` item and the state of each `toggle` entity, keyed by item `path`. One HTTP call per refresh, not one per row. Checked 2026-12-02 against the live HA: one call returned all 7 values of `menu.json` (`{"0": "🔒 zatvorená", "1": "🔒 zamknuté", "4/0": "off", ...}`). The template uses `{% set v %}<content>{% endset %}` for each item and collects the values in a `namespace` dict, then `tojson`.
@@ -99,13 +99,13 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 |---|---|
 | First start, no cache | "Načítavam..." with a spinner. After 10 s with no answer: the reason. |
 | Cache present | the cached screen at once, with its age under the title ("pred 12 min"). The age goes away after the refresh. |
-| No Bluetooth to the phone | a red strip "Telefón nedostupný". The rows stay visible, dimmed. A tap gives a short buzz and the strip blinks. No call is sent. |
+| No Bluetooth to the phone | a red strip "Telefón nedostupný". The rows stay visible, dimmed. A tap makes the strip blink. No call is sent. |
 | Phone has no route to HA | a red strip "HA nedostupný". |
 | HTTP 401 | a red strip "Zlý token", as for "HA nedostupný": every call fails, so it is not a row error. |
 | Other HTTP error | the row shows "Chyba: HTTP <code>". |
-| Call sent, no answer in 8 s | the row shows "Bez odpovede". HA can still do the call after this, so the row sends nothing for 10 s: a tap only buzzes. The watch reads the states again at once. After the 10 s a tap works again. The text stays until the next refresh or tap. (Decided 2026-12-02: a second call can cancel the first on a toggle. Changed 2026-12-02 from "until a new state comes": TV and the door have no state, and in the simulator the state read came 0.2 s later, while the first call still ran.) |
+| Call sent, no answer in 8 s | the row shows "Bez odpovede". HA can still do the call after this, so the row sends nothing for 10 s: a tap does nothing. The watch reads the states again at once. After the 10 s a tap works again. The text stays until the next refresh or tap. (Decided 2026-12-02: a second call can cancel the first on a toggle. Changed 2026-12-02 from "until a new state comes": TV and the door have no state, and in the simulator the state read came 0.2 s later, while the first call still ran.) |
 
-Every tap gives a buzz. A good result gives a second, short buzz. An error gives a long buzz.
+The app does not vibrate: no buzz for a tap, a result or an error (decided by the operator 2026-12-02, at the first test on the watch). The row shows each result.
 
 ## Not in scope
 
@@ -119,9 +119,9 @@ Every tap gives a buzz. A good result gives a second, short buzz. An error gives
 |---|---|---|
 | M1 Skeleton | App in the simulator. Settings App with address and token. Side Service gets `menu.json` and shows the names. | built |
 | M2 States | The one-request template. Emoji to icons. The group screen. | built |
-| M3 Actions | `CALL` by `path`, second-tap confirm, buzz, row results. | built |
+| M3 Actions | `CALL` by `path`, second-tap confirm, row results. | built |
 | M4 Cache and errors | `localStorage` cache with its age, the strips, the timeouts. | planned |
-| M5 On the watch | Install through the bridge. Test the shortcut button, the keys (UP, DOWN, SELECT, SELECT held), the emoji in the font, and the time from tap to buzz. | planned |
+| M5 On the watch | Install through the bridge. Test the shortcut button, the keys (UP, DOWN, SELECT, SELECT held), the emoji in the font, and the time from tap to result. | planned |
 | Later, if wanted | The shortcut card (4 tiles). A cover screen for the garage (up, stop, down). A tap area on the face that opens the app. | later |
 
 ## Open questions

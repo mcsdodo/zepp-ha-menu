@@ -56,8 +56,8 @@
         {"icon": "bulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
       ],
       "text": [
-        "After a tap the row shows a spinner and \"posielam...\". The watch gives a buzz at the tap.",
-        "When HA answers, the row shows a check and \"hotovo\" for 2 s, with a short second buzz. Then the row shows the new state, read again from HA.",
+        "After a tap the row shows a spinner and \"posielam...\". The app does not vibrate.",
+        "When HA answers, the row shows a check and \"hotovo\" for 2 s. Then the row shows the new state, read again from HA.",
         "Rows work in parallel: a call on one row does not block the others."
       ]
     },
@@ -79,7 +79,7 @@
       "text": [
         "A `group` item opens this screen. The title is the `title` of the group, with a back button.",
         "Each `toggle` row shows the state of its entity and a pill in the accent color when on. A tap sends `<domain>.toggle`. The pill moves at once, then follows the state that HA returns.",
-        "If HA returns the old state, the pill goes back and the row shows \"nezmenené\"."
+        "If HA still has the old state 3 s after the call, the pill goes back and the row shows \"nezmenené\"."
       ]
     },
     {
@@ -97,7 +97,7 @@
       ],
       "text": [
         "The cached screen, with the age of the cache under the title and a red strip with the reason: \"Telefón nedostupný\" (no Bluetooth), \"HA nedostupný\" (the phone has no route to HA) or \"Zlý token\" (HTTP 401: every call fails, so it is not a row error).",
-        "The rows stay visible but dimmed. A tap sends nothing: the watch gives a short buzz and the strip blinks.",
+        "The rows stay visible but dimmed. A tap sends nothing: the strip blinks.",
         "The app never shows a cached state without its age."
       ]
     },
@@ -114,9 +114,9 @@
         {"icon": "tv", "name": "TV", "sub": "Bez odpovede", "tone": "bad", "style": "error", "right": "x"}
       ],
       "text": [
-        "An error stays in its row, with a long buzz. The text names the cause: \"Chyba: HTTP 500\" (HA refused the call), \"Bez odpovede\" (no answer in 8 s).",
+        "An error stays in its row. The text names the cause: \"Chyba: HTTP 500\" (HA refused the call), \"Bez odpovede\" (no answer in 8 s).",
         "The row goes back to its state at the next refresh, or after a tap.",
-        "After \"Bez odpovede\" HA can still do the call, so for 10 s a tap on the row only buzzes and sends nothing."
+        "After \"Bez odpovede\" HA can still do the call, so for 10 s a tap on the row does nothing."
       ]
     },
     {
