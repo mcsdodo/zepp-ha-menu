@@ -115,7 +115,8 @@
       ],
       "text": [
         "An error stays in its row, with a long buzz. The text names the cause: \"Chyba: HTTP 500\" (HA refused the call), \"Bez odpovede\" (no answer in 8 s).",
-        "The row goes back to its state at the next refresh, or after a tap."
+        "The row goes back to its state at the next refresh, or after a tap.",
+        "After \"Bez odpovede\" HA can still do the call, so for 10 s a tap on the row only buzzes and sends nothing."
       ]
     },
     {

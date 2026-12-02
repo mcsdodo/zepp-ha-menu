@@ -103,7 +103,7 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 | Phone has no route to HA | a red strip "HA nedostupný". |
 | HTTP 401 | a red strip "Zlý token", as for "HA nedostupný": every call fails, so it is not a row error. |
 | Other HTTP error | the row shows "Chyba: HTTP <code>". |
-| Call sent, no answer in 8 s | the row shows "Bez odpovede". HA can still do the call after this, so the row sends nothing until a new state from HA comes: the watch reads the states again at once. Then a tap works again. (Decided 2026-12-02: a second call can cancel the first on a toggle.) |
+| Call sent, no answer in 8 s | the row shows "Bez odpovede". HA can still do the call after this, so the row sends nothing for 10 s: a tap only buzzes. The watch reads the states again at once. After the 10 s a tap works again. The text stays until the next refresh or tap. (Decided 2026-12-02: a second call can cancel the first on a toggle. Changed 2026-12-02 from "until a new state comes": TV and the door have no state, and in the simulator the state read came 0.2 s later, while the first call still ran.) |
 
 Every tap gives a buzz. A good result gives a second, short buzz. An error gives a long buzz.
 
