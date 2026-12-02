@@ -17,9 +17,11 @@
 // handle() returns true to skip the system default of the key, else false.
 
 export const FAST_MS = 150
-// A SELECT click that comes this soon after a SELECT long press is not a
-// row action. Not verified: if the watch sends a click after a long press.
+// Not verified: if the watch sends a click when a held key is released. So a
+// click of a key is ignored if it comes this soon after the long press of
+// the same key, or after its release. A press of the key ends the guard.
 export const LONG_CLICK_GUARD_MS = 1500
+export const RELEASE_CLICK_GUARD_MS = 500
 
 // opts:
 //   getCount():    the number of rows now
@@ -32,7 +34,7 @@ export function createKeyNav(opts) {
   const timers = opts.timers
   let index = -1
   let fastTimer = null
-  let guardUntil = 0
+  let guard = null // { key, until }: ignore the next click of key until then
 
   function count() {
     const n = opts.getCount()
@@ -79,12 +81,32 @@ export function createKeyNav(opts) {
     }, FAST_MS)
   }
 
+  // Guard of the click after a long press (see LONG_CLICK_GUARD_MS).
+  // Returns true if this click must be ignored.
+  function guardEvent(key, event) {
+    const now = timers.now()
+    if (event === 'long') guard = { key: key, until: now + LONG_CLICK_GUARD_MS }
+    else if (event === 'press' && guard && guard.key === key) guard = null
+    else if (event === 'release' && guard && guard.key === key) guard.until = now + RELEASE_CLICK_GUARD_MS
+    else if (event === 'click' && guard && guard.key === key) {
+      const skip = now < guard.until
+      guard = null
+      return skip
+    }
+    return false
+  }
+
   function handle(key, event) {
+    if (key !== 'up' && key !== 'down' && key !== 'select') {
+      // BACK and other keys: the system default.
+      return false
+    }
+    const skipClick = guardEvent(key, event)
     if (key === 'up' || key === 'down') {
       const dir = key === 'up' ? -1 : 1
       if (event === 'click') {
         stopFast()
-        move(dir, true)
+        if (!skipClick) move(dir, true)
         return true
       }
       if (event === 'long') {
@@ -94,25 +116,17 @@ export function createKeyNav(opts) {
       if (event === 'release') return stopFast()
       return false
     }
-    if (key === 'select') {
-      if (event === 'long') {
-        stopFast()
-        guardUntil = timers.now() + LONG_CLICK_GUARD_MS
-        opts.onRefresh()
-        return true
-      }
-      if (event === 'click') {
-        stopFast()
-        if (timers.now() < guardUntil) {
-          guardUntil = 0
-          return true
-        }
-        if (index >= 0 && index < count()) opts.onSelect(index)
-        return true
-      }
-      return false
+    // SELECT
+    if (event === 'long') {
+      stopFast()
+      opts.onRefresh()
+      return true
     }
-    // BACK and other keys: the system default.
+    if (event === 'click') {
+      stopFast()
+      if (!skipClick && index >= 0 && index < count()) opts.onSelect(index)
+      return true
+    }
     return false
   }
 

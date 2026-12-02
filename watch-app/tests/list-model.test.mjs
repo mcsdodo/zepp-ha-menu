@@ -50,15 +50,21 @@ test('group screen: the rows of screens.json "group"', () => {
   assert.equal(buildScreen(null, ''), null)
 })
 
-test('no states yet: empty state lines, the group shows 0 z 5', () => {
-  const screen = buildScreen(toWatchMenu(menu, null), '')
+test('no states yet: empty state lines, no group count, no toggle pill', () => {
+  const noStates = toWatchMenu(menu, null)
+  const screen = buildScreen(noStates, '')
   assert.deepEqual(screen.rows.map((r) => [r.sub, r.tone]), [
     ['', 'muted'],
     ['', 'muted'],
     ['ťukni 2x', 'muted'],
     ['ťukni', 'muted'],
-    ['0 z 5 zapnuté', 'muted']
+    ['', 'muted']
   ])
+  const group = buildScreen(noStates, '4')
+  assert.deepEqual(group.rows.map((r) => [r.sub, r.right, r.rightSlot]), Array(5).fill(['', 'none', true]))
+  // A group with only some states known counts the known "on" states.
+  const some = applyStates(noStates, { '4/0': { state: 'on', on: true } })
+  assert.equal(buildScreen(some, '').rows[4].sub, '1 z 5 zapnuté')
 })
 
 test('open lock is red, pause is grey; other toggle states', () => {
@@ -93,6 +99,11 @@ test('applyStates: a STATES answer updates the rows and the group count, the inp
   assert.equal(buildScreen(after, '').rows[0].lead, 'lock-open')
   assert.equal(buildScreen(before, '').rows[4].sub, '2 z 5 zapnuté', 'the input is not changed')
   assert.equal(applyStates(null, {}), null)
+})
+
+test('screenShape: the states do not change the shape (rows update in place)', () => {
+  assert.equal(screenShape(buildScreen(toWatchMenu(menu, null), '4')), screenShape(buildScreen(watchMenu, '4')))
+  assert.deepEqual(buildScreen(watchMenu, '').rows.map((r) => r.rightSlot), [false, false, false, false, true])
 })
 
 test('screenShape: same paths and kinds give the same shape', () => {

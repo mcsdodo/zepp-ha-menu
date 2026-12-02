@@ -167,7 +167,7 @@ export function createListView(opts) {
 
   // Row text x and width: the state line moves right when it has a lead icon.
   function textBox(row, part, withLead) {
-    const end = row.right === 'none' ? ROW_PARTS.textEnd : ROW_PARTS.textEndWithRight
+    const end = row.rightSlot ? ROW_PARTS.textEndWithRight : ROW_PARTS.textEnd
     const x = part.x + (withLead ? ROW_PARTS.lead.gap : 0)
     return { x: x, w: end - x }
   }
@@ -298,7 +298,7 @@ export function createListView(opts) {
     // Returns true if the rows were built again.
     setScreen(screen) {
       const rows = screen ? screen.rows : []
-      const shape = screenShape(screen) + '#' + rows.map((r) => r.right === 'none').join(',')
+      const shape = screenShape(screen)
       if (shape === v.shape && v.container) {
         rows.forEach((row, i) => drawRowParts(v.rows[i], row, i))
         return false

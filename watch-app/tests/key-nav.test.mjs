@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { createKeyNav, FAST_MS, LONG_CLICK_GUARD_MS } from '../app/shared/key-nav.js'
+import { createKeyNav, FAST_MS, LONG_CLICK_GUARD_MS, RELEASE_CLICK_GUARD_MS } from '../app/shared/key-nav.js'
 import { rowTop, contentHeight, scrollForRow, LIST, ROW, SCREEN } from '../app/shared/list-geometry.js'
 
 // Fake timers: run() fires the interval callbacks by hand.
@@ -75,6 +75,43 @@ test('SELECT held refreshes; a click right after the long press is not a row act
   timers.t.time += LONG_CLICK_GUARD_MS + 1
   nav.handle('select', 'click')
   assert.deepEqual(log, ['focus 0', 'refresh', 'select 0'])
+})
+
+test('a long hold: the click right after the release is ignored, a later click works', () => {
+  const { nav, log, timers } = setup()
+  nav.handle('down', 'click') // 0
+  nav.handle('select', 'press')
+  nav.handle('select', 'long')
+  timers.t.time += 5000 // held for 5 s
+  nav.handle('select', 'release')
+  nav.handle('select', 'click') // the click of the same hold: ignored
+  timers.t.time += RELEASE_CLICK_GUARD_MS + 1
+  nav.handle('select', 'press')
+  nav.handle('select', 'click')
+  assert.deepEqual(log, ['focus 0', 'refresh', 'select 0'])
+})
+
+test('a fast move: the click on release does not move the ring one more row', () => {
+  const { nav, log, timers } = setup(3)
+  nav.handle('down', 'press')
+  nav.handle('down', 'long') // 0
+  timers.tick() // 1
+  timers.tick() // 2, end: the timer stops
+  nav.handle('down', 'release')
+  nav.handle('down', 'click') // ignored: no going round to 0
+  assert.deepEqual(log, ['focus 0', 'focus 1', 'focus 2'])
+  timers.t.time += RELEASE_CLICK_GUARD_MS + 1
+  nav.handle('down', 'click') // a new click goes round
+  assert.deepEqual(log, ['focus 0', 'focus 1', 'focus 2', 'focus 0'])
+})
+
+test('a press with no long press ends the guard', () => {
+  const { nav, log } = setup()
+  nav.handle('down', 'long') // 0
+  nav.handle('down', 'release')
+  nav.handle('down', 'press')
+  nav.handle('down', 'click') // a new press: not the click of the hold
+  assert.deepEqual(log, ['focus 0', 'focus 1'])
 })
 
 test('UP or DOWN held: the ring moves fast and stops at the end (no going round)', () => {

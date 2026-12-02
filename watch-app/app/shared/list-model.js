@@ -12,6 +12,7 @@
 //             'pause' or ''
 //   right:    'toggle-on' | 'toggle-off' | 'chev' | 'none'
 //   nameTone: 'plain' (white) or 'muted' (unsupported item)
+//   rightSlot: true if the row keeps room for a right part (toggle, group)
 
 import { TEXTS, groupText } from './texts.js'
 import { isSupportedType } from './menu.js'
@@ -37,8 +38,15 @@ function iconToneFor(tone) {
   return tone === 'ok' || tone === 'bad' || tone === 'on' ? tone : 'plain'
 }
 
+function hasState(item) {
+  return item.on === true || (typeof item.state === 'string' && item.state !== '')
+}
+
+// No state yet (no STATES answer, or the template failed): no pill, so the
+// row does not say "off" for a state that is not known.
 function toggleSub(item) {
   const state = typeof item.state === 'string' ? item.state : ''
+  if (!hasState(item)) return { sub: '', tone: 'muted', right: 'none' }
   if (item.on === true || state === 'on') return { sub: TEXTS.toggleOn, tone: 'on', right: 'toggle-on' }
   if (state === 'off') return { sub: TEXTS.toggleOff, tone: 'muted', right: 'toggle-off' }
   if (state === 'unavailable') return { sub: TEXTS.unavailable, tone: 'muted', right: 'toggle-off' }
@@ -46,16 +54,19 @@ function toggleSub(item) {
 }
 
 // "N z M zapnuté" from the toggle children of a group. M counts only the
-// toggle items; a group with no toggle has no state line.
+// toggle items. A group with no toggle, or with no known toggle state, has
+// no state line.
 function groupSub(item) {
   let all = 0
   let on = 0
+  let known = 0
   for (const child of item.items || []) {
     if (child.type !== 'toggle') continue
     all += 1
+    if (hasState(child)) known += 1
     if (child.on === true || child.state === 'on') on += 1
   }
-  if (all === 0) return { sub: '', tone: 'muted' }
+  if (all === 0 || known === 0) return { sub: '', tone: 'muted' }
   return { sub: groupText(on, all), tone: on > 0 ? 'on' : 'muted' }
 }
 
@@ -88,6 +99,10 @@ export function rowFor(item) {
     }
   }
   const row = Object.assign(base, part)
+  // Toggle and group rows keep room for the right part, also when it is not
+  // drawn yet, so that the texts and the screen shape do not change when
+  // the states come.
+  row.rightSlot = row.kind === ROW_KINDS.group || item.type === 'toggle'
   row.iconTone = row.kind === ROW_KINDS.unsupported ? 'plain' : iconToneFor(row.tone)
   return row
 }
@@ -119,9 +134,9 @@ export function applyStates(watchMenu, states) {
   return Object.assign({}, watchMenu, { items: watchMenu.items.map(copy) })
 }
 
-// The shape of a screen: the same paths and kinds in the same order.
-// If the shape is the same, the page can update the rows in place.
+// The shape of a screen: the same paths, kinds and right slots in the same
+// order. If the shape is the same, the page can update the rows in place.
 export function screenShape(screen) {
   if (!screen) return ''
-  return screen.rows.map((r) => r.path + ':' + r.kind).join('|')
+  return screen.rows.map((r) => r.path + ':' + r.kind + (r.rightSlot ? ':r' : '')).join('|')
 }
