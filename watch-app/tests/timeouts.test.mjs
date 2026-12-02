@@ -213,3 +213,26 @@ test('the client with no fake timers still works (global setTimeout)', async () 
   const menu = await ha.getMenu()
   assert.equal(menu.items.length, 5)
 })
+
+// Found in the simulator 2026-12-02: the Side Service fetch honors its
+// timeout field and rejects at that time. A slow service POST then came
+// back as NETWORK ("HA nedostupný"), and the row did not wait for a new
+// state. HA can still run a service after a timeout, so it must be TIMEOUT.
+test('a service POST whose fetch rejects at its own timeout gives TIMEOUT, not NETWORK', async () => {
+  const timers = fakeTimers()
+  const calls = []
+  const fetch = (opts) => {
+    calls.push({ url: opts.url, timeout: opts.timeout })
+    if (!opts.url.includes('/api/services/')) return fakeFetch(timers)(opts)
+    return new Promise((resolve, reject) =>
+      timers.setTimeout(() => reject(new Error('timeout')), opts.timeout - 1)
+    )
+  }
+  const client = createHaClient({ fetch, settings, timers, now: timers.now })
+  let err = null
+  // step 1: the rejection reaches the client before the next timer fires.
+  await settle(client.callService('script', 'tv_mode', { mode: 'Off' }).catch((e) => (err = e)), timers, { step: 1 })
+  assert.equal(err && err.code, 'TIMEOUT')
+  const post = calls.find((c) => c.url.includes('/api/services/'))
+  assert.ok(post.timeout > SERVICE_FETCH_MS, 'the fetch timeout is longer than the client timer')
+})

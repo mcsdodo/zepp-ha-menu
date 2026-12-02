@@ -70,6 +70,12 @@ const GLOBAL_TIMERS = {
 // The Zepp docs list only url, method, headers and body for fetch. zml adds
 // timeout: 10000, and it is not verified that the phone uses it. So the
 // client has its own timer for each fetch, and also passes timeout.
+// The simulator fetch honors timeout and rejects at that time, a little
+// before the client timer (found 2026-12-02). A rejection reads as NETWORK,
+// so a slow service POST came back as "HA nedostupný". HA can still run a
+// service after a timeout, so the service POST gives the fetch
+// SERVICE_FETCH_EXTRA_MS more: the client timer ends first and gives TIMEOUT.
+export const SERVICE_FETCH_EXTRA_MS = 3000
 export function createHaClient({
   fetch,
   settings,
@@ -123,7 +129,7 @@ export function createHaClient({
               method: method,
               headers: headersFor(settings, hasBody),
               body: hasBody ? JSON.stringify(body) : undefined,
-              timeout: ms
+              timeout: once ? ms + SERVICE_FETCH_EXTRA_MS : ms
             })
           )
         } catch (e) {
