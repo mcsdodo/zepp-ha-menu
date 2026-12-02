@@ -75,11 +75,12 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 | Watch asks | Side Service does | Answer |
 |---|---|---|
 | `MENU` | `GET <menu address>`, then one `POST /api/template` for all states (below) | items with `name`, `type`, `state`, `icon`, `color`, `path` |
-| `CALL {path}` | finds the item by `path` in its own copy of the menu, `POST /api/services/<domain>/<service>` with `data`, then reads the state again | `{ok, item}` or `{error}` |
-| `STATES` | one `POST /api/template` | states only |
+| `CALL {path, rev}` | checks that `rev` is the revision of its own copy of the menu (else the error "Menu sa zmenilo" and no call), finds the item by `path`, `POST /api/services/<domain>/<service>` with `data`, then reads the state again | `{ok, item}` or `{error}` |
+| `STATES {rev}` | one `POST /api/template` | states only |
 
 - **One request for all states.** The Side Service builds one template that renders a JSON object: the `content` of each `template` item and the state of each `toggle` entity, keyed by item `path`. One HTTP call per refresh, not one per row. Checked 2026-12-02 against the live HA: one call returned all 7 values of `menu.json` (`{"0": "🔒 zatvorená", "1": "🔒 zamknuté", "4/0": "off", ...}`). The template uses `{% set v %}<content>{% endset %}` for each item and collects the values in a `namespace` dict, then `tojson`.
 - **The watch sends no service names.** It sends only the `path` of the item (for example `4/2`). The Side Service takes the service and the data from `menu.json`. So a broken or old watch cache cannot call a wrong service.
+- **Menu revision.** The `MENU` answer has `rev`, a hash of `menu.json`. The watch sends it back with `CALL` and `STATES`. If `menu.json` changed and the items moved, the same `path` can name another item: the Side Service then refuses the call, the row shows "Menu sa zmenilo", and the watch gets the new menu.
 - The token must belong to an HA administrator, because `/api/template` needs it.
 
 ## Settings (phone)
@@ -102,7 +103,7 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 | Phone has no route to HA | a red strip "HA nedostupný". |
 | HTTP 401 | a red strip "Zlý token", as for "HA nedostupný": every call fails, so it is not a row error. |
 | Other HTTP error | the row shows "Chyba: HTTP <code>". |
-| Call sent, no answer in 8 s | the row shows "Bez odpovede". The state is read again at the next refresh. |
+| Call sent, no answer in 8 s | the row shows "Bez odpovede". HA can still do the call after this, so the row sends nothing until a new state from HA comes: the watch reads the states again at once. Then a tap works again. (Decided 2026-12-02: a second call can cancel the first on a toggle.) |
 
 Every tap gives a buzz. A good result gives a second, short buzz. An error gives a long buzz.
 
