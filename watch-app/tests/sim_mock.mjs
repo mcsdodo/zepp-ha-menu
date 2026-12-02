@@ -59,4 +59,9 @@ function service(domain, name, data) {
 }
 
 const mock = await startMockHa({ port, token, template: render, service, printAll: true, host })
+// SLOW_TV=<ms>: the TV call answers this late (a test of "Bez odpovede").
+if (process.env.SLOW_TV) {
+  mock.override('/api/services/script/tv_mode', { status: 200, body: '[]', delayMs: Number(process.env.SLOW_TV) })
+  console.log('TV call answers after ' + process.env.SLOW_TV + ' ms')
+}
 console.log('fake HA on ' + mock.url + ', token "' + token + '" (a test value, not the HA token)')
