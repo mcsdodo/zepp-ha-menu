@@ -1,0 +1,129 @@
+# HA Menu -- specification
+
+Status: draft, 2026-12-02. Nothing is built yet. This file and [screens.json](./screens.json) are the source of truth. [tools/spec_page.py](../tools/spec_page.py) makes the artifact page from them. Do not edit the page by hand.
+
+HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows the Home Assistant (HA) menu of the Garmin watch, and it sends the same HA actions. Both watches read one menu file: `homeassistant/www/garmin/menu.json` in `HOME_CONFIG_REPO` ([menu.json](../../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json)).
+
+<!-- hero -->
+
+## Goal
+
+- One menu for two watches. A change to `menu.json` changes the Garmin watch and the Amazfit watch.
+- Each action is fast: open the app, tap once (or twice for a door), feel a buzz, see the result.
+- The state is always visible with its age. The app never shows an old state as if it is new.
+- The look follows the SITREP Edit face: black background, the accent color of the face (orange by default) for "on" and for focus.
+
+Research and the reasons for this design: [research.md](../research.md).
+
+## Use cases
+
+| Id | The operator wants to | Menu item | HA call |
+|---|---|---|---|
+| UC1 | See if the garage door is open, closed or stopped | Garáž (`template`) | `POST /api/template` |
+| UC2 | Stop the garage door while it moves | Garáž, tap | `cover.stop_cover` |
+| UC3 | See if the car is locked, and lock or unlock it | Auto (`template`) | `script.car_lock_toggle` with `lock_entity_id` |
+| UC4 | Open the front door, with a confirm step | Front door (`tap`, `confirm`) | `script.open_front_door` with `door_id: 1` |
+| UC5 | Turn off the TV | TV (`tap`) | `script.tv_mode` with `mode: Off` |
+| UC6 | See and switch the 5 lights in the kids' room | Kids room (`group` of `toggle`) | `light.toggle` |
+| UC7 | Change the menu for both watches | edit `menu.json`, deploy with `scripts/ha-static.py` | `GET /local/garmin/menu.json` |
+| UC8 | Use the app when the phone has no connection to HA | all | none: the cached state with its age, and the reason |
+
+## Menu file
+
+The app reads the GarminHomeAssistant format, the same file that the Garmin watch reads. It does not add fields to the file. Supported item types: the 4 types that `menu.json` uses now.
+
+| Type | Row shows | Tap |
+|---|---|---|
+| `template` | `name`, and `content` rendered by HA as the state line | `tap_action` if it is present, else nothing |
+| `tap` | `name`, and the hint "ťukni" ("ťukni 2x" if `confirm` is set) | `tap_action` |
+| `toggle` | `name`, the state of `entity`, a toggle pill | `<domain>.toggle` on `entity` |
+| `group` | `name`, "N z M zapnuté" for its toggles, and `>` | opens the group screen with `title` and `items` |
+
+- An item of an other type shows as a grey row with "nepodporované". The app does not stop.
+- `tap_action.confirm` turns on the second-tap confirm (screen "Confirm"). Its text is the question. The second tap counts only 0.6 s or more after the first, so a fast double tap cannot open the door (proposal, open question 6).
+- The `content` templates contain emoji (🔒 🔓 ⏸️). The watch font may not draw them. The Side Service removes each emoji from the text and maps it to an icon and a color: 🔒 to a green lock, 🔓 to a red open lock, ⏸️ to a grey pause. Other emoji are removed.
+
+## Screens
+
+The watch screen is round, 480 x 480 px. The pictures use the real items of `menu.json` and sample states. Watch text is Slovak, as in `menu.json`.
+
+<!-- screens -->
+
+## Keys and gestures
+
+| Input | Effect |
+|---|---|
+| Tap a row | the action of the row (see "Menu file") |
+| Swipe up or down, UP or DOWN key | scroll the list |
+| Swipe right, BACK key | go back one screen; on the home screen, close the app |
+| SELECT key | refresh the states now (to test: the key can be busy with a system function) |
+| Shortcut button (watch setting) | opens the app; set it in Settings > Preferences > Shortcut Buttons (to test: a third-party app may not be in the list) |
+
+## Architecture
+
+<!-- arch -->
+
+- **Device App** (watch): the pages and the cache. It never talks to HA. It keeps the last menu and states in `localStorage`, so the home screen draws at once.
+- **Side Service** (Zepp App on the phone): all HTTP calls, with `Authorization: Bearer <token>`. It sends the watch only what the screens show.
+- **Settings App** (Zepp App on the phone): the HA address, the token and the menu address, in `settingsStorage`.
+- Messages go over Bluetooth with the Zepp OS messaging API. Use `@zeppos/zml` (API_LEVEL 3.0 or higher). Target API_LEVEL 4.2.
+
+### Messages
+
+| Watch asks | Side Service does | Answer |
+|---|---|---|
+| `MENU` | `GET <menu address>`, then one `POST /api/template` for all states (below) | items with `name`, `type`, `state`, `icon`, `color`, `path` |
+| `CALL {path}` | finds the item by `path` in its own copy of the menu, `POST /api/services/<domain>/<service>` with `data`, then reads the state again | `{ok, item}` or `{error}` |
+| `STATES` | one `POST /api/template` | states only |
+
+- **One request for all states.** The Side Service builds one template that renders a JSON object: the `content` of each `template` item and the state of each `toggle` entity, keyed by item `path`. One HTTP call per refresh, not one per row. Checked 2026-12-02 against the live HA: one call returned all 7 values of `menu.json` (`{"0": "🔒 zatvorená", "1": "🔒 zamknuté", "4/0": "off", ...}`). The template uses `{% set v %}<content>{% endset %}` for each item and collects the values in a `namespace` dict, then `tojson`.
+- **The watch sends no service names.** It sends only the `path` of the item (for example `4/2`). The Side Service takes the service and the data from `menu.json`. So a broken or old watch cache cannot call a wrong service.
+- The token must belong to an HA administrator, because `/api/template` needs it.
+
+## Settings (phone)
+
+| Field | Default | Note |
+|---|---|---|
+| HA address | `https://homeassistant.example.com` | Only on the home LAN now: public DNS has no record for this name (checked 2026-12-02). |
+| Second HA address | empty | Optional, for use away from home. Tried when the first address fails. |
+| Token | empty | A long-lived access token of an HA administrator. |
+| Menu address | `/local/garmin/menu.json` | Relative to the HA address. |
+| Test | button | Shows "OK, N položiek" or the error. |
+
+## States and errors
+
+| Case | The watch shows |
+|---|---|
+| First start, no cache | "Načítavam..." with a spinner. After 10 s with no answer: the reason. |
+| Cache present | the cached screen at once, with its age under the title ("pred 12 min"). The age goes away after the refresh. |
+| No Bluetooth to the phone | a red strip "Telefón nedostupný". The rows stay visible, dimmed. A tap gives a short buzz and the strip blinks. No call is sent. |
+| Phone has no route to HA | a red strip "HA nedostupný". |
+| HTTP 401 | a red strip "Zlý token", as for "HA nedostupný": every call fails, so it is not a row error. |
+| Other HTTP error | the row shows "Chyba: HTTP <code>". |
+| Call sent, no answer in 8 s | the row shows "Bez odpovede". The state is read again at the next refresh. |
+
+Every tap gives a buzz. A good result gives a second, short buzz. An error gives a long buzz.
+
+## Not in scope
+
+- Watch sensor data to HA (heart rate, steps). Other apps do this.
+- Areas, rooms, the full entity list, media, cameras, energy.
+- An editor for the menu on the watch or on the phone. `menu.json` is the only editor.
+
+## Milestones
+
+1. **M1 Skeleton.** App in the simulator. Settings App with address and token. Side Service gets `menu.json` and shows the names.
+2. **M2 States.** The one-request template. Emoji to icons. The group screen.
+3. **M3 Actions.** `CALL` by `path`, second-tap confirm, buzz, row results.
+4. **M4 Cache and errors.** `localStorage` cache with its age, the strips, the timeouts.
+5. **M5 On the watch.** Install through the bridge. Test the shortcut button, the SELECT key, the emoji in the font, and the time from tap to buzz.
+6. **Later, if wanted.** The shortcut card (4 tiles). A cover screen for the garage (up, stop, down). A tap area on the face that opens the app.
+
+## Open questions
+
+1. **Away from home.** `homeassistant.example.com` resolves only on the LAN. Is the app for home use only, or do we add a public name (Cloudflare Tunnel) or a phone VPN? How does the Garmin watch reach HA away from home now?
+2. **Shortcut button.** Does the watch list a third-party app in Shortcut Buttons? Test on the watch.
+3. **Shortcut card.** The T-Rex 3 Pro row in the Zepp device list says SecondaryWidget "NO". Does a shortcut card (`AppWidget`) of a third-party app show on this watch? AmazHA says its card works "on the watch's shortcut cards", but it does not name the T-Rex.
+4. **Garage tap.** `menu.json` has only `cover.stop_cover`. Is a cover screen (up, stop, down) wanted, or is stop enough?
+5. **Watch text language.** Slovak, as in `menu.json`, is the proposal.
+6. **Choices of this draft that need a yes or no:** the name "HA Menu"; SELECT as "refresh now"; the confirm in the row in place of a dialog; the 0.6 s minimum gap between the two door taps.

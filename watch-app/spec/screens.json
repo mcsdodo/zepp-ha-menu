@@ -1,0 +1,171 @@
+{
+  "_doc": "Screen mockups for SPEC.md. tools/spec_page.py draws each screen as a round 480 x 480 watch screen. Row fields: icon, name, sub (state line), tone (on|ok|bad|muted|accent|plain), right (toggle-on|toggle-off|chev|spin|check|none), style (normal|confirm|done|error|dim). Names and texts are the watch texts. States are sample values.",
+  "accent": "#ff9933",
+  "screens": [
+    {
+      "id": "home",
+      "name": "Home",
+      "hero": true,
+      "title": "Home",
+      "note": "fresh",
+      "rows": [
+        {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok", "lead": "lock"},
+        {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock"},
+        {"icon": "door", "name": "Front door", "sub": "ťukni 2x", "tone": "muted"},
+        {"icon": "tv", "name": "TV", "sub": "ťukni", "tone": "muted"},
+        {"icon": "bulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
+      ],
+      "text": [
+        "The first screen. It shows the items of `menu.json` in file order, with the menu `title` on top.",
+        "Each row: an icon, the `name`, a state line, and on the right a toggle pill or `>`. A state from a template uses the color of its emoji: green for locked or closed, red for open, grey for other states.",
+        "A tap on a `template` or `tap` row sends its `tap_action`. A tap on a `group` row opens the group screen."
+      ]
+    },
+    {
+      "id": "confirm",
+      "name": "Confirm",
+      "hero": true,
+      "title": "Home",
+      "note": "fresh",
+      "scroll": 2,
+      "rows": [
+        {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock"},
+        {"icon": "door", "name": "Ťukni znova", "sub": "Open the front door?", "tone": "plain", "style": "confirm", "right": "ring"},
+        {"icon": "tv", "name": "TV", "sub": "ťukni", "tone": "muted"},
+        {"icon": "bulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
+      ],
+      "text": [
+        "For an item with `confirm`. The first tap does not send the call. The row fills with the accent color, shows \"Ťukni znova\" and the `confirm` text, and a ring counts down 3 s. The second tap counts only 0.6 s or more after the first.",
+        "A second tap on the same row in the 3 s sends the call. A tap on another row, a scroll or the end of the 3 s cancels it with no call.",
+        "No dialog: the confirm stays in the row, under the finger."
+      ]
+    },
+    {
+      "id": "done",
+      "name": "Result",
+      "title": "Home",
+      "note": "fresh",
+      "scroll": 2,
+      "rows": [
+        {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock"},
+        {"icon": "door", "name": "Front door", "sub": "hotovo", "tone": "ok", "style": "done", "right": "check"},
+        {"icon": "tv", "name": "TV", "sub": "posielam...", "tone": "muted", "right": "spin"},
+        {"icon": "bulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
+      ],
+      "text": [
+        "After a tap the row shows a spinner and \"posielam...\". The watch gives a buzz at the tap.",
+        "When HA answers, the row shows a check and \"hotovo\" for 2 s, with a short second buzz. Then the row shows the new state, read again from HA.",
+        "Rows work in parallel: a call on one row does not block the others."
+      ]
+    },
+    {
+      "id": "group",
+      "name": "Group",
+      "hero": true,
+      "title": "Kids room",
+      "back": true,
+      "note": "fresh",
+      "rows": [
+        {"icon": "bulb", "name": "fairy lights", "sub": "zapnuté", "tone": "on", "right": "toggle-on"},
+        {"icon": "bulb", "name": "left door", "sub": "vypnuté", "tone": "muted", "right": "toggle-off"},
+        {"icon": "bulb", "name": "left wall", "sub": "zapnuté", "tone": "on", "right": "toggle-on"},
+        {"icon": "bulb", "name": "right door", "sub": "vypnuté", "tone": "muted", "right": "toggle-off"},
+        {"icon": "bulb", "name": "right wall", "sub": "vypnuté", "tone": "muted", "right": "toggle-off"}
+      ],
+      "text": [
+        "A `group` item opens this screen. The title is the `title` of the group, with a back button.",
+        "Each `toggle` row shows the state of its entity and a pill in the accent color when on. A tap sends `<domain>.toggle`. The pill moves at once, then follows the state that HA returns.",
+        "If HA returns the old state, the pill goes back and the row shows \"nezmenené\"."
+      ]
+    },
+    {
+      "id": "offline",
+      "name": "Offline",
+      "title": "Home",
+      "banner": "Telefón nedostupný",
+      "note": "pred 12 min",
+      "rows": [
+        {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok", "lead": "lock", "style": "dim"},
+        {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock", "style": "dim"},
+        {"icon": "door", "name": "Front door", "sub": "ťukni 2x", "tone": "muted", "style": "dim"},
+        {"icon": "tv", "name": "TV", "sub": "ťukni", "tone": "muted", "style": "dim"}
+      ],
+      "text": [
+        "The cached screen, with the age of the cache under the title and a red strip with the reason: \"Telefón nedostupný\" (no Bluetooth), \"HA nedostupný\" (the phone has no route to HA) or \"Zlý token\" (HTTP 401: every call fails, so it is not a row error).",
+        "The rows stay visible but dimmed. A tap sends nothing: the watch gives a short buzz and the strip blinks.",
+        "The app never shows a cached state without its age."
+      ]
+    },
+    {
+      "id": "error",
+      "name": "Error in a row",
+      "title": "Home",
+      "note": "fresh",
+      "rows": [
+        {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok", "lead": "lock"},
+        {"icon": "car", "name": "Auto", "sub": "Chyba: HTTP 500", "tone": "bad", "style": "error", "right": "x"},
+        {"icon": "door", "name": "Front door", "sub": "ťukni 2x", "tone": "muted"},
+        {"icon": "tv", "name": "TV", "sub": "Bez odpovede", "tone": "bad", "style": "error", "right": "x"}
+      ],
+      "text": [
+        "An error stays in its row, with a long buzz. The text names the cause: \"Chyba: HTTP 500\" (HA refused the call), \"Bez odpovede\" (no answer in 8 s).",
+        "The row goes back to its state at the next refresh, or after a tap."
+      ]
+    },
+    {
+      "id": "loading",
+      "name": "First start",
+      "kind": "loading",
+      "title": "Home",
+      "text": [
+        "Only when there is no cache: the first start after install, or after a cache reset.",
+        "A spinner and \"Načítavam...\". After 10 s with no menu, the screen shows the reason, as on the offline screen."
+      ]
+    },
+    {
+      "id": "settings",
+      "name": "Settings (phone)",
+      "kind": "phone",
+      "fields": [
+        ["HA adresa", "https://homeassistant.example.com"],
+        ["Druhá adresa", "(prázdne)"],
+        ["Token", "eyJhbGciOi... (skrytý)"],
+        ["Menu", "/local/garmin/menu.json"]
+      ],
+      "result": "OK, 5 položiek",
+      "text": [
+        "The Settings App runs in the Zepp App: Profile, the watch, Apps, HA Menu, Settings.",
+        "The token stays on the phone. The watch gets only names, states, icons and item paths.",
+        "\"Test\" gets the menu and runs the state template once, and shows \"OK, N položiek\" or the error."
+      ]
+    },
+    {
+      "id": "card",
+      "name": "Shortcut card (later)",
+      "kind": "card",
+      "later": true,
+      "tiles": [
+        {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
+        {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok"},
+        {"icon": "door", "name": "Front door", "sub": "ťukni 2x", "tone": "muted"},
+        {"icon": "tv", "name": "TV", "sub": "ťukni", "tone": "muted"}
+      ],
+      "text": [
+        "Later, if the watch shows third-party shortcut cards (open question 3). Swipe up on the face to see it.",
+        "4 tiles from the top of `menu.json`, with the cached state and its age. A tap opens the app on that item; it does not send the call, so a door cannot open by an accidental tap."
+      ]
+    },
+    {
+      "id": "cover",
+      "name": "Garage screen (later)",
+      "kind": "cover",
+      "later": true,
+      "title": "Garáž",
+      "state": "zatvorená",
+      "text": [
+        "Later, if wanted (open question 4). Up, stop and down for `cover.garage_door`, with the state in large type.",
+        "`menu.json` has no field for this. The screen would open from a long press on the Garáž row, so the file stays the same for the Garmin watch."
+      ]
+    }
+  ]
+}
