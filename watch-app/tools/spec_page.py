@@ -300,7 +300,7 @@ def text_diff(old, new):
 
 
 def compare_html(ref):
-    short = git('rev-parse', '--short', ref).strip()
+    short = git('rev-parse', '--short', ref + '^{commit}').strip()
     old_md = git('show', '%s:ha-app/spec/SPEC.md' % ref)
     old_screens = json.loads(git('show', '%s:ha-app/spec/screens.json' % ref))['screens']
     new_md = open(SPEC, encoding='utf-8').read()
@@ -352,14 +352,15 @@ def compare_html(ref):
 
     n = len(text_parts) + len(scr_parts)
     out.append('<section class="cmp" id="proposed"><h2 id="proposed-changes">Proposed changes</h2>')
+    if not n:
+        out.append('<p>No difference to the approved spec, commit <code>%s</code>.</p></section>' % short)
+        return ''.join(out)
     out.append('<p class="cmphead"><b>Not approved yet.</b> %d change%s against the approved spec, commit <code>%s</code>: '
                '%d text section%s, %d screen%s. The rest of the page already shows the proposal.</p>' % (
                    n, '' if n == 1 else 's', short, len(text_parts), '' if len(text_parts) == 1 else 's',
                    len(scr_parts), '' if len(scr_parts) == 1 else 's'))
     out.extend(scr_parts)
     out.extend(text_parts)
-    if not n:
-        out.append('<p>No difference to the approved spec.</p>')
     out.append('</section>')
     return ''.join(out)
 
