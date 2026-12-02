@@ -4,11 +4,13 @@
 //
 // The Device App cannot tint a PNG (no verified API), so each row icon has one
 // file for each tone: icons/<name>.png (neutral grey), icons/<name>-ok.png,
-// icons/<name>-bad.png, icons/<name>-on.png.
+// icons/<name>-bad.png, icons/<name>-on.png, icons/<name>-confirm.png.
 
-export const ICON_TONES = ['plain', 'ok', 'bad', 'on']
+// 'confirm': the icon of a confirm row (black on the accent fill).
+export const ICON_TONES = ['plain', 'ok', 'bad', 'on', 'confirm']
 export const LEADS = ['lock', 'lock-open', 'pause']
-export const RIGHTS = ['toggle-on', 'toggle-off', 'chev']
+// 'check' and 'x': the right part of a done row and of an error row.
+export const RIGHTS = ['toggle-on', 'toggle-off', 'chev', 'check', 'x']
 
 export function rowIconSrc(icon, tone) {
   const t = ICON_TONES.indexOf(tone) !== -1 ? tone : 'plain'

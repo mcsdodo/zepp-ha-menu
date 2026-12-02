@@ -11,12 +11,14 @@ import {
   ROW,
   ROW_PARTS,
   RING,
+  RESULT_BORDER,
   rowTop,
   contentHeight,
   scrollForRow
 } from '../../shared/list-geometry.js'
 import { rowIconSrc, leadSrc, rightSrc, BACK_SRC } from '../../shared/assets.js'
 import { screenShape } from '../../shared/list-model.js'
+import { countdownOf, spinAngles } from '../../shared/row-actions.js'
 
 // Colors of spec/screens.json and tools/spec_page.py (black background,
 // the accent #ff9933 for "on" and for the focus ring).
@@ -27,9 +29,15 @@ export const COLORS = {
   rowPress: 0x24272b,
   note: 0x9aa0a6,
   error: 0xff5a52,
-  accent: 0xff9933
+  accent: 0xff9933,
+  ok: 0x3ddc84,
+  // spec_page.py right_part() 'ring': the track is rgba(0,0,0,.25) on the
+  // accent fill, so 0.75 x 0xff9933.
+  ringTrack: 0xbf7326,
+  ink: 0x000000
 }
-const TONE_COLORS = { ok: 0x3ddc84, bad: 0xff5a52, on: 0xff9933, muted: 0x8d939a, plain: 0xffffff }
+// 'ink': the black texts of a confirm row (accent fill).
+const TONE_COLORS = { ok: 0x3ddc84, bad: 0xff5a52, on: 0xff9933, muted: 0x8d939a, plain: 0xffffff, ink: 0x000000 }
 
 function toneColor(tone) {
   return Object.prototype.hasOwnProperty.call(TONE_COLORS, tone) ? TONE_COLORS[tone] : TONE_COLORS.muted
@@ -46,7 +54,7 @@ function passTouch(w) {
 // line for errors, a status text for an empty screen, and a VIEW_CONTAINER
 // with one BUTTON per row. The page gives the rows (shared/list-model.js).
 //
-// opts: { back: bool, onBack(), onRowTap(index) }
+// opts: { back: bool, onBack(), onRowTap(index), onScroll(yoffset) }
 export function createListView(opts) {
   const v = {
     title: null,
@@ -166,10 +174,28 @@ export function createListView(opts) {
   }
 
   // Row text x and width: the state line moves right when it has a lead icon.
+  // The texts end before the right part (pill, >, check, x, spinner, ring).
   function textBox(row, part, withLead) {
-    const end = row.rightSlot ? ROW_PARTS.textEndWithRight : ROW_PARTS.textEnd
+    const busy = row.rightSlot || (row.right && row.right !== 'none') || row.spin || !!row.ring
+    const end = busy ? ROW_PARTS.textEndWithRight : ROW_PARTS.textEnd
     const x = part.x + (withLead ? ROW_PARTS.lead.gap : 0)
     return { x: x, w: end - x }
+  }
+
+  // setProperty(MORE) only when the values changed: the page draws the
+  // animated rows each ANIM_MS, and most values stay the same.
+  function setProps(entry, key, w, props) {
+    const k = JSON.stringify(props)
+    if (entry.keys[key] === k) return
+    entry.keys[key] = k
+    w.setProperty(hmUI.prop.MORE, props)
+  }
+
+  // VISIBLE goes alone, not in MORE (setProperty doc).
+  function setVisible(entry, key, w, on) {
+    if (entry.keys[key] === on) return
+    entry.keys[key] = on
+    w.setProperty(hmUI.prop.VISIBLE, on)
   }
 
   // An IMG of a row, made again when its image changes. A change of the
@@ -185,14 +211,107 @@ export function createListView(opts) {
     entry.widgets[key] = child(hmUI.widget.IMG, { x: px(x), y: px(y), w: px(w), h: px(h), src: src })
   }
 
-  function drawRowParts(entry, row, i) {
+  // An ARC of the dial (the round right part), made when needed.
+  function arc(entry, key, r, color, angles, top) {
+    const D = ROW_PARTS.dial
+    const props = {
+      x: px(ROW.x + D.cx - r - D.lineWidth / 2),
+      y: px(top + D.cy - r - D.lineWidth / 2),
+      w: px(2 * r + D.lineWidth),
+      h: px(2 * r + D.lineWidth),
+      radius: px(r),
+      start_angle: angles.start,
+      end_angle: angles.end,
+      line_width: px(D.lineWidth),
+      color: color
+    }
+    if (!entry.widgets[key]) {
+      entry.widgets[key] = child(hmUI.widget.ARC, props)
+      entry.keys[key] = JSON.stringify(props)
+    } else {
+      setProps(entry, key, entry.widgets[key], props)
+    }
+  }
+
+  function dropWidget(entry, key) {
+    if (!entry.widgets[key]) return
+    removeChild(entry.widgets[key])
+    entry.widgets[key] = null
+    entry.keys[key] = undefined
+  }
+
+  // The spinner (sending) and the countdown ring (confirm), at time now.
+  function drawDial(entry, row, top, now) {
+    const D = ROW_PARTS.dial
+    if (row.spin) {
+      arc(entry, 'spin', D.spin, COLORS.accent, spinAngles(now), top)
+    } else {
+      dropWidget(entry, 'spin')
+    }
+    if (row.ring) {
+      const cd = countdownOf(row.ring.left, row.ring.total)
+      arc(entry, 'track', D.ring, COLORS.ringTrack, { start: 0, end: 360 }, top)
+      arc(entry, 'count', D.ring, COLORS.ink, { start: cd.start, end: cd.end }, top)
+      const size = 2 * D.ring + D.lineWidth
+      const props = {
+        x: px(ROW.x + D.cx - size / 2),
+        y: px(top + D.cy - size / 2),
+        w: px(size),
+        h: px(size),
+        color: COLORS.ink,
+        text: String(cd.seconds)
+      }
+      if (!entry.widgets.digit) {
+        entry.widgets.digit = child(
+          hmUI.widget.TEXT,
+          Object.assign(
+            { text_size: px(D.digitSize), align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V },
+            props
+          )
+        )
+        entry.keys.digit = JSON.stringify(props)
+      } else {
+        setProps(entry, 'digit', entry.widgets.digit, props)
+      }
+    } else {
+      dropWidget(entry, 'track')
+      dropWidget(entry, 'count')
+      dropWidget(entry, 'digit')
+    }
+  }
+
+  // row: a row of list-model.js, or a row of row-actions.js displayRow()
+  // (with style, ring, spin). now: the time for the spinner.
+  function drawRowParts(entry, row, i, now) {
     const top = rowTop(i)
     const rx = ROW.x
     const P = ROW_PARTS
+    const D = P.dial
+    const style = row.style || 'normal'
+    // The accent fill of a confirm row and the border of a result row: made
+    // with the row (under the texts), shown and hidden here.
+    setVisible(entry, 'fillOn', entry.fill, style === 'confirm')
+    if (style === 'done' || style === 'error') {
+      setProps(entry, 'border', entry.border, {
+        x: px(rx),
+        y: px(top),
+        w: px(ROW.w),
+        h: px(ROW.h),
+        radius: px(ROW.radius),
+        line_width: px(RESULT_BORDER.lineWidth),
+        color: style === 'done' ? COLORS.ok : COLORS.error
+      })
+      setVisible(entry, 'borderOn', entry.border, true)
+    } else {
+      setVisible(entry, 'borderOn', entry.border, false)
+    }
     setImage(entry, 'icon', rowIconSrc(row.icon, row.iconTone), rx + P.icon.x, top + P.icon.y, P.icon.size, P.icon.size)
     setImage(entry, 'lead', leadSrc(row.lead), rx + P.lead.x, top + P.lead.y, P.lead.size, P.lead.size)
     if (row.right === 'chev') {
       setImage(entry, 'right', rightSrc(row.right), rx + P.chev.x, top + P.chev.y, P.chev.w, P.chev.h)
+    } else if (row.right === 'check' || row.right === 'x') {
+      const m = D.mark
+      setImage(entry, 'right', rightSrc(row.right), rx + D.cx - m / 2, top + D.cy - m / 2, m, m)
     } else {
       setImage(entry, 'right', rightSrc(row.right), rx + P.pill.x, top + P.pill.y, P.pill.w, P.pill.h)
     }
@@ -218,14 +337,17 @@ export function createListView(opts) {
       const common = { align_h: hmUI.align.LEFT, align_v: hmUI.align.CENTER_V, text_style: hmUI.text_style.ELLIPSIS }
       entry.widgets.name = child(hmUI.widget.TEXT, Object.assign({ text_size: px(P.name.size) }, common, nameProps))
       entry.widgets.sub = child(hmUI.widget.TEXT, Object.assign({ text_size: px(P.sub.size) }, common, subProps))
+      entry.keys.name = JSON.stringify(nameProps)
+      entry.keys.sub = JSON.stringify(subProps)
     } else {
-      entry.widgets.name.setProperty(hmUI.prop.MORE, nameProps)
-      entry.widgets.sub.setProperty(hmUI.prop.MORE, subProps)
+      setProps(entry, 'name', entry.widgets.name, nameProps)
+      setProps(entry, 'sub', entry.widgets.sub, subProps)
     }
+    drawDial(entry, row, top, now)
     entry.row = row
   }
 
-  function buildRows(rows) {
+  function buildRows(rows, now) {
     deleteContainer()
     if (!rows.length) return
     v.container = hmUI.createWidget(hmUI.widget.VIEW_CONTAINER, {
@@ -237,7 +359,9 @@ export function createListView(opts) {
       pos_y: 0,
       // yoffset (API_LEVEL 3.0): the scroll position, in the pos_y sign
       scroll_frame_func: (info) => {
-        if (info && typeof info.yoffset === 'number') v.posY = info.yoffset
+        if (v.dead || !info || typeof info.yoffset !== 'number') return
+        v.posY = info.yoffset
+        if (opts.onScroll) opts.onScroll(info.yoffset)
       }
     })
     rows.forEach((row, i) => {
@@ -260,8 +384,26 @@ export function createListView(opts) {
         },
         true
       )
-      const entry = { row: null, button: btn, widgets: {}, srcs: {} }
-      drawRowParts(entry, row, i)
+      // Over the button, under the icon and the texts: the accent fill of a
+      // confirm row and the border of a result row, hidden at first.
+      const rect = { x: px(ROW.x), y: px(top), w: px(ROW.w), h: px(ROW.h), radius: px(ROW.radius) }
+      const fill = child(hmUI.widget.FILL_RECT, Object.assign({ color: COLORS.accent }, rect))
+      const border = child(
+        hmUI.widget.STROKE_RECT,
+        Object.assign({ color: COLORS.ok, line_width: px(RESULT_BORDER.lineWidth) }, rect)
+      )
+      fill.setProperty(hmUI.prop.VISIBLE, false)
+      border.setProperty(hmUI.prop.VISIBLE, false)
+      const entry = {
+        row: null,
+        button: btn,
+        fill: fill,
+        border: border,
+        widgets: {},
+        srcs: {},
+        keys: { fillOn: false, borderOn: false }
+      }
+      drawRowParts(entry, row, i, now)
       v.rows.push(entry)
     })
     // Room under the last row, so that the last row can scroll up to the
@@ -293,19 +435,25 @@ export function createListView(opts) {
       setText(v.status, text)
       v.status.setProperty(hmUI.prop.VISIBLE, !!text)
     },
-    // screen: { title, rows } from buildScreen(). Same shape: update the rows
-    // in place (the scroll position and the ring stay). Else build again.
+    // screen: { title, rows, shape? }: the rows of buildScreen(), or the
+    // rows of displayRow() with the shape of the buildScreen() screen.
+    // Same shape: update the rows in place (the scroll position and the ring
+    // stay). Else build again. now: the time for the spinners.
     // Returns true if the rows were built again.
-    setScreen(screen) {
+    setScreen(screen, now) {
       const rows = screen ? screen.rows : []
-      const shape = screenShape(screen)
+      const shape = screen && typeof screen.shape === 'string' ? screen.shape : screenShape(screen)
       if (shape === v.shape && v.container) {
-        rows.forEach((row, i) => drawRowParts(v.rows[i], row, i))
+        rows.forEach((row, i) => drawRowParts(v.rows[i], row, i, now || 0))
         return false
       }
-      buildRows(rows)
+      buildRows(rows, now || 0)
       v.shape = rows.length ? shape : ''
       return true
+    },
+    // The scroll offset of the list, in the pos_y sign.
+    scrollY() {
+      return v.posY
     },
     rowCount() {
       return v.rows.length

@@ -32,12 +32,18 @@ export const ROW_PARTS = {
   lead: { x: 78, y: 45, size: 17, gap: 22 }, // the sub text moves right by gap
   pill: { x: 306, y: 23, w: 56, h: 32 },
   chev: { x: 341, y: 26, w: 16, h: 26 },
+  // The round right part of a row (spec_page.py right_part(): center at
+  // x + w - 34, cy): check and x (r 17), spinner (r 14), countdown ring (r 16).
+  dial: { cx: 342, cy: 39, mark: 34, spin: 14, ring: 16, lineWidth: 4, digitSize: 15 },
   // Right edge of the texts: before the right element, or 16 px from the row edge.
   textEndWithRight: 298,
   textEnd: 360
 }
 
 export const RING = { lineWidth: 3 }
+// The border of a done row (green) and of an error row (red): spec_page.py
+// row() draws it 2.5 px wide; the watch draws 3 px.
+export const RESULT_BORDER = { lineWidth: 3 }
 
 export function rowTop(index) {
   return ROW.top + index * ROW.pitch

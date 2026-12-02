@@ -13,6 +13,11 @@
 //   right:    'toggle-on' | 'toggle-off' | 'chev' | 'none'
 //   nameTone: 'plain' (white) or 'muted' (unsupported item)
 //   rightSlot: true if the row keeps room for a right part (toggle, group)
+//   action:   'call' (a tap sends CALL), 'open' (a group: open its screen)
+//             or 'none'
+//   confirm:  the confirm text ('' if the row needs no second tap)
+//   toggle:   true for a toggle item
+//   on:       toggle only: true, false, or null when the state is not known
 
 import { TEXTS, groupText } from './texts.js'
 import { isSupportedType } from './menu.js'
@@ -70,6 +75,15 @@ function groupSub(item) {
   return { sub: groupText(on, all), tone: on > 0 ? 'on' : 'muted' }
 }
 
+// The confirm text of a row: the text of menu.json, or "<name>?" when the
+// confirm field is not a text. '' when the row needs no second tap.
+function confirmText(item) {
+  if (item.type !== 'tap' && item.type !== 'template') return ''
+  if (typeof item.confirm === 'string' && item.confirm !== '') return item.confirm
+  if (item.confirm) return (item.name || '') + '?'
+  return ''
+}
+
 export function rowFor(item) {
   const base = {
     path: item.path,
@@ -104,6 +118,10 @@ export function rowFor(item) {
   // the states come.
   row.rightSlot = row.kind === ROW_KINDS.group || item.type === 'toggle'
   row.iconTone = row.kind === ROW_KINDS.unsupported ? 'plain' : iconToneFor(row.tone)
+  row.action = row.kind === ROW_KINDS.group ? 'open' : row.kind === ROW_KINDS.item && item.action === true ? 'call' : 'none'
+  row.confirm = confirmText(item)
+  row.toggle = row.kind === ROW_KINDS.item && item.type === 'toggle'
+  row.on = row.toggle && hasState(item) ? item.on === true || item.state === 'on' : null
   return row
 }
 

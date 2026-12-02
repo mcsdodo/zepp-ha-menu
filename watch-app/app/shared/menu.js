@@ -7,6 +7,7 @@
 
 import { ERROR_CODES, haError } from './errors.js'
 import { rowIcon } from './icons.js'
+import { serviceOf, confirmOf } from './actions.js'
 
 export const ITEM_TYPES = ['template', 'tap', 'toggle', 'group']
 
@@ -88,9 +89,10 @@ export function findItem(menu, path) {
 
 function toWatchItem(node, states) {
   const item = { path: node.path, name: node.name, type: node.type, icon: rowIcon(node.raw, node.items) }
-  const raw = node.raw || {}
+  if (serviceOf(node)) item.action = true
   if (node.type === 'tap' || node.type === 'template') {
-    if (raw.tap_action && typeof raw.tap_action === 'object' && raw.tap_action.confirm) item.confirm = true
+    const confirm = confirmOf(node)
+    if (confirm !== null) item.confirm = confirm
   }
   const st = states && Object.prototype.hasOwnProperty.call(states, node.path) ? states[node.path] : null
   if (st) Object.assign(item, st)

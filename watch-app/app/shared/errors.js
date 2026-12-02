@@ -9,6 +9,7 @@ export const ERROR_CODES = {
   BAD_BODY: 'BAD_BODY', // the body is not valid JSON
   BAD_MENU: 'BAD_MENU', // menu.json has not the expected shape
   UNKNOWN_METHOD: 'UNKNOWN_METHOD', // the watch sent a method that the Side Service does not know
+  BAD_ITEM: 'BAD_ITEM', // CALL: no item at the path, or the item has no valid action
   INTERNAL: 'INTERNAL' // a bug in the Side Service
 }
 

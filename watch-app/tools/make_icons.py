@@ -18,6 +18,10 @@ The Device App cannot tint an image (no verified API), so each row icon has one
 file for each tone. Files (names: shared/assets.js):
   <icon>.png, <icon>-ok.png, <icon>-bad.png, <icon>-on.png   50 x 50: the grey circle
                                                               of the row and the 28 px icon
+  <icon>-confirm.png                                          50 x 50: a confirm row (accent
+                                                              fill): black icon, darker circle
+  check.png, x.png                                            34 x 34: right part of a done row
+                                                              and of an error row
   lead-lock.png, lead-lock-open.png, lead-pause.png           17 x 17: before the state line
   toggle-on.png, toggle-off.png                               56 x 32: the toggle pill
   chev.png                                                    16 x 26: ">" of a group row
@@ -81,6 +85,8 @@ SHAPES.update(EXTRA)
 
 ROW_ICONS = ['garage', 'car', 'door', 'tv', 'bulb', 'dot']
 ROW_TONES = {'plain': NEUTRAL, 'ok': TONE['ok'], 'bad': TONE['bad'], 'on': TONE['on']}
+# row() with style 'confirm': icon '#000', circle 'rgba(0,0,0,.14)' on the accent fill.
+CONFIRM_ICON = '#000000'
 LEADS = {'lock': TONE['ok'], 'lock-open': TONE['bad'], 'pause': TONE['muted']}
 
 NUM = re.compile(r'[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?')
@@ -254,6 +260,11 @@ def icon_layer(name, w, h, x, y, size, color, width):
     return stroke_layer(shape_polylines(SHAPES[name]), w, h, size / 24.0, x, y, color, width)
 
 
+def blend_black(hex_color, alpha):
+    """hex_color under black with alpha (an rgba(0,0,0,alpha) layer), as hex."""
+    return '#%02x%02x%02x' % tuple(int(round(c * (1 - alpha))) for c in rgb(hex_color))
+
+
 def make_all(out):
     os.makedirs(out, exist_ok=True)
     files = []
@@ -272,6 +283,11 @@ def make_all(out):
             img = over(bg, icon_layer(name, 50, 50, 11, 11, 28, color, 2.0))
             save(img, name + ('' if tone == 'plain' else '-' + tone) + '.png')
 
+    # Confirm row: the circle is rgba(0,0,0,.14) on the accent, the icon black.
+    cbg = fill_layer(50, 50, blend_black(ACC, 0.14), lambda d, c: d.ellipse((0, 0, 50 * SS - 1, 50 * SS - 1), fill=c))
+    for name in ROW_ICONS:
+        save(over(cbg, icon_layer(name, 50, 50, 11, 11, 28, CONFIRM_ICON, 2.0)), name + '-confirm.png')
+
     # Lead icon: row() draws icon('lock', tx, y + 45, 17, sub_c, 2.4).
     for name, color in LEADS.items():
         save(icon_layer(name, 17, 17, 0, 0, 17, color, 2.4), 'lead-' + name + '.png')
@@ -285,6 +301,16 @@ def make_all(out):
         knob = fill_layer(56, 32, '#ffffff' if on else KNOB_OFF,
                           lambda d, c: d.ellipse(((kx - 12) * SS, 4 * SS, (kx + 12) * SS, 28 * SS), fill=c))
         save(over(pill, knob), 'toggle-%s.png' % ('on' if on else 'off'))
+
+    # Check and x: right_part() 'check' and 'x': a circle r 17 (ok, bad) with a
+    # black mark, stroke 3.5. In a 34 x 34 image the circle center is (17, 17).
+    # check: M(cx-9, cy) l6 6 11-12. x: M(cx-6, cy-6) l12 12, M(cx+6, cy-6) l-12 12.
+    for name, color, marks in (
+        ('check', TONE['ok'], [([(8, 17), (14, 23), (25, 11)], False)]),
+        ('x', TONE['bad'], [([(11, 11), (23, 23)], False), ([(23, 11), (11, 23)], False)]),
+    ):
+        disc = fill_layer(34, 34, color, lambda d, c: d.ellipse((0, 0, 34 * SS - 1, 34 * SS - 1), fill=c))
+        save(over(disc, stroke_layer(marks, 34, 34, 1.0, 0, 0, '#000000', 3.5)), name + '.png')
 
     # ">": right_part() 'chev': M(x-18, cy-10) l9 10 -9 10, stroke 3.
     chev = [([(3, 3), (12, 13), (3, 23)], False)]

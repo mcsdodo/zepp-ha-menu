@@ -43,8 +43,11 @@ export function stateSources(menu) {
 
 // menu: the output of parseMenu(). Returns { template, paths }.
 // template is null when no item has a state.
-export function buildStateTemplate(menu) {
-  const sources = stateSources(menu)
+// onlyPaths: optional list of paths; the template then has only these items
+// (CALL reads the state of one item again).
+export function buildStateTemplate(menu, onlyPaths) {
+  let sources = stateSources(menu)
+  if (Array.isArray(onlyPaths)) sources = sources.filter((s) => onlyPaths.indexOf(s.path) !== -1)
   if (sources.length === 0) return { template: null, paths: [] }
   let t = '{% set hm_ns = namespace(d={}) %}'
   for (const s of sources) {

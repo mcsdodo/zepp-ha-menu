@@ -3,7 +3,8 @@
 // It serves:
 //   GET  <menuPath>                    the menu (default: fixtures/menu.json), no token needed
 //   POST /api/template                 needs the token; answers from opts.template(body)
-//   POST /api/services/<d>/<s>         needs the token; records the call, answers []
+//   POST /api/services/<d>/<s>         needs the token; records the call, answers
+//                                      opts.service(domain, service, data) or []
 // Every request goes into calls[] (method, path, authorization, body).
 // override(path, { status, body, delayMs }) replaces the answer for one path.
 //
@@ -23,6 +24,7 @@ export async function startMockHa(opts = {}) {
   const menuPath = opts.menuPath ?? '/local/garmin/menu.json'
   const token = opts.token ?? 'test-token'
   const template = opts.template ?? (() => '')
+  const service = opts.service ?? (() => [])
   const calls = []
   const overrides = new Map()
 
@@ -70,7 +72,14 @@ export async function startMockHa(opts = {}) {
           return send(200, String(template(data)), 'text/plain; charset=utf-8')
         }
         if (req.method === 'POST' && url.pathname.startsWith('/api/services/')) {
-          return send(200, [])
+          const parts = url.pathname.split('/')
+          let data = {}
+          try {
+            data = JSON.parse(body || '{}')
+          } catch (e) {
+            return send(400, { message: 'bad json' })
+          }
+          return send(200, service(parts[3], parts[4], data) ?? [])
         }
       }
       send(404, '404: Not Found', 'text/plain')

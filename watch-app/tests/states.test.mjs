@@ -114,10 +114,14 @@ test('MENU: one GET of the menu and one POST /api/template, the items carry the 
   assert.equal(renders[0], buildStateTemplate(menu).template)
   assert.equal(answerMenu.error, undefined)
   assert.deepEqual(answerMenu.items[0], {
-    path: '0', name: 'Garáž', type: 'template', icon: 'garage', state: 'zatvorená', color: 'ok', lead: 'lock'
+    path: '0', name: 'Garáž', type: 'template', icon: 'garage', action: true, state: 'zatvorená', color: 'ok', lead: 'lock'
   })
-  assert.deepEqual(answerMenu.items[2], { path: '2', name: 'Front door', type: 'tap', icon: 'door', confirm: true })
-  assert.deepEqual(answerMenu.items[4].items[2], { path: '4/2', name: 'left wall', type: 'toggle', icon: 'bulb', state: 'on', on: true })
+  assert.deepEqual(answerMenu.items[2], {
+    path: '2', name: 'Front door', type: 'tap', icon: 'door', action: true, confirm: 'Open the front door?'
+  })
+  assert.deepEqual(answerMenu.items[4].items[2], {
+    path: '4/2', name: 'left wall', type: 'toggle', icon: 'bulb', action: true, state: 'on', on: true
+  })
   assert.deepEqual(JSON.parse(JSON.stringify(answerMenu)), answerMenu)
   assert.ok(!mock.calls.some((c) => c.path.startsWith('/api/services/')), 'no service call')
 })

@@ -34,13 +34,19 @@ export function parseJsonBody(body) {
 }
 
 // settings: the output of readSettings().
-export function createHaClient({ fetch, settings }) {
+// preferBase: optional, the HA address that answered the last request of
+// this Side Service (see lastBase()). callService() uses only that address.
+export function createHaClient({ fetch, settings, preferBase }) {
+  let lastBase = null
+
   // Sends one request. Tries the first HA address, then the second, but
   // only if the fetch itself fails (no answer). An HTTP error answer comes
   // from a reachable HA, so the client does not try the next address.
-  async function request(path, { method = 'GET', body } = {}) {
-    const bases = /^https?:\/\//i.test(path) ? [''] : baseUrls(settings)
+  // once: try only one address (see callService).
+  async function request(path, { method = 'GET', body, once = false } = {}) {
+    let bases = /^https?:\/\//i.test(path) ? [''] : baseUrls(settings)
     if (bases.length === 0) throw haError(ERROR_CODES.NO_ADDRESS)
+    if (once) bases = [preferBase && bases.indexOf(preferBase) !== -1 ? preferBase : bases[0]]
     const hasBody = body !== undefined
     let lastError = null
     for (const base of bases) {
@@ -60,6 +66,7 @@ export function createHaClient({ fetch, settings }) {
         continue
       }
       checkStatus(res)
+      if (base) lastBase = base
       return res
     }
     throw lastError
@@ -78,6 +85,22 @@ export function createHaClient({ fetch, settings }) {
     return parseStateResult(res.body)
   }
 
-  // M3: callService(domain, service, data) -> POST /api/services/<domain>/<service>.
-  return { request: request, getMenu: getMenu, renderStates: renderStates }
+  // POST /api/services/<domain>/<service> with the data of the item.
+  // domain and service are checked by the caller (actions.js SERVICE_ID).
+  // One address only: a fetch can fail after HA got the request (a timeout),
+  // and a second try on the other address could then open the door or switch
+  // a light twice. HA answers with the list of states that changed; the
+  // caller reads the state again with the template, so the body is not used.
+  async function callService(domain, service, data) {
+    return request('/api/services/' + domain + '/' + service, { method: 'POST', body: data || {}, once: true })
+  }
+
+  return {
+    request: request,
+    getMenu: getMenu,
+    renderStates: renderStates,
+    callService: callService,
+    // The HA address that answered the last request of this client, or null.
+    lastBase: () => lastBase
+  }
 }

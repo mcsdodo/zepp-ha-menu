@@ -14,6 +14,11 @@ export const TEXTS = {
   toggleOn: 'zapnuté', // spec (screen "Group")
   toggleOff: 'vypnuté', // spec (screen "Group")
   unavailable: 'nedostupné', // new in M2: HA state "unavailable"
+  tapAgain: 'Ťukni znova', // spec (screen "Confirm")
+  sending: 'posielam...', // spec (screen "Result")
+  done: 'hotovo', // spec (screen "Result")
+  unchanged: 'nezmenené', // spec (screen "Group")
+  badItem: 'Chybná položka', // new in M3: CALL for an item with no valid action
   groupCount: ' z ', // spec: "N z M zapnuté"
   noAddress: 'Chýba adresa HA',
   badMenu: 'Chybné menu',
@@ -53,6 +58,11 @@ export function errorText(err) {
     case 'BAD_BODY':
     case 'BAD_MENU':
       return TEXTS.badMenu
+    case 'BAD_ITEM':
+      return TEXTS.badItem
+    case 'TIMEOUT':
+      // the watch timer of a CALL (row-actions.js)
+      return TEXTS.noAnswer
     default:
       return TEXTS.error
   }
