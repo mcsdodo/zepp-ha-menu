@@ -89,27 +89,46 @@ def frame(body, label):
         d, d, esc(label), FONT, cid, CX, CX, R, CX, CX, CX - 1, CX, CX, R, cid, body)
 
 
+# The rows are 1.2 times the first design (decided by the operator
+# 2026-12-02, at the first test on the watch: rows, icons and texts).
+# k(n) is a size of the first design, times ROW_K, rounded. The row width
+# cannot grow 1.2 times on the round screen: it is 400 px (was 376).
+# ha-app/app/shared/list-geometry.js and tools/make_icons.py use the same
+# numbers.
+ROW_K = 1.2
+ROW_X, ROW_W = 40, 400
+
+
+def k(n):
+    return int(n * ROW_K + 0.5)
+
+
 def right_part(kind, x, y, h, style):
     cy = y + h / 2
     if kind in ('toggle-on', 'toggle-off'):
         on = kind == 'toggle-on'
-        return ('<rect x="%.1f" y="%.1f" width="56" height="32" rx="16" fill="%s"/>'
-                '<circle cx="%.1f" cy="%.1f" r="12" fill="%s"/>') % (
-            x - 56, cy - 16, ACC if on else '#3a3d42', x - 16 if on else x - 40, cy, '#fff' if on else '#9aa0a6')
+        return ('<rect x="%.1f" y="%.1f" width="%d" height="%d" rx="%d" fill="%s"/>'
+                '<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/>') % (
+            x - k(56), cy - k(32) / 2, k(56), k(32), k(16), ACC if on else '#3a3d42',
+            x - k(16) if on else x - k(40), cy, k(12), '#fff' if on else '#9aa0a6')
     if kind == 'chev':
-        return '<path d="M%.1f %.1fl9 10-9 10" fill="none" stroke="#9aa0a6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' % (x - 18, cy - 10)
+        return ('<path d="M%.1f %.1fl%d %d-%d %d" fill="none" stroke="#9aa0a6" stroke-width="%.1f" stroke-linecap="round" '
+                'stroke-linejoin="round"/>') % (x - k(18), cy - k(10), k(9), k(10), k(9), k(10), 3 * ROW_K)
     if kind == 'check':
-        return ('<circle cx="%.1f" cy="%.1f" r="17" fill="%s"/><path d="M%.1f %.1fl6 6 11-12" fill="none" stroke="#000" '
-                'stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>') % (x - 20, cy, TONE['ok'], x - 29, cy)
+        return ('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/><path d="M%.1f %.1fl%d %d %d-%d" fill="none" stroke="#000" '
+                'stroke-width="%.1f" stroke-linecap="round" stroke-linejoin="round"/>') % (
+            x - k(20), cy, k(17), TONE['ok'], x - k(29), cy, k(6), k(6), k(11), k(12), 3.5 * ROW_K)
     if kind == 'x':
-        return ('<circle cx="%.1f" cy="%.1f" r="17" fill="%s"/><path d="M%.1f %.1fl12 12M%.1f %.1fl-12 12" stroke="#000" '
-                'stroke-width="3.5" stroke-linecap="round"/>') % (x - 20, cy, TONE['bad'], x - 26, cy - 6, x - 14, cy - 6)
+        return ('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/><path d="M%.1f %.1fl%d %dM%.1f %.1fl-%d %d" stroke="#000" '
+                'stroke-width="%.1f" stroke-linecap="round"/>') % (
+            x - k(20), cy, k(17), TONE['bad'], x - k(26), cy - k(6), k(12), k(12), x - k(14), cy - k(6), k(12), k(12),
+            3.5 * ROW_K)
     if kind == 'spin':
-        return arc(x - 20, cy, 14, 0, 270, ACC, 4)
+        return arc(x - k(20), cy, k(14), 0, 270, ACC, k(4))
     if kind == 'ring':
-        return ('<circle cx="%.1f" cy="%.1f" r="16" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="4"/>%s'
-                '<text x="%.1f" y="%.1f" font-size="15" font-weight="700" fill="#000" text-anchor="middle">3</text>') % (
-            x - 20, cy, arc(x - 20, cy, 16, 0, 240, '#000', 4), x - 20, cy + 5.5)
+        return ('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="%d"/>%s'
+                '<text x="%.1f" y="%.1f" font-size="%d" font-weight="700" fill="#000" text-anchor="middle">3</text>') % (
+            x - k(20), cy, k(16), k(4), arc(x - k(20), cy, k(16), 0, 240, '#000', k(4)), x - k(20), cy + 6.5, k(15))
     return ''
 
 
@@ -122,7 +141,7 @@ def arc(cx, cy, r, a0, a1, color, w):
 
 
 def row(r, y):
-    x, w, h = PAD + 52, 2 * R - 104, 78
+    x, w, h = PAD + ROW_X, ROW_W, k(78)
     style = r.get('style', 'normal')
     fill, stroke = '#16181b', 'none'
     name_c, sub_c = '#ffffff', TONE[r.get('tone', 'muted')]
@@ -133,19 +152,19 @@ def row(r, y):
     elif style == 'error':
         stroke = TONE['bad']
     out = ['<g%s>' % (' opacity=".42"' if style == 'dim' else '')]
-    out.append('<rect x="%.1f" y="%.1f" width="%d" height="%d" rx="24" fill="%s" stroke="%s" stroke-width="2.5"/>' % (x, y, w, h, fill, stroke))
+    out.append('<rect x="%.1f" y="%.1f" width="%d" height="%d" rx="%d" fill="%s" stroke="%s" stroke-width="2.5"/>' % (x, y, w, h, k(24), fill, stroke))
     ic = '#000' if style == 'confirm' else (sub_c if r.get('tone') in ('ok', 'bad', 'on') else '#d6d9dc')
     bg = 'rgba(0,0,0,.14)' if style == 'confirm' else '#24272b'
-    out.append('<circle cx="%.1f" cy="%.1f" r="25" fill="%s"/>' % (x + 40, y + h / 2, bg))
-    out.append(icon(r['icon'], x + 26, y + h / 2 - 14, 28, ic))
-    tx = x + 78
-    out.append(text(tx, y + 34, r['name'], 25, name_c, 600))
+    out.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/>' % (x + k(15) + k(25), y + h / 2, k(25), bg))
+    out.append(icon(r['icon'], x + k(15) + k(11), y + h / 2 - k(28) / 2, k(28), ic, 2.0 * ROW_K))
+    tx = x + k(78)
+    out.append(text(tx, y + k(34), r['name'], k(25), name_c, 600))
     sx = tx
     if r.get('lead') == 'lock':
-        out.append(icon('lock', tx, y + 45, 17, sub_c, 2.4))
-        sx += 22
-    out.append(text(sx, y + 61, r['sub'], 19, sub_c, 500))
-    out.append(right_part(r.get('right', 'none'), x + w - 14, y, h, style))
+        out.append(icon('lock', tx, y + k(45), k(17), sub_c, 2.4 * ROW_K))
+        sx += k(22)
+    out.append(text(sx, y + k(61), r['sub'], k(19), sub_c, 500))
+    out.append(right_part(r.get('right', 'none'), x + w - k(14), y, h, style))
     out.append('</g>')
     return ''.join(out)
 
@@ -186,7 +205,7 @@ def screen_svg(s):
     body, y = head(s)
     for r in s['rows']:
         body += row(r, y)
-        y += 88
+        y += k(88)
     return frame(body, s['name'])
 
 

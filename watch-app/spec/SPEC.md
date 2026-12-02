@@ -143,5 +143,6 @@ The operator decided these on 2026-12-02:
 | Confirm | in the row (screen "Confirm"), no dialog |
 | Gap between the two door taps | 0.6 s or more |
 | App ID | `1139344`, registered by the operator on the Zepp Open Platform |
+| Row size | 1.2 times the first design: row height 94 px (was 78), a new row each 106 px, icons, texts, pills, checks and the countdown ring all 1.2 times. The row is 400 px wide (was 376): the round screen has no room for 1.2 times. About 3 rows show at a time (decided by the operator 2026-12-02, at the first test on the watch) |
 | App icon | the Home Assistant logo (the `home-assistant` glyph of Material Design Icons), white on a circle of `#18bcf2`, the Home Assistant blue, as AmazHA has it. [tools/make_app_icon.py](../tools/make_app_icon.py) makes it (decided by the operator 2026-12-02, at the first test on the watch) |
 | Code location | `ha-app/app/`, a Zeus project |
