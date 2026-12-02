@@ -40,7 +40,7 @@ The app reads the GarminHomeAssistant format, the same file that the Garmin watc
 | `group` | `name`, "N z M zapnuté" for its toggles, and `>` | opens the group screen with `title` and `items` |
 
 - An item of an other type shows as a grey row with "nepodporované". The app does not stop.
-- `tap_action.confirm` turns on the second-tap confirm (screen "Confirm"). Its text is the question. The second tap counts only 0.6 s or more after the first, so a fast double tap cannot open the door (proposal, open question 6).
+- `tap_action.confirm` turns on the second-tap confirm (screen "Confirm"). Its text is the question. The second tap counts only 0.6 s or more after the first, so a fast double tap cannot open the door (decided 2026-12-02, see "Decisions").
 - The `content` templates contain emoji (🔒 🔓 ⏸️). The watch font may not draw them. The Side Service removes each emoji from the text and maps it to an icon and a color: 🔒 to a green lock, 🔓 to a red open lock, ⏸️ to a grey pause. Other emoji are removed.
 
 ## Screens
@@ -127,5 +127,17 @@ Every tap gives a buzz. A good result gives a second, short buzz. An error gives
 2. **Shortcut button.** Does the watch list a third-party app in Shortcut Buttons? Test on the watch.
 3. **Shortcut card.** The T-Rex 3 Pro row in the Zepp device list says SecondaryWidget "NO". Does a shortcut card (`AppWidget`) of a third-party app show on this watch? AmazHA says its card works "on the watch's shortcut cards", but it does not name the T-Rex.
 4. **Garage tap.** `menu.json` has only `cover.stop_cover`. Is a cover screen (up, stop, down) wanted, or is stop enough?
-5. **Watch text language.** Slovak, as in `menu.json`, is the proposal.
-6. **Choices of this draft that need a yes or no:** the name "HA Menu"; SELECT as "refresh now"; the confirm in the row in place of a dialog; the 0.6 s minimum gap between the two door taps.
+
+## Decisions
+
+The operator decided these on 2026-12-02:
+
+| Decision | Value |
+|---|---|
+| App name | "HA Menu" |
+| Watch text language | Slovak, as in `menu.json` |
+| SELECT key | refresh the states now |
+| Confirm | in the row (screen "Confirm"), no dialog |
+| Gap between the two door taps | 0.6 s or more |
+| App ID | the operator registers the app on the Zepp Open Platform and gives the ID. Until then, `app.json` has a temporary ID for local builds only. Nothing with that ID goes to the watch. |
+| Code location | `ha-app/app/`, a Zeus project |
