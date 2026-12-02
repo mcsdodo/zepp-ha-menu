@@ -1,20 +1,30 @@
 """HA Menu: the specification page (the artifact, link in ha-app/CLAUDE.md).
 
-    python3 -I ha-app/tools/spec_page.py [OUT.html]
+    python3 -I ha-app/tools/spec_page.py [OUT.html] [--compare REF]
 
 Default OUT: ~/.cache/ha-app/spec.html (outside the repository).
+--compare REF adds the section "Proposed changes" at the top: the spec text and the screens
+that differ from commit REF (normally the tag ha-app-approved), before and after.
 
-Sources, both in ha-app/spec/ (the source of truth):
+Sources, all in ha-app/spec/ (the source of truth):
   - SPEC.md       the text. Markers on their own line: <!-- hero -->, <!-- screens -->, <!-- arch -->.
+                  A table cell that is only a status word (planned, later, built, verified)
+                  shows as a badge.
   - screens.json  the screen mockups. This script draws each one as a round 480 x 480 watch
                   screen in SVG. Coordinates are screen pixels; the bezel adds PAD on each side.
-Edit those two files, not the page. Publish OUT to the artifact URL in ha-app/CLAUDE.md.
+                  "status" of a screen: planned, later, built, verified.
+  - shots/<id>.png  optional: a screenshot of the built screen from the watch or the simulator.
+                  The page shows it beside the mockup of the screen with the same id.
+Edit those files, not the page. Publish OUT to the artifact URL in ha-app/CLAUDE.md.
 """
+import base64
+import difflib
 import html
 import json
 import math
 import os
 import re
+import subprocess
 import sys
 
 import markdown
@@ -23,7 +33,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
 SPEC = os.path.join(APP, 'spec', 'SPEC.md')
 SCREENS = os.path.join(APP, 'spec', 'screens.json')
-OUT = sys.argv[1] if len(sys.argv) > 1 else '~/.cache/ha-app/spec.html'
+SHOTS = os.path.join(APP, 'spec', 'shots')
+ARGS = sys.argv[1:]
+COMPARE = None
+if '--compare' in ARGS:
+    i = ARGS.index('--compare')
+    COMPARE = ARGS[i + 1]
+    del ARGS[i:i + 2]
+OUT = ARGS[0] if ARGS else '~/.cache/ha-app/spec.html'
+STATUS = ('planned', 'later', 'built', 'verified')
 
 DATA = json.load(open(SCREENS, encoding='utf-8'))
 ACC = DATA['accent']
@@ -237,10 +255,112 @@ def md_inline(s):
 def screens_html():
     out = ['<div class="screens">']
     for s in DATA['screens']:
-        tag = '<span class="later">later</span>' if s.get('later') else ''
+        shot = os.path.join(SHOTS, s['id'] + '.png')
+        pic = screen_svg(s)
+        if os.path.exists(shot):
+            b64 = base64.b64encode(open(shot, 'rb').read()).decode()
+            pic = ('<figure>%s<figcaption>Mockup</figcaption></figure><figure><img class="shot" alt="%s on the watch" '
+                   'src="data:image/png;base64,%s"><figcaption>Built</figcaption></figure>') % (pic, esc(s['name']), b64)
         out.append('<article class="scr" id="screen-%s"><div class="pic">%s</div><div class="txt"><h3>%s %s</h3>%s</div></article>' % (
-            esc(s['id']), screen_svg(s), esc(s['name']), tag, ''.join('<p>%s</p>' % md_inline(t) for t in s['text'])))
+            esc(s['id']), pic, esc(s['name']), badge(s.get('status', 'planned')),
+            ''.join('<p>%s</p>' % md_inline(t) for t in s['text'])))
     out.append('</div>')
+    return ''.join(out)
+
+
+def badge(status):
+    assert status in STATUS, 'unknown status %r, use one of %s' % (status, STATUS)
+    return '<span class="badge %s">%s</span>' % (status, status)
+
+
+# ---- proposed changes (--compare REF) ----
+
+def git(*args):
+    return subprocess.run(['git', '-C', APP] + list(args), capture_output=True, text=True, check=True).stdout
+
+
+def sections(md):
+    """SPEC.md split at each '## ' heading: [(heading, text)], the part above the first heading first."""
+    parts = re.split(r'(?m)^## ', md)
+    out = [('Top of the page', parts[0])]
+    for p in parts[1:]:
+        head, _, rest = p.partition('\n')
+        out.append((head.strip(), rest))
+    return out
+
+
+def text_diff(old, new):
+    rows = []
+    for line in difflib.unified_diff(old.splitlines(), new.splitlines(), n=0, lineterm=''):
+        if line.startswith(('---', '+++', '@@')) or not line[1:].strip():
+            continue
+        cls = 'add' if line[0] == '+' else 'del'
+        rows.append('<div class="%s"><b>%s</b> %s</div>' % (cls, '+' if cls == 'add' else '-', esc(line[1:])))
+    return ''.join(rows)
+
+
+def compare_html(ref):
+    short = git('rev-parse', '--short', ref).strip()
+    old_md = git('show', '%s:ha-app/spec/SPEC.md' % ref)
+    old_screens = json.loads(git('show', '%s:ha-app/spec/screens.json' % ref))['screens']
+    new_md = open(SPEC, encoding='utf-8').read()
+    out = []
+
+    old_s = dict(sections(old_md))
+    new_secs = sections(new_md)
+    names = [h for h, _ in new_secs] + [h for h, _ in sections(old_md) if h not in dict(new_secs)]
+    new_s = dict(new_secs)
+    text_parts = []
+    for h in names:
+        a, b = old_s.get(h, ''), new_s.get(h, '')
+        if a != b:
+            what = 'new section' if h not in old_s else ('removed section' if h not in new_s else 'changed')
+            text_parts.append('<div class="dsec"><h3>%s <small>%s</small></h3><div class="diff">%s</div></div>' % (
+                esc(h), what, text_diff(a, b)))
+
+    def norm(s):
+        """The status with its default; an old spec marked a later screen with "later": true."""
+        s = dict(s)
+        s['status'] = s.get('status') or ('later' if s.pop('later', False) else 'planned')
+        s.pop('later', None)
+        return s
+    olds = {s['id']: norm(s) for s in old_screens}
+    news = {s['id']: norm(s) for s in DATA['screens']}
+    ids = [s['id'] for s in DATA['screens']] + [i for i in olds if i not in news]
+    # A screen differs in its picture (all fields but name, status and text), its text, or its status.
+    # Only a picture change gets the before / after pair; the other two are a diff and one line.
+    pic_of = lambda s: json.dumps({k: v for k, v in s.items() if k not in ('name', 'status', 'text')}, sort_keys=True)
+    cell = lambda s, cap: ('<figure>%s<figcaption>%s</figcaption></figure>' % (screen_svg(s), cap) if s is not None
+                           else '<figure class="none"><div>%s</div></figure>' % cap)
+    scr_parts = []
+    for i in ids:
+        a, b = olds.get(i), news.get(i)
+        if a is not None and b is not None and json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True):
+            continue
+        what = 'new screen' if a is None else ('removed screen' if b is None else 'changed')
+        body = []
+        if a is None or b is None or pic_of(a) != pic_of(b):
+            body.append('<div class="pair">%s%s</div>' % (
+                cell(a, 'Approved (%s)' % short if a is not None else 'not in the approved spec'),
+                cell(b, 'Proposed' if b is not None else 'removed')))
+        if a is not None and b is not None:
+            if a.get('status', 'planned') != b.get('status', 'planned'):
+                body.append('<p>Status: %s to %s</p>' % (badge(a.get('status', 'planned')), badge(b.get('status', 'planned'))))
+            if a.get('text') != b.get('text'):
+                body.append('<div class="diff">%s</div>' % text_diff('\n'.join(a.get('text', [])), '\n'.join(b.get('text', []))))
+        scr_parts.append('<div class="dscr"><h3>%s <small>%s</small></h3>%s</div>' % (esc((b or a)['name']), what, ''.join(body)))
+
+    n = len(text_parts) + len(scr_parts)
+    out.append('<section class="cmp" id="proposed"><h2 id="proposed-changes">Proposed changes</h2>')
+    out.append('<p class="cmphead"><b>Not approved yet.</b> %d change%s against the approved spec, commit <code>%s</code>: '
+               '%d text section%s, %d screen%s. The rest of the page already shows the proposal.</p>' % (
+                   n, '' if n == 1 else 's', short, len(text_parts), '' if len(text_parts) == 1 else 's',
+                   len(scr_parts), '' if len(scr_parts) == 1 else 's'))
+    out.extend(scr_parts)
+    out.extend(text_parts)
+    if not n:
+        out.append('<p>No difference to the approved spec.</p>')
+    out.append('</section>')
     return ''.join(out)
 
 
@@ -299,7 +419,28 @@ svg.phone { width: 100%; max-width: 250px; height: auto; display: block; }
 .scr { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 26px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
 .scr .pic { display: grid; justify-items: center; }
 .scr .txt { display: grid; gap: 10px; align-content: start; }
-.later { font: 600 .75rem var(--body); color: #000; background: #9aa0a6; border-radius: 999px; padding: 2px 9px; vertical-align: middle; }
+.badge { font: 600 .75rem var(--body); border-radius: 999px; padding: 2px 9px; vertical-align: middle; white-space: nowrap; }
+.badge.planned { color: var(--fg); background: #2f3338; }
+.badge.later { color: #000; background: #9aa0a6; }
+.badge.built { color: #000; background: var(--accent); }
+.badge.verified { color: #000; background: #3ddc84; }
+.scr .pic { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+.scr .pic figure { margin: 0; display: grid; gap: 6px; justify-items: center; }
+.scr .pic figcaption { color: var(--muted); font-size: .85rem; }
+img.shot { width: 100%; max-width: 300px; border-radius: 50%; display: block; }
+.cmp { border: 2px solid var(--accent); border-radius: 18px; padding: 18px; display: grid; gap: 16px; }
+.cmp h2 { margin: 0; padding: 0; border: 0; }
+.cmp h3 small { font: 500 .8rem var(--body); color: var(--accent); }
+.dscr, .dsec { display: grid; gap: 10px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.pair figure { margin: 0; display: grid; gap: 6px; justify-items: center; }
+.pair figcaption { color: var(--muted); font-size: .85rem; }
+.pair .none div { width: 100%; max-width: 300px; aspect-ratio: 1; border: 2px dashed var(--line); border-radius: 50%; display: grid; place-items: center; color: var(--muted); font-size: .9rem; text-align: center; padding: 20px; }
+.diff { font: .86rem/1.5 var(--mono); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.diff div { padding: 3px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff .add { background: rgba(61, 220, 132, .12); color: #c9f5da; }
+.diff .del { background: rgba(255, 90, 82, .12); color: #ffd0cd; text-decoration: line-through; text-decoration-color: rgba(255, 90, 82, .6); }
+.diff b { display: inline-block; width: 1em; text-decoration: none; }
 .tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
 table { border-collapse: collapse; width: 100%; font-size: .93rem; }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -342,10 +483,13 @@ def build():
     for h in h2s:
         hid = re.sub(r'[^a-z0-9]+', '-', h.lower()).strip('-')
         body = body.replace('<h2>%s</h2>' % h, '<h2 id="%s">%s</h2>' % (hid, h), 1)
-    nav = '<nav class="scroll">%s</nav>' % ''.join(
-        '<a href="#%s">%s</a>' % (re.sub(r'[^a-z0-9]+', '-', h.lower()).strip('-'), h) for h in h2s)
-    body = body.replace('</h1>', '</h1>' + nav, 1)
+    links = [(re.sub(r'[^a-z0-9]+', '-', h.lower()).strip('-'), h) for h in h2s]
+    if COMPARE:
+        links.insert(0, ('proposed-changes', 'Proposed changes'))
+    nav = '<nav class="scroll">%s</nav>' % ''.join('<a href="#%s">%s</a>' % l for l in links)
+    body = body.replace('</h1>', '</h1>' + nav + (compare_html(COMPARE) if COMPARE else ''), 1)
     body = body.replace('<p>Status:', '<p class="status">Status:', 1)
+    body = re.sub(r'<td>(%s)</td>' % '|'.join(STATUS), lambda m: '<td>%s</td>' % badge(m.group(1)), body)
     page = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             '<title>HA Menu spec</title>'
