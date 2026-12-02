@@ -23,7 +23,7 @@ Research and the reasons for this design: [research.md](../research.md).
 | UC2 | Stop the garage door while it moves | Garáž, tap | `cover.stop_cover` | planned |
 | UC3 | See if the car is locked, and lock or unlock it | Auto (`template`) | `script.car_lock_toggle` with `lock_entity_id` | built |
 | UC4 | Open the front door, with a confirm step | Front door (`tap`, `confirm`) | `script.open_front_door` with `door_id: 1` | built |
-| UC5 | Turn off the TV | TV (`tap`) | `script.tv_mode` with `mode: Off` | built |
+| UC5 | Turn off the TV | TV (`tap`) | `script.tv_mode` with `mode: Off` | planned |
 | UC6 | See and switch the 5 lights in the kids' room | Kids room (`group` of `toggle`) | `light.toggle` | built |
 | UC7 | Change the menu for both watches | edit `menu.json`, deploy with `scripts/ha-static.py` | `GET /local/garmin/menu.json` | planned |
 | UC8 | Use the app when the phone has no connection to HA | all | none: the cached state with its age, and the reason | planned |
