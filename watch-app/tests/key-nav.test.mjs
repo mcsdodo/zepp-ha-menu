@@ -161,9 +161,11 @@ test('no rows: nothing moves; a shorter list drops a ring that is out of range',
   assert.equal(nav.index, -1)
 })
 
-test('geometry: rows each 88 px, the last row can scroll to the middle', () => {
+test('geometry: rows each 106 px (1.2 x 88), the last row can scroll to the middle', () => {
   assert.equal(rowTop(0), ROW.top)
-  assert.equal(rowTop(4), ROW.top + 4 * 88)
+  assert.equal(rowTop(4), ROW.top + 4 * 106)
+  assert.equal(ROW.pitch, 106)
+  assert.equal(ROW.h, 94)
   // the middle of the screen in container coordinates
   const mid = SCREEN.h / 2 - LIST.y
   const last = rowTop(4) + ROW.h / 2

@@ -41,25 +41,28 @@ export const LOADING = { cx: 240, cy: 240, r: 34, lineWidth: 7, span: 110, track
 // row with alpha 0.58 x 255.
 export const DIM_ALPHA = 148
 
-// Rows, in container coordinates. spec_page.py: x = 52, w = 376, h = 78,
-// a new row each 88 px. The first row starts 8 px below the container top
-// (screen y 98).
-export const ROW = { x: 52, w: 376, h: 78, pitch: 88, top: 8, radius: 24 }
+// Rows, in container coordinates. spec_page.py row(): the sizes of the
+// first design times ROW_K = 1.2, rounded (decided by the operator
+// 2026-12-02): x = 40, w = 400 (the round screen has no room for 1.2 x 376),
+// h = 94, a new row each 106 px. The first row starts 8 px below the
+// container top (screen y 98).
+export const ROW = { x: 40, w: 400, h: 94, pitch: 106, top: 8, radius: 29 }
 
-// Parts of a row, relative to the row top left corner.
+// Parts of a row, relative to the row top left corner. The right parts hang
+// from x + w - 17 (spec_page.py right_part()).
 export const ROW_PARTS = {
-  icon: { x: 15, y: 14, size: 50 }, // a 50 px circle with a 28 px icon
-  name: { x: 78, y: 8, h: 32, size: 25 },
-  sub: { x: 78, y: 42, h: 26, size: 19 },
-  lead: { x: 78, y: 45, size: 17, gap: 22 }, // the sub text moves right by gap
-  pill: { x: 306, y: 23, w: 56, h: 32 },
-  chev: { x: 341, y: 26, w: 16, h: 26 },
-  // The round right part of a row (spec_page.py right_part(): center at
-  // x + w - 34, cy): check and x (r 17), spinner (r 14), countdown ring (r 16).
-  dial: { cx: 342, cy: 39, mark: 34, spin: 14, ring: 16, lineWidth: 4, digitSize: 15 },
-  // Right edge of the texts: before the right element, or 16 px from the row edge.
-  textEndWithRight: 298,
-  textEnd: 360
+  icon: { x: 18, y: 17, size: 60 }, // a 60 px circle with a 34 px icon
+  name: { x: 94, y: 10, h: 38, size: 30 },
+  sub: { x: 94, y: 50, h: 31, size: 23 },
+  lead: { x: 94, y: 54, size: 20, gap: 26 }, // the sub text moves right by gap
+  pill: { x: 316, y: 28, w: 67, h: 38 },
+  chev: { x: 358, y: 31, w: 19, h: 31 },
+  // The round right part of a row (center at x + w - 41, cy): check and x
+  // (r 20), spinner (r 17), countdown ring (r 19).
+  dial: { cx: 359, cy: 47, mark: 40, spin: 17, ring: 19, lineWidth: 5, digitSize: 18 },
+  // Right edge of the texts: before the right element, or 19 px from the row edge.
+  textEndWithRight: 306,
+  textEnd: 381
 }
 
 export const RING = { lineWidth: 3 }

@@ -16,15 +16,15 @@ Extra shapes that the spec page does not have (EXTRA below): 'lock-open'
 
 The Device App cannot tint an image (no verified API), so each row icon has one
 file for each tone. Files (names: shared/assets.js):
-  <icon>.png, <icon>-ok.png, <icon>-bad.png, <icon>-on.png   50 x 50: the grey circle
-                                                              of the row and the 28 px icon
-  <icon>-confirm.png                                          50 x 50: a confirm row (accent
+  <icon>.png, <icon>-ok.png, <icon>-bad.png, <icon>-on.png   60 x 60: the grey circle
+                                                              of the row and the 34 px icon
+  <icon>-confirm.png                                          60 x 60: a confirm row (accent
                                                               fill): black icon, darker circle
-  check.png, x.png                                            34 x 34: right part of a done row
+  check.png, x.png                                            40 x 40: right part of a done row
                                                               and of an error row
-  lead-lock.png, lead-lock-open.png, lead-pause.png           17 x 17: before the state line
-  toggle-on.png, toggle-off.png                               56 x 32: the toggle pill
-  chev.png                                                    16 x 26: ">" of a group row
+  lead-lock.png, lead-lock-open.png, lead-pause.png           20 x 20: before the state line
+  toggle-on.png, toggle-off.png                               67 x 38: the toggle pill
+  chev.png                                                    19 x 31: ">" of a group row
   back.png                                                    16 x 28: "<" in the group title
 
 Only Pillow is needed (no SVG library on this host). The script draws the SVG
@@ -274,47 +274,49 @@ def make_all(out):
         img.save(p, optimize=True)
         files.append(name)
 
-    # Row icon: row() draws a circle r=25 at (x+40, cy) and the icon (28 px,
-    # stroke 2) at (x+26, cy-14). In a 50 x 50 image: circle center (25, 25),
-    # icon at (11, 11).
-    bg = fill_layer(50, 50, ICON_BG, lambda d, c: d.ellipse((0, 0, 50 * SS - 1, 50 * SS - 1), fill=c))
+    # The rows are 1.2 times the first design (spec_page.py ROW_K, k(n)); the
+    # numbers below are the rounded k() values that spec_page.py draws.
+    # Row icon: row() draws a circle r=30 at (x+48, cy) and the icon (34 px,
+    # stroke 2.4) at (x+31, cy-17). In a 60 x 60 image: circle center (30, 30),
+    # icon at (13, 13).
+    bg = fill_layer(60, 60, ICON_BG, lambda d, c: d.ellipse((0, 0, 60 * SS - 1, 60 * SS - 1), fill=c))
     for name in ROW_ICONS:
         for tone, color in ROW_TONES.items():
-            img = over(bg, icon_layer(name, 50, 50, 11, 11, 28, color, 2.0))
+            img = over(bg, icon_layer(name, 60, 60, 13, 13, 34, color, 2.4))
             save(img, name + ('' if tone == 'plain' else '-' + tone) + '.png')
 
     # Confirm row: the circle is rgba(0,0,0,.14) on the accent, the icon black.
-    cbg = fill_layer(50, 50, blend_black(ACC, 0.14), lambda d, c: d.ellipse((0, 0, 50 * SS - 1, 50 * SS - 1), fill=c))
+    cbg = fill_layer(60, 60, blend_black(ACC, 0.14), lambda d, c: d.ellipse((0, 0, 60 * SS - 1, 60 * SS - 1), fill=c))
     for name in ROW_ICONS:
-        save(over(cbg, icon_layer(name, 50, 50, 11, 11, 28, CONFIRM_ICON, 2.0)), name + '-confirm.png')
+        save(over(cbg, icon_layer(name, 60, 60, 13, 13, 34, CONFIRM_ICON, 2.4)), name + '-confirm.png')
 
-    # Lead icon: row() draws icon('lock', tx, y + 45, 17, sub_c, 2.4).
+    # Lead icon: row() draws icon('lock', tx, y + 54, 20, sub_c, 2.88).
     for name, color in LEADS.items():
-        save(icon_layer(name, 17, 17, 0, 0, 17, color, 2.4), 'lead-' + name + '.png')
+        save(icon_layer(name, 20, 20, 0, 0, 20, color, 2.88), 'lead-' + name + '.png')
 
-    # Toggle pill: right_part(): rect 56 x 32 rx 16, knob r 12 at 16 px from
-    # the right end (on) or 16 px from the left end (off).
+    # Toggle pill: right_part(): rect 67 x 38 rx 19, knob r 14 at 19 px from
+    # the right end (on) or 19 px from the left end (off).
     for on in (True, False):
-        pill = fill_layer(56, 32, ACC if on else PILL_OFF,
-                          lambda d, c: d.rounded_rectangle((0, 0, 56 * SS - 1, 32 * SS - 1), radius=16 * SS, fill=c))
-        kx = 40 if on else 16
-        knob = fill_layer(56, 32, '#ffffff' if on else KNOB_OFF,
-                          lambda d, c: d.ellipse(((kx - 12) * SS, 4 * SS, (kx + 12) * SS, 28 * SS), fill=c))
+        pill = fill_layer(67, 38, ACC if on else PILL_OFF,
+                          lambda d, c: d.rounded_rectangle((0, 0, 67 * SS - 1, 38 * SS - 1), radius=19 * SS, fill=c))
+        kx = 48 if on else 19
+        knob = fill_layer(67, 38, '#ffffff' if on else KNOB_OFF,
+                          lambda d, c: d.ellipse(((kx - 14) * SS, 5 * SS, (kx + 14) * SS, 33 * SS), fill=c))
         save(over(pill, knob), 'toggle-%s.png' % ('on' if on else 'off'))
 
-    # Check and x: right_part() 'check' and 'x': a circle r 17 (ok, bad) with a
-    # black mark, stroke 3.5. In a 34 x 34 image the circle center is (17, 17).
-    # check: M(cx-9, cy) l6 6 11-12. x: M(cx-6, cy-6) l12 12, M(cx+6, cy-6) l-12 12.
+    # Check and x: right_part() 'check' and 'x': a circle r 20 (ok, bad) with a
+    # black mark, stroke 4.2. In a 40 x 40 image the circle center is (20, 20).
+    # check: M(cx-11, cy) l7 7 13-14. x: M(cx-7, cy-7) l14 14, M(cx+7, cy-7) l-14 14.
     for name, color, marks in (
-        ('check', TONE['ok'], [([(8, 17), (14, 23), (25, 11)], False)]),
-        ('x', TONE['bad'], [([(11, 11), (23, 23)], False), ([(23, 11), (11, 23)], False)]),
+        ('check', TONE['ok'], [([(9, 20), (16, 27), (29, 13)], False)]),
+        ('x', TONE['bad'], [([(13, 13), (27, 27)], False), ([(27, 13), (13, 27)], False)]),
     ):
-        disc = fill_layer(34, 34, color, lambda d, c: d.ellipse((0, 0, 34 * SS - 1, 34 * SS - 1), fill=c))
-        save(over(disc, stroke_layer(marks, 34, 34, 1.0, 0, 0, '#000000', 3.5)), name + '.png')
+        disc = fill_layer(40, 40, color, lambda d, c: d.ellipse((0, 0, 40 * SS - 1, 40 * SS - 1), fill=c))
+        save(over(disc, stroke_layer(marks, 40, 40, 1.0, 0, 0, '#000000', 4.2)), name + '.png')
 
-    # ">": right_part() 'chev': M(x-18, cy-10) l9 10 -9 10, stroke 3.
-    chev = [([(3, 3), (12, 13), (3, 23)], False)]
-    save(stroke_layer(chev, 16, 26, 1.0, 0, 0, CHEV, 3.0), 'chev.png')
+    # ">": right_part() 'chev': M(x-22, cy-12) l11 12 -11 12, stroke 3.6.
+    chev = [([(3, 4), (14, 16), (3, 28)], False)]
+    save(stroke_layer(chev, 19, 31, 1.0, 0, 0, CHEV, 3.6), 'chev.png')
 
     # "<": head() with back: M(CX-118, y-19) l-9 10 9 10, white, stroke 3.5.
     back = [([(13, 4), (4, 14), (13, 24)], False)]
