@@ -1,0 +1,104 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+import { parseMenu, findItem, toWatchMenu, walkMenu, countItems, childPath } from '../app/shared/menu.js'
+import { FIXTURE_MENU } from './mock_ha.mjs'
+
+const fixtureText = readFileSync(FIXTURE_MENU, 'utf8')
+
+test('fixture: title, 5 top-level items, paths and types', () => {
+  const menu = parseMenu(fixtureText)
+  assert.equal(menu.title, 'Home')
+  assert.deepEqual(
+    menu.items.map((i) => [i.path, i.name, i.type]),
+    [
+      ['0', 'Garáž', 'template'],
+      ['1', 'Auto', 'template'],
+      ['2', 'Front door', 'tap'],
+      ['3', 'TV', 'tap'],
+      ['4', 'Kids room', 'group']
+    ]
+  )
+  assert.ok(menu.items.every((i) => i.supported))
+})
+
+test('fixture: group children have paths 4/0 to 4/4', () => {
+  const menu = parseMenu(fixtureText)
+  const group = menu.items[4]
+  assert.equal(group.title, 'Kids room')
+  assert.deepEqual(
+    group.items.map((i) => i.path),
+    ['4/0', '4/1', '4/2', '4/3', '4/4']
+  )
+  assert.equal(group.items[2].name, 'left wall')
+  assert.equal(group.items[2].raw.entity, 'light.kids_room_wall_left')
+  assert.deepEqual(countItems(menu), { top: 5, all: 10 })
+})
+
+test('parse accepts an object as well as text', () => {
+  assert.deepEqual(parseMenu(JSON.parse(fixtureText)), parseMenu(fixtureText))
+})
+
+test('raw keeps the original fields for later milestones', () => {
+  const menu = parseMenu(fixtureText)
+  assert.equal(menu.items[2].raw.tap_action.service, 'script.open_front_door')
+  assert.equal(menu.items[2].raw.tap_action.confirm, 'Open the front door?')
+})
+
+test('findItem by path', () => {
+  const menu = parseMenu(fixtureText)
+  assert.equal(findItem(menu, '3').name, 'TV')
+  assert.equal(findItem(menu, '4/2').name, 'left wall')
+  assert.equal(findItem(menu, '4/9'), null)
+  assert.equal(findItem(menu, '9'), null)
+  assert.equal(findItem(menu, '3/0'), null)
+  assert.equal(findItem(menu, ''), null)
+  assert.equal(findItem(menu, 'x'), null)
+  assert.equal(findItem(menu, '1/'), null)
+  assert.equal(findItem(menu, undefined), null)
+})
+
+test('nested groups get deeper paths', () => {
+  const menu = parseMenu({
+    title: 't',
+    items: [{ name: 'g', type: 'group', items: [{ name: 'h', type: 'group', items: [{ name: 'x', type: 'toggle' }] }] }]
+  })
+  assert.equal(findItem(menu, '0/0/0').name, 'x')
+  const seen = []
+  walkMenu(menu, (n) => seen.push(n.path))
+  assert.deepEqual(seen, ['0', '0/0', '0/0/0'])
+  assert.equal(menu.items[0].title, 'g', 'group without title uses its name')
+})
+
+test('unknown type is kept and marked unsupported', () => {
+  const menu = parseMenu({ title: 't', items: [{ name: 'n', type: 'numeric' }, null, { name: 5 }] })
+  assert.equal(menu.items[0].supported, false)
+  assert.equal(menu.items[0].type, 'numeric')
+  assert.equal(menu.items[1].name, '')
+  assert.equal(menu.items[2].name, '')
+  assert.equal(menu.items[2].supported, false)
+})
+
+test('bad menu files give plain error objects', () => {
+  assert.throws(() => parseMenu('{not json'), { code: 'BAD_BODY' })
+  assert.throws(() => parseMenu('[]'), { code: 'BAD_MENU' })
+  assert.throws(() => parseMenu('null'), { code: 'BAD_MENU' })
+  assert.throws(() => parseMenu({ title: 'x' }), { code: 'BAD_MENU' })
+  assert.throws(() => parseMenu({ items: [{ type: 'group', items: 'x' }] }), { code: 'BAD_MENU' })
+})
+
+test('toWatchMenu sends only path, name, type (and group title and items)', () => {
+  const watch = toWatchMenu(parseMenu(fixtureText))
+  assert.deepEqual(watch.items[0], { path: '0', name: 'Garáž', type: 'template' })
+  assert.deepEqual(Object.keys(watch.items[4]).sort(), ['items', 'name', 'path', 'title', 'type'])
+  assert.deepEqual(watch.items[4].items[0], { path: '4/0', name: 'fairy lights', type: 'toggle' })
+  const text = JSON.stringify(watch)
+  assert.ok(!text.includes('service'), 'no service names go to the watch')
+  assert.ok(!text.includes('entity'), 'no entity ids go to the watch')
+})
+
+test('childPath', () => {
+  assert.equal(childPath('', 0), '0')
+  assert.equal(childPath('4', 2), '4/2')
+})

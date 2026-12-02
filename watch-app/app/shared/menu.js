@@ -1,0 +1,109 @@
+// menu.json in the GarminHomeAssistant format, as the Garmin watch reads it.
+// The app does not add fields to the file.
+//
+// Item path: the index of the item in its list. A child adds its index
+// after a slash. Example: "0" is the first top-level item, "4/2" is the third
+// child of the fifth top-level item.
+
+import { ERROR_CODES, haError } from './errors.js'
+
+export const ITEM_TYPES = ['template', 'tap', 'toggle', 'group']
+
+export function isSupportedType(type) {
+  return ITEM_TYPES.indexOf(type) !== -1
+}
+
+export function childPath(parentPath, index) {
+  return parentPath === '' ? String(index) : parentPath + '/' + index
+}
+
+function parseItems(list, parentPath) {
+  if (!Array.isArray(list)) {
+    throw haError(ERROR_CODES.BAD_MENU, { message: 'items is not a list at "' + parentPath + '"' })
+  }
+  return list.map((raw, index) => {
+    const path = childPath(parentPath, index)
+    const src = raw && typeof raw === 'object' ? raw : {}
+    const type = typeof src.type === 'string' ? src.type : ''
+    const node = {
+      path: path,
+      name: typeof src.name === 'string' ? src.name : '',
+      type: type,
+      supported: isSupportedType(type),
+      raw: src
+    }
+    if (type === 'group') {
+      node.title = typeof src.title === 'string' && src.title ? src.title : node.name
+      node.items = parseItems(src.items || [], path)
+    }
+    return node
+  })
+}
+
+// raw: the menu.json text or the parsed object.
+// Returns { title, items: [node] }. Each node keeps the original item in raw,
+// so later milestones can read entity, content and tap_action.
+export function parseMenu(raw) {
+  let data = raw
+  if (typeof raw === 'string') {
+    try {
+      data = JSON.parse(raw)
+    } catch (e) {
+      throw haError(ERROR_CODES.BAD_BODY, { message: 'menu.json is not JSON' })
+    }
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw haError(ERROR_CODES.BAD_MENU, { message: 'menu.json is not an object' })
+  }
+  return {
+    title: typeof data.title === 'string' ? data.title : '',
+    items: parseItems(data.items, '')
+  }
+}
+
+// Calls fn(node) for each item, parents before children.
+export function walkMenu(menu, fn) {
+  const visit = (list) => {
+    for (const node of list) {
+      fn(node)
+      if (node.items) visit(node.items)
+    }
+  }
+  visit(menu.items)
+}
+
+export function findItem(menu, path) {
+  if (typeof path !== 'string' || path === '') return null
+  let list = menu.items
+  let node = null
+  for (const part of path.split('/')) {
+    if (!/^\d+$/.test(part) || !list) return null
+    node = list[Number(part)]
+    if (!node) return null
+    list = node.items
+  }
+  return node
+}
+
+function toWatchItem(node) {
+  const item = { path: node.path, name: node.name, type: node.type }
+  if (node.items) {
+    item.title = node.title
+    item.items = node.items.map(toWatchItem)
+  }
+  return item
+}
+
+// The MENU answer for the watch: only what the screens show.
+// M2 adds state, icon and color to each item.
+export function toWatchMenu(menu) {
+  return { title: menu.title, items: menu.items.map(toWatchItem) }
+}
+
+export function countItems(menu) {
+  let all = 0
+  walkMenu(menu, () => {
+    all += 1
+  })
+  return { top: menu.items.length, all: all }
+}
