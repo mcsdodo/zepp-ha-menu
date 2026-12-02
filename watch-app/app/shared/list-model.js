@@ -6,8 +6,9 @@
 //   sub:      the state line
 //   tone:     color of the state line: 'ok' | 'bad' | 'on' | 'muted'
 //             (the tones of spec/screens.json)
-//   icon:     row icon name (icons.js); iconTone: the tone of the icon,
-//             'plain' for the neutral grey of spec_page.py
+//   icon:     row icon, an MDI name (icons.js); glyph: its code point in
+//             the app font (assets.js glyphFor); iconTone: the tone of the
+//             icon, 'plain' for the neutral grey of spec_page.py
 //   lead:     the small icon before the state line: 'lock', 'lock-open',
 //             'pause' or ''
 //   right:    'toggle-on' | 'toggle-off' | 'chev' | 'none'
@@ -21,6 +22,7 @@
 
 import { TEXTS, groupText } from './texts.js'
 import { isSupportedType } from './menu.js'
+import { glyphFor } from './assets.js'
 
 export const ROW_KINDS = { item: 'item', group: 'group', unsupported: 'unsupported' }
 
@@ -88,7 +90,8 @@ export function rowFor(item) {
   const base = {
     path: item.path,
     name: item.name,
-    icon: item.icon || 'dot',
+    icon: item.icon || 'circle-small',
+    glyph: glyphFor(item.glyph, item.icon),
     lead: '',
     nameTone: 'plain'
   }

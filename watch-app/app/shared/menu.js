@@ -6,7 +6,7 @@
 // child of the fifth top-level item.
 
 import { ERROR_CODES, haError } from './errors.js'
-import { rowIcon } from './icons.js'
+import { rowIcon, glyphOf } from './icons.js'
 import { serviceOf, confirmOf } from './actions.js'
 
 export const ITEM_TYPES = ['template', 'tap', 'toggle', 'group']
@@ -107,7 +107,10 @@ export function findItem(menu, path) {
 }
 
 function toWatchItem(node, states) {
-  const item = { path: node.path, name: node.name, type: node.type, icon: rowIcon(node.raw, node.items) }
+  const icon = rowIcon(node.raw, node.items)
+  // The icon of the rules. A state record (states.js) can bring the icon of
+  // HA instead: Object.assign below.
+  const item = { path: node.path, name: node.name, type: node.type, icon: icon, glyph: glyphOf(icon) }
   if (serviceOf(node)) item.action = true
   if (node.type === 'tap' || node.type === 'template') {
     const confirm = confirmOf(node)

@@ -11,15 +11,15 @@ spec page. This script reads them from the source text with ast: it does not
 import spec_page.py, because that module reads sys.argv when it loads.
 
 Extra shapes that the spec page does not have (EXTRA below): 'lock-open'
-(the lead icon of the open lock emoji), 'pause' (the pause emoji) and 'dot'
-(the icon of a row that no rule of shared/icons.js matches).
+(the lead icon of the open lock emoji) and 'pause' (the pause emoji).
 
-The Device App cannot tint an image (no verified API), so each row icon has one
-file for each tone. Files (names: shared/assets.js):
-  <icon>.png, <icon>-ok.png, <icon>-bad.png, <icon>-on.png   60 x 60: the grey circle
-                                                              of the row and the 34 px icon
-  <icon>-confirm.png                                          60 x 60: a confirm row (accent
-                                                              fill): black icon, darker circle
+The row icon itself is a glyph of the MDI font (tools/make_icon_font.py), drawn
+by the watch over a circle image (SPEC.md, "Row icons"). Files (names:
+shared/assets.js):
+  icon-bg.png                                                 60 x 60: the grey circle
+                                                              behind the row icon
+  icon-bg-confirm.png                                         60 x 60: the darker circle of
+                                                              a confirm row (accent fill)
   check.png, x.png                                            40 x 40: right part of a done row
                                                               and of an error row
   lead-lock.png, lead-lock-open.png, lead-pause.png           20 x 20: before the state line
@@ -78,15 +78,10 @@ CHEV = '#9aa0a6'         # right_part(): ">"
 EXTRA = {
     'lock-open': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/>',
     'pause': '<path d="M9 6v12M15 6v12"/>',
-    'dot': '<circle cx="12" cy="12" r="4"/>',
 }
 SHAPES = dict(ICON)
 SHAPES.update(EXTRA)
 
-ROW_ICONS = ['garage', 'car', 'door', 'tv', 'bulb', 'dot']
-ROW_TONES = {'plain': NEUTRAL, 'ok': TONE['ok'], 'bad': TONE['bad'], 'on': TONE['on']}
-# row() with style 'confirm': icon '#000', circle 'rgba(0,0,0,.14)' on the accent fill.
-CONFIRM_ICON = '#000000'
 LEADS = {'lock': TONE['ok'], 'lock-open': TONE['bad'], 'pause': TONE['muted']}
 
 NUM = re.compile(r'[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?')
@@ -276,19 +271,12 @@ def make_all(out):
 
     # The rows are 1.2 times the first design (spec_page.py ROW_K, k(n)); the
     # numbers below are the rounded k() values that spec_page.py draws.
-    # Row icon: row() draws a circle r=30 at (x+48, cy) and the icon (34 px,
-    # stroke 2.4) at (x+31, cy-17). In a 60 x 60 image: circle center (30, 30),
-    # icon at (13, 13).
-    bg = fill_layer(60, 60, ICON_BG, lambda d, c: d.ellipse((0, 0, 60 * SS - 1, 60 * SS - 1), fill=c))
-    for name in ROW_ICONS:
-        for tone, color in ROW_TONES.items():
-            img = over(bg, icon_layer(name, 60, 60, 13, 13, 34, color, 2.4))
-            save(img, name + ('' if tone == 'plain' else '-' + tone) + '.png')
-
-    # Confirm row: the circle is rgba(0,0,0,.14) on the accent, the icon black.
-    cbg = fill_layer(60, 60, blend_black(ACC, 0.14), lambda d, c: d.ellipse((0, 0, 60 * SS - 1, 60 * SS - 1), fill=c))
-    for name in ROW_ICONS:
-        save(over(cbg, icon_layer(name, 60, 60, 13, 13, 34, CONFIRM_ICON, 2.4)), name + '-confirm.png')
+    # Row icon circle: row() draws a circle r=30 at (x+48, cy). The watch draws
+    # the 34 px MDI glyph over it (page/common/list-view.js).
+    save(fill_layer(60, 60, ICON_BG, lambda d, c: d.ellipse((0, 0, 60 * SS - 1, 60 * SS - 1), fill=c)), 'icon-bg.png')
+    # Confirm row: the circle is rgba(0,0,0,.14) on the accent.
+    save(fill_layer(60, 60, blend_black(ACC, 0.14), lambda d, c: d.ellipse((0, 0, 60 * SS - 1, 60 * SS - 1), fill=c)),
+         'icon-bg-confirm.png')
 
     # Lead icon: row() draws icon('lock', tx, y + 54, 20, sub_c, 2.88).
     for name, color in LEADS.items():

@@ -21,7 +21,7 @@ import {
   scrollForRow,
   clampScroll
 } from '../../shared/list-geometry.js'
-import { rowIconSrc, leadSrc, rightSrc, BACK_SRC } from '../../shared/assets.js'
+import { iconBgSrc, glyphText, ICON_FONT, leadSrc, rightSrc, BACK_SRC } from '../../shared/assets.js'
 import { screenShape } from '../../shared/list-model.js'
 import { countdownOf, spinAngles } from '../../shared/row-actions.js'
 import { TEXTS } from '../../shared/texts.js'
@@ -47,6 +47,14 @@ const TONE_COLORS = { ok: 0x3ddc84, bad: 0xff5a52, on: 0xff9933, muted: 0x8d939a
 
 function toneColor(tone) {
   return Object.prototype.hasOwnProperty.call(TONE_COLORS, tone) ? TONE_COLORS[tone] : TONE_COLORS.muted
+}
+
+// The colors of the row icon glyph, by icon tone (spec_page.py row(): the
+// neutral grey, the state colors, black on a confirm row).
+const ICON_COLORS = { plain: 0xd6d9dc, ok: 0x3ddc84, bad: 0xff5a52, on: 0xff9933, confirm: 0x000000 }
+
+function iconColor(tone) {
+  return Object.prototype.hasOwnProperty.call(ICON_COLORS, tone) ? ICON_COLORS[tone] : ICON_COLORS.plain
 }
 
 // A widget that lies on top of a row button must not take the touch, so the
@@ -372,6 +380,38 @@ export function createListView(opts) {
     }
   }
 
+  // The row icon: the circle image, and the MDI glyph over it (SPEC.md, "Row
+  // icons"). A new circle image lies over the glyph, so the glyph is made
+  // again after it.
+  function drawIcon(entry, row, top) {
+    const P = ROW_PARTS
+    const x = ROW.x + P.icon.x
+    const y = top + P.icon.y
+    const before = entry.widgets.icon
+    setImage(entry, 'icon', iconBgSrc(row.iconTone), x, y, P.icon.size, P.icon.size)
+    if (entry.widgets.icon !== before) dropWidget(entry, 'glyph')
+    const props = {
+      x: px(x),
+      y: px(y),
+      w: px(P.icon.size),
+      h: px(P.icon.size),
+      color: iconColor(row.iconTone),
+      text: glyphText(row.glyph)
+    }
+    if (!entry.widgets.glyph) {
+      entry.widgets.glyph = child(
+        hmUI.widget.TEXT,
+        Object.assign(
+          { text_size: px(P.icon.glyph), align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, font: ICON_FONT },
+          props
+        )
+      )
+      entry.keys.glyph = JSON.stringify(props)
+    } else {
+      setProps(entry, 'glyph', entry.widgets.glyph, props)
+    }
+  }
+
   // row: a row of list-model.js, or a row of row-actions.js displayRow()
   // (with style, ring, spin). now: the time for the spinner.
   function drawRowParts(entry, row, i, now) {
@@ -411,7 +451,7 @@ export function createListView(opts) {
     } else {
       setVisible(entry, 'borderOn', entry.border, false)
     }
-    setImage(entry, 'icon', rowIconSrc(row.icon, row.iconTone), rx + P.icon.x, top + P.icon.y, P.icon.size, P.icon.size)
+    drawIcon(entry, row, top)
     setImage(entry, 'lead', leadSrc(row.lead), rx + P.lead.x, top + P.lead.y, P.lead.size, P.lead.size)
     if (row.right === 'chev') {
       setImage(entry, 'right', rightSrc(row.right), rx + P.chev.x, top + P.chev.y, P.chev.w, P.chev.h)

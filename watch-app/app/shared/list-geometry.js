@@ -51,7 +51,7 @@ export const ROW = { x: 40, w: 400, h: 94, pitch: 106, top: 8, radius: 29 }
 // Parts of a row, relative to the row top left corner. The right parts hang
 // from x + w - 17 (spec_page.py right_part()).
 export const ROW_PARTS = {
-  icon: { x: 18, y: 17, size: 60 }, // a 60 px circle with a 34 px icon
+  icon: { x: 18, y: 17, size: 60, glyph: 34 }, // a 60 px circle with a 34 px MDI glyph
   name: { x: 94, y: 10, h: 38, size: 30 },
   sub: { x: 94, y: 50, h: 31, size: 23 },
   lead: { x: 94, y: 54, size: 20, gap: 26 }, // the sub text moves right by gap

@@ -90,13 +90,13 @@ test('bad menu files give plain error objects', () => {
 
 test('toWatchMenu sends path, name, type, icon, action, confirm text (and group title and items), no service names', () => {
   const watch = toWatchMenu(parseMenu(fixtureText))
-  assert.deepEqual(watch.items[0], { path: '0', name: 'Garáž', type: 'template', icon: 'garage', action: true })
+  assert.deepEqual(watch.items[0], { path: '0', name: 'Garáž', type: 'template', icon: 'garage', glyph: 0xf06d9, action: true })
   assert.deepEqual(watch.items[2], {
-    path: '2', name: 'Front door', type: 'tap', icon: 'door', action: true, confirm: 'Open the front door?'
+    path: '2', name: 'Front door', type: 'tap', icon: 'door', glyph: 0xf081a, action: true, confirm: 'Open the front door?'
   })
-  assert.deepEqual(watch.items[3], { path: '3', name: 'TV', type: 'tap', icon: 'tv', action: true })
-  assert.deepEqual(Object.keys(watch.items[4]).sort(), ['icon', 'items', 'name', 'path', 'title', 'type'])
-  assert.deepEqual(watch.items[4].items[0], { path: '4/0', name: 'fairy lights', type: 'toggle', icon: 'bulb', action: true })
+  assert.deepEqual(watch.items[3], { path: '3', name: 'TV', type: 'tap', icon: 'television', glyph: 0xf0502, action: true })
+  assert.deepEqual(Object.keys(watch.items[4]).sort(), ['glyph', 'icon', 'items', 'name', 'path', 'title', 'type'])
+  assert.deepEqual(watch.items[4].items[0], { path: '4/0', name: 'fairy lights', type: 'toggle', icon: 'lightbulb', glyph: 0xf0335, action: true })
   const text = JSON.stringify(watch)
   assert.ok(!text.includes('service'), 'no service names go to the watch')
   assert.ok(!text.includes('entity'), 'no entity ids go to the watch')
@@ -127,8 +127,12 @@ test('toWatchMenu merges the states by path', () => {
     '4/2': { state: 'on', on: true }
   }
   const watch = toWatchMenu(parseMenu(fixtureText), states)
-  assert.deepEqual(watch.items[0], { path: '0', name: 'Garáž', type: 'template', icon: 'garage', action: true, state: 'zatvorená', color: 'ok', lead: 'lock' })
+  assert.deepEqual(watch.items[0], { path: '0', name: 'Garáž', type: 'template', icon: 'garage', glyph: 0xf06d9, action: true, state: 'zatvorená', color: 'ok', lead: 'lock' })
   assert.equal(watch.items[4].items[2].on, true)
+  // A state record with the icon of HA replaces the icon of the rules.
+  const withIcon = toWatchMenu(parseMenu(fixtureText), { 0: { state: 'x', icon: 'garage-open', glyph: 0xf06da } })
+  assert.equal(withIcon.items[0].icon, 'garage-open')
+  assert.equal(withIcon.items[0].glyph, 0xf06da)
   assert.equal(watch.items[4].items[1].state, undefined)
 })
 

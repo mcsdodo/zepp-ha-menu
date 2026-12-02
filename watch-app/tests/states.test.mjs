@@ -46,7 +46,7 @@ test('template: items without a state are skipped; bad entity ids are skipped', 
     ]
   })
   assert.deepEqual(stateSources(m).map((s) => s.path), ['1'])
-  assert.deepEqual(buildStateTemplate(parseMenu({ title: 't', items: [] })), { template: null, paths: [] })
+  assert.deepEqual(buildStateTemplate(parseMenu({ title: 't', items: [] })), { template: null, paths: [], iconPaths: [] })
 })
 
 test('parse the template result: string or object; errors are BAD_BODY', () => {
@@ -114,13 +114,13 @@ test('MENU: one GET of the menu and one POST /api/template, the items carry the 
   assert.equal(renders[0], buildStateTemplate(menu).template)
   assert.equal(answerMenu.error, undefined)
   assert.deepEqual(answerMenu.items[0], {
-    path: '0', name: 'Garáž', type: 'template', icon: 'garage', action: true, state: 'zatvorená', color: 'ok', lead: 'lock'
+    path: '0', name: 'Garáž', type: 'template', icon: 'garage', glyph: 0xf06d9, action: true, state: 'zatvorená', color: 'ok', lead: 'lock'
   })
   assert.deepEqual(answerMenu.items[2], {
-    path: '2', name: 'Front door', type: 'tap', icon: 'door', action: true, confirm: 'Open the front door?'
+    path: '2', name: 'Front door', type: 'tap', icon: 'door', glyph: 0xf081a, action: true, confirm: 'Open the front door?'
   })
   assert.deepEqual(answerMenu.items[4].items[2], {
-    path: '4/2', name: 'left wall', type: 'toggle', icon: 'bulb', action: true, state: 'on', on: true
+    path: '4/2', name: 'left wall', type: 'toggle', icon: 'lightbulb', glyph: 0xf0335, action: true, state: 'on', on: true
   })
   assert.deepEqual(JSON.parse(JSON.stringify(answerMenu)), answerMenu)
   assert.ok(!mock.calls.some((c) => c.path.startsWith('/api/services/')), 'no service call')
@@ -166,4 +166,27 @@ test('MENU with a failed template: the rows come, with the error and no states',
 test('STATES with a failed template rejects', async () => {
   mock.override('/api/template', { status: 500, body: 'x' })
   await assert.rejects(handlerWith().handle({ method: 'STATES', params: { rev: menu.rev } }), { code: 'HTTP', status: 500 })
+})
+
+test('template: the HA icon attribute of each item with an entity, under "<path>#icon"', () => {
+  const { template, iconPaths } = buildStateTemplate(menu)
+  assert.deepEqual(iconPaths, ['0', '1', '2', '4/0', '4/1', '4/2', '4/3', '4/4'])
+  assert.ok(template.includes('**{"0#icon": state_attr("cover.garage_door", "icon")}'))
+  assert.ok(template.includes('**{"2#icon": state_attr("camera.front_gate", "icon")}'))
+  assert.ok(!template.includes('"4#icon"'), 'a group has no icon source')
+  const one = buildStateTemplate(menu, ['2'])
+  assert.deepEqual([one.paths, one.iconPaths], [[], ['2']], 'a tap item with an entity: only its icon')
+})
+
+test('decorateStates: an MDI icon of the font replaces the icon of the rules; others are ignored', () => {
+  const result = parseStateResult(HA_ANSWER)
+  result['0#icon'] = 'mdi:garage-open'
+  result['1#icon'] = 'mdi:no-such-icon'
+  result['2#icon'] = 'mdi:door-open'
+  result['4/0#icon'] = null
+  const st = decorateStates(menu, result)
+  assert.deepEqual(st['0'], { state: 'zatvorená', color: 'ok', lead: 'lock', icon: 'garage-open', glyph: 0xf06da })
+  assert.equal(st['1'].icon, undefined)
+  assert.deepEqual(st['2'], { icon: 'door-open', glyph: 0xf081c }, 'a tap item gets a record with the icon only')
+  assert.deepEqual(st['4/0'], { state: 'on', on: true })
 })

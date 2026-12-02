@@ -27,22 +27,23 @@ test('home screen: the rows of screens.json "home"', () => {
     ['garage', 'Garáž', 'zatvorená', 'ok', 'lock', 'none'],
     ['car', 'Auto', 'zamknuté', 'ok', 'lock', 'none'],
     ['door', 'Front door', 'ťukni 2x', 'muted', '', 'none'],
-    ['tv', 'TV', 'ťukni', 'muted', '', 'none'],
-    ['bulb', 'Kids room', '2 z 5 zapnuté', 'on', '', 'chev']
+    ['television', 'TV', 'ťukni', 'muted', '', 'none'],
+    ['lightbulb', 'Kids room', '2 z 5 zapnuté', 'on', '', 'chev']
   ])
   assert.deepEqual(screen.rows.map((r) => r.kind), ['item', 'item', 'item', 'item', 'group'])
   assert.deepEqual(screen.rows.map((r) => r.iconTone), ['ok', 'ok', 'plain', 'plain', 'on'])
+  assert.deepEqual(screen.rows.map((r) => r.glyph), [0xf06d9, 0xf010b, 0xf081a, 0xf0502, 0xf0335])
 })
 
 test('group screen: the rows of screens.json "group"', () => {
   const screen = buildScreen(watchMenu, '4')
   assert.equal(screen.title, 'Kids room')
   assert.deepEqual(screen.rows.map(pick), [
-    ['bulb', 'fairy lights', 'zapnuté', 'on', '', 'toggle-on'],
-    ['bulb', 'left door', 'vypnuté', 'muted', '', 'toggle-off'],
-    ['bulb', 'left wall', 'zapnuté', 'on', '', 'toggle-on'],
-    ['bulb', 'right door', 'vypnuté', 'muted', '', 'toggle-off'],
-    ['bulb', 'right wall', 'vypnuté', 'muted', '', 'toggle-off']
+    ['lightbulb', 'fairy lights', 'zapnuté', 'on', '', 'toggle-on'],
+    ['lightbulb', 'left door', 'vypnuté', 'muted', '', 'toggle-off'],
+    ['lightbulb', 'left wall', 'zapnuté', 'on', '', 'toggle-on'],
+    ['lightbulb', 'right door', 'vypnuté', 'muted', '', 'toggle-off'],
+    ['lightbulb', 'right wall', 'vypnuté', 'muted', '', 'toggle-off']
   ])
   assert.equal(screen.rows[4].path, '4/4')
   assert.equal(buildScreen(watchMenu, '3'), null, 'a non-group path has no screen')

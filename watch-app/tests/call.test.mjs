@@ -120,7 +120,7 @@ test('CALL template item: the service, then the state of this item only, read ag
     ['GET /local/garmin/menu.json', 'POST /api/services/cover/stop_cover', 'POST /api/template']
   )
   const tpl = JSON.parse(mock.calls[2].body).template
-  assert.deepEqual(pathsOf(tpl), ['0'], 'the read asks for this item only')
+  assert.deepEqual(pathsOf(tpl), ['0', '0#icon'], 'the read asks for this item only (its state and its HA icon)')
   assert.deepEqual(ans, { ok: true, item: { state: 'zatvorená', color: 'ok', lead: 'lock' } })
 })
 
