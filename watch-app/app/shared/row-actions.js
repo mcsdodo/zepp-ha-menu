@@ -22,12 +22,12 @@
 //     the Side Service): HA can still do the call. The row sends nothing
 //     until a new state comes, and onNoAnswer asks the page to read the
 //     states at once (SPEC.md "States and errors", decided 2026-12-02: a
-//     second call can cancel the first on a toggle). A tap on it buzzes and
-//     returns 'waiting'. Only a read that started after the timeout ends the
-//     wait (clearResults(startedAt)); "Bez odpovede" then stays until the
-//     next refresh or tap, as other errors do. (Found in the simulator
-//     2026-12-02: the read answered in 0.2 s, and the text showed only for
-//     a moment.)
+//     second call can cancel the first on a toggle). For NO_ANSWER_HOLD_MS
+//     a tap on it buzzes and returns 'waiting', and a refresh does not
+//     clear it. Then "Bez odpovede" stays until the next refresh or tap, as
+//     other errors do. (Changed 2026-12-02 from "until a new state comes":
+//     in the simulator the read answered in 0.2 s, while the first call
+//     still ran; TV and the door have no state to show that a call ran.)
 // Rows work in parallel: each row has its own call. A row that is sending
 // ignores a new tap (no second call).
 //
@@ -50,6 +50,8 @@ import { TEXTS, errorText } from './texts.js'
 export const CONFIRM_MS = 3000
 export const CONFIRM_GAP_MS = 600
 export const DONE_MS = 2000
+// After "Bez odpovede" the row sends nothing for this time (SPEC.md).
+export const NO_ANSWER_HOLD_MS = 10000
 // A scroll of more than this many px cancels a confirm, and counts as a drag.
 // Smaller moves (a finger that moves a little during a tap, a bounce) do not.
 export const DRAG_PX = 12
@@ -80,13 +82,8 @@ export const PHASES = { confirm: 'confirm', sending: 'sending', done: 'done', er
 //   onChange(path)        the row of path must be drawn again
 //   onResult(path, item)  a new state record of the item (from the answer)
 //   onNoAnswer(path)      optional: a call got no answer; read the states
-//   mark()                optional: a counter that only goes up. The reader
-//                         of the page uses the same one for startedAt
-//                         (clearResults). Default timers.now: a clock that
-//                         moves back (a time sync) would keep a row waiting.
 export function createRowActions(opts) {
   const timers = opts.timers
-  const mark = opts.mark || (() => timers.now())
   let dead = false
   let seq = 0
   let confirm = null // { path, at, timer, scrollY }
@@ -156,7 +153,14 @@ export function createRowActions(opts) {
     e.phase = PHASES.error
     e.error = err && typeof err === 'object' ? err : { code: 'INTERNAL' }
     e.waitState = isNoAnswer(e.error)
-    e.failedAt = mark()
+    if (e.waitState) {
+      // A timer, not the clock: the clock can move back.
+      e.timer = timers.setTimeout(() => {
+        if (dead || calls.get(path) !== e) return
+        e.timer = null
+        e.waitState = false
+      }, NO_ANSWER_HOLD_MS)
+    }
     buzz('error')
     changed(path)
     if (e.waitState && opts.onNoAnswer) {
@@ -311,26 +315,14 @@ export function createRowActions(opts) {
   }
 
   // A refresh came: 'error' and 'unchanged' rows show their state again.
-  // startedAt: the mark() at which the read started. A row that
-  // waits for a state (no answer) only stops the wait, and only if the read
-  // started after the timeout: an older read can hold the state from before
-  // the call. Its text stays until the next refresh or tap.
-  function clearResults(startedAt) {
+  // A row in its NO_ANSWER_HOLD_MS stays, with its text.
+  function clearResults() {
     for (const [path, e] of Array.from(calls.entries())) {
       if (e.phase !== PHASES.error && e.phase !== PHASES.unchanged) continue
-      if (e.waitState) {
-        if (typeof startedAt === 'number' && startedAt >= e.failedAt) e.waitState = false
-        continue
-      }
+      if (e.waitState) continue
       clearEntry(path)
       changed(path)
     }
-  }
-
-  // True while a row waits for a new state (no answer).
-  function waiting() {
-    for (const e of calls.values()) if (e.waitState) return true
-    return false
   }
 
   // The state of the row of path for the screen, or null.
@@ -374,7 +366,6 @@ export function createRowActions(opts) {
     onScroll: onScroll,
     setScroll: setScroll,
     clearResults: clearResults,
-    waiting: waiting,
     view: view,
     animating: animating,
     destroy: destroy

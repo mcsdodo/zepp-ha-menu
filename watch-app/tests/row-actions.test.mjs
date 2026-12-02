@@ -8,6 +8,7 @@ import {
   spinAngles,
   CONFIRM_MS,
   CONFIRM_GAP_MS,
+  NO_ANSWER_HOLD_MS,
   DONE_MS,
   DRAG_PX,
   DRAG_TAP_GUARD_MS,
@@ -583,8 +584,10 @@ test('BLOCKED_ANSWER (a strip took the CALL error): no error row, the state show
   assert.equal(actions.tap(TV, 'touch'), 'sent')
 })
 
-// SPEC.md "States and errors", decided 2026-12-02: after "Bez odpovede" HA
-// can still do the call, so the row sends nothing until a new state comes.
+// SPEC.md "States and errors": after "Bez odpovede" HA can still do the
+// call, so the row sends nothing for NO_ANSWER_HOLD_MS (10 s). Changed
+// 2026-12-02 from "until a new state comes": in the simulator the state read
+// came 0.2 s later, while the first call still ran (TV has no state).
 function setupNoAnswer() {
   const s = setup()
   s.waits = []
@@ -603,76 +606,71 @@ function setupNoAnswer() {
   return s
 }
 
-test('no answer in 8 s: the row sends nothing until clearResults, and asks for a read', async () => {
+test('no answer in 8 s: the row sends nothing for 10 s, and asks for a read', async () => {
   const { timers, log, sent, waits, actions } = setupNoAnswer()
+  assert.equal(NO_ANSWER_HOLD_MS, 10000, 'SPEC.md: 10 s')
   actions.tap(TV, 'touch')
   timers.advance(CALL_TIMEOUT_MS)
   assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede')
   assert.deepEqual(waits, ['3'], 'the page reads the states at once')
   assert.equal(actions.tap(TV, 'touch'), 'waiting')
   assert.equal(actions.tap(TV, 'key'), 'waiting')
+  timers.advance(NO_ANSWER_HOLD_MS - 1)
+  assert.equal(actions.tap(TV, 'touch'), 'waiting')
   assert.equal(sent.length, 1, 'no second call')
-  assert.equal(log.filter((l) => l === 'buzz tap').length, 3, 'every tap buzzes')
-  actions.clearResults(timers.now())
+  assert.equal(log.filter((l) => l === 'buzz tap').length, 4, 'every tap buzzes')
+  timers.advance(1)
   assert.equal(actions.tap(TV, 'touch'), 'sent')
   assert.equal(sent.length, 2)
-})
-
-test('no answer: a read that started before the timeout does not end the wait', async () => {
-  const { timers, sent, actions } = setupNoAnswer()
-  actions.tap(TV, 'touch')
-  const readStart = timers.now() + 1000
-  timers.advance(CALL_TIMEOUT_MS)
-  assert.equal(actions.waiting(), true)
-  actions.clearResults(readStart)
-  assert.equal(actions.waiting(), true, 'its states can be from before the call')
-  actions.clearResults()
-  assert.equal(actions.waiting(), true, 'a refresh with no start time does not end it')
-  assert.equal(actions.tap(TV, 'touch'), 'waiting')
-  assert.equal(sent.length, 1)
 })
 
 // Found in the simulator 2026-12-02: the read after the timeout answered in
 // 0.2 s and cleared the row, so "Bez odpovede" showed only for a moment.
-test('no answer: the new state ends the wait, but "Bez odpovede" stays until the next refresh', async () => {
+test('no answer: a refresh in the 10 s keeps the text and the hold', async () => {
   const { timers, sent, actions } = setupNoAnswer()
   actions.tap(TV, 'touch')
   timers.advance(CALL_TIMEOUT_MS)
-  const readStart = timers.now()
   timers.advance(200)
-  actions.clearResults(readStart)
-  assert.equal(actions.waiting(), false)
+  actions.clearResults()
   assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede', 'the text stays')
-  timers.advance(5000)
-  actions.clearResults(timers.now())
-  assert.equal(actions.view('3'), null, 'the next refresh shows the state')
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
-  assert.equal(sent.length, 2)
+  assert.equal(actions.tap(TV, 'touch'), 'waiting')
+  assert.equal(sent.length, 1)
 })
 
-test('no answer: after the new state, a tap on the "Bez odpovede" row sends again', async () => {
+test('no answer: after the 10 s the text stays until the next refresh', async () => {
+  const { timers, actions } = setupNoAnswer()
+  actions.tap(TV, 'touch')
+  timers.advance(CALL_TIMEOUT_MS + NO_ANSWER_HOLD_MS)
+  assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede', 'the end of the hold does not clear it')
+  actions.clearResults()
+  assert.equal(actions.view('3'), null, 'the next refresh shows the state')
+})
+
+test('no answer: a late answer in the 10 s is ignored, the hold stays', async () => {
   const { timers, sent, actions } = setupNoAnswer()
   actions.tap(TV, 'touch')
   timers.advance(CALL_TIMEOUT_MS)
-  actions.clearResults(timers.now())
-  assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede')
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
-  assert.equal(sent.length, 2)
+  sent[0].d.resolve({ ok: true, item: null })
+  await flush()
+  assert.equal(actions.tap(TV, 'touch'), 'waiting')
+  assert.equal(sent.length, 1)
 })
 
-test('the zml timeout (code 4) and the Side Service TIMEOUT also wait for a new state', async () => {
+test('the zml timeout (code 4) and the Side Service TIMEOUT also hold the row', async () => {
   for (const err of [{ code: 4, message: 'timeout' }, { code: 'TIMEOUT', message: 'fetch' }]) {
-    const { sent, waits, actions } = setupNoAnswer()
+    const { timers, sent, waits, actions } = setupNoAnswer()
     actions.tap(TV, 'touch')
     sent[0].d.reject(err)
     await flush()
     assert.deepEqual(waits, ['3'])
     assert.equal(actions.tap(TV, 'touch'), 'waiting')
     assert.equal(sent.length, 1)
+    timers.advance(NO_ANSWER_HOLD_MS)
+    assert.equal(actions.tap(TV, 'touch'), 'sent')
   }
 })
 
-test('a confirm row that waits for a state does not arm', () => {
+test('a confirm row in the hold does not arm', () => {
   const { timers, sent, actions } = setupNoAnswer()
   actions.tap(DOOR, 'touch')
   timers.advance(CONFIRM_GAP_MS)
@@ -683,6 +681,8 @@ test('a confirm row that waits for a state does not arm', () => {
   timers.advance(CONFIRM_GAP_MS)
   assert.equal(actions.tap(DOOR, 'touch'), 'waiting')
   assert.equal(sent.length, 1)
+  timers.advance(NO_ANSWER_HOLD_MS)
+  assert.equal(actions.tap(DOOR, 'touch'), 'armed', 'after the hold the confirm works again')
 })
 
 test('an HTTP error row still sends again at once (HA answered, so no call is pending)', async () => {
@@ -694,31 +694,13 @@ test('an HTTP error row still sends again at once (HA answered, so no call is pe
   assert.equal(actions.tap(TV, 'touch'), 'sent')
 })
 
-// The page gives row-actions and the reader one counter (mark), not the
-// clock: a clock that moves back (a time sync) must not keep a row waiting.
-test('no answer: with mark(), a later read ends the wait also when the clock moved back', async () => {
-  const s = setup()
-  let tick = 0
-  const mark = () => ++tick
-  const sent = []
-  const actions = createRowActions({
-    timers: s.timers,
-    mark: mark,
-    send: (path) => {
-      const d = deferred()
-      sent.push({ path, d })
-      return d.promise
-    },
-    buzz: () => {},
-    onChange: () => {},
-    onResult: () => {},
-    onNoAnswer: () => {}
-  })
-  const before = mark()
+test('destroy in the hold: no timer acts after it', () => {
+  const { timers, log, actions } = setupNoAnswer()
   actions.tap(TV, 'touch')
-  s.timers.advance(CALL_TIMEOUT_MS)
-  actions.clearResults(before)
-  assert.equal(actions.waiting(), true, 'a read marked before the timeout')
-  actions.clearResults(mark())
-  assert.equal(actions.waiting(), false, 'a read marked after the timeout')
+  timers.advance(CALL_TIMEOUT_MS)
+  actions.destroy()
+  const n = log.length
+  timers.advance(NO_ANSWER_HOLD_MS)
+  assert.equal(log.length, n)
+  assert.equal(timers.pending(), 0)
 })
