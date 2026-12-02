@@ -133,8 +133,15 @@ export function listPage({ home }) {
           clearTimeout: (id) => clearTimeout(id),
           now: () => Date.now()
         }
+        // One counter for the row actions and the reader: a read ends the
+        // wait of a "Bez odpovede" row only if it started after the timeout
+        // (row-actions.js clearResults). A counter, not the clock: the clock
+        // can move back.
+        let marks = 0
+        const mark = () => ++marks
         this.actions = createRowActions({
           timers: timers,
+          mark: mark,
           // CALL sends the path and the menu revision, never a service name
           // (SPEC.md, "The watch sends no service names"; messages.js).
           send: (path) => {
@@ -189,7 +196,7 @@ export function listPage({ home }) {
             if (kind === METHODS.STATES) req.params = { rev: st.menu ? st.menu.rev : undefined }
             return this.request(req, { timeout: READ_TIMEOUT_MS })
           },
-          now: timers.now,
+          now: mark,
           reasonMs: REASON_MS,
           onSlow: () => this.onSlow(),
           onAnswer: (kind, data, startedAt) => this.onRead(kind, data, startedAt),

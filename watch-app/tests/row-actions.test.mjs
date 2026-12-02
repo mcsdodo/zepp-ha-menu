@@ -693,3 +693,32 @@ test('an HTTP error row still sends again at once (HA answered, so no call is pe
   assert.deepEqual(waits, [])
   assert.equal(actions.tap(TV, 'touch'), 'sent')
 })
+
+// The page gives row-actions and the reader one counter (mark), not the
+// clock: a clock that moves back (a time sync) must not keep a row waiting.
+test('no answer: with mark(), a later read ends the wait also when the clock moved back', async () => {
+  const s = setup()
+  let tick = 0
+  const mark = () => ++tick
+  const sent = []
+  const actions = createRowActions({
+    timers: s.timers,
+    mark: mark,
+    send: (path) => {
+      const d = deferred()
+      sent.push({ path, d })
+      return d.promise
+    },
+    buzz: () => {},
+    onChange: () => {},
+    onResult: () => {},
+    onNoAnswer: () => {}
+  })
+  const before = mark()
+  actions.tap(TV, 'touch')
+  s.timers.advance(CALL_TIMEOUT_MS)
+  actions.clearResults(before)
+  assert.equal(actions.waiting(), true, 'a read marked before the timeout')
+  actions.clearResults(mark())
+  assert.equal(actions.waiting(), false, 'a read marked after the timeout')
+})

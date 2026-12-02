@@ -80,8 +80,13 @@ export const PHASES = { confirm: 'confirm', sending: 'sending', done: 'done', er
 //   onChange(path)        the row of path must be drawn again
 //   onResult(path, item)  a new state record of the item (from the answer)
 //   onNoAnswer(path)      optional: a call got no answer; read the states
+//   mark()                optional: a counter that only goes up. The reader
+//                         of the page uses the same one for startedAt
+//                         (clearResults). Default timers.now: a clock that
+//                         moves back (a time sync) would keep a row waiting.
 export function createRowActions(opts) {
   const timers = opts.timers
+  const mark = opts.mark || (() => timers.now())
   let dead = false
   let seq = 0
   let confirm = null // { path, at, timer, scrollY }
@@ -151,7 +156,7 @@ export function createRowActions(opts) {
     e.phase = PHASES.error
     e.error = err && typeof err === 'object' ? err : { code: 'INTERNAL' }
     e.waitState = isNoAnswer(e.error)
-    e.failedAt = timers.now()
+    e.failedAt = mark()
     buzz('error')
     changed(path)
     if (e.waitState && opts.onNoAnswer) {
@@ -306,7 +311,7 @@ export function createRowActions(opts) {
   }
 
   // A refresh came: 'error' and 'unchanged' rows show their state again.
-  // startedAt: the timers.now() time at which the read started. A row that
+  // startedAt: the mark() at which the read started. A row that
   // waits for a state (no answer) only stops the wait, and only if the read
   // started after the timeout: an older read can hold the state from before
   // the call. Its text stays until the next refresh or tap.
