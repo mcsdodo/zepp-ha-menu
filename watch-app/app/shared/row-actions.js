@@ -20,10 +20,14 @@
 //     next refresh (clearResults) or the next tap on the row.
 //   - no answer (CALL_TIMEOUT_MS, the zml timeout code 4, or a TIMEOUT of
 //     the Side Service): HA can still do the call. The row sends nothing
-//     until a new state comes (clearResults), and onNoAnswer asks the page
-//     to read the states at once (SPEC.md "States and errors", decided
-//     2026-12-02: a second call can cancel the first on a toggle). A tap
-//     on it buzzes and returns 'waiting'.
+//     until a new state comes, and onNoAnswer asks the page to read the
+//     states at once (SPEC.md "States and errors", decided 2026-12-02: a
+//     second call can cancel the first on a toggle). A tap on it buzzes and
+//     returns 'waiting'. Only a read that started after the timeout ends the
+//     wait (clearResults(startedAt)); "Bez odpovede" then stays until the
+//     next refresh or tap, as other errors do. (Found in the simulator
+//     2026-12-02: the read answered in 0.2 s, and the text showed only for
+//     a moment.)
 // Rows work in parallel: each row has its own call. A row that is sending
 // ignores a new tap (no second call).
 //
@@ -147,6 +151,7 @@ export function createRowActions(opts) {
     e.phase = PHASES.error
     e.error = err && typeof err === 'object' ? err : { code: 'INTERNAL' }
     e.waitState = isNoAnswer(e.error)
+    e.failedAt = timers.now()
     buzz('error')
     changed(path)
     if (e.waitState && opts.onNoAnswer) {
@@ -301,13 +306,26 @@ export function createRowActions(opts) {
   }
 
   // A refresh came: 'error' and 'unchanged' rows show their state again.
-  function clearResults() {
+  // startedAt: the timers.now() time at which the read started. A row that
+  // waits for a state (no answer) only stops the wait, and only if the read
+  // started after the timeout: an older read can hold the state from before
+  // the call. Its text stays until the next refresh or tap.
+  function clearResults(startedAt) {
     for (const [path, e] of Array.from(calls.entries())) {
-      if (e.phase === PHASES.error || e.phase === PHASES.unchanged) {
-        clearEntry(path)
-        changed(path)
+      if (e.phase !== PHASES.error && e.phase !== PHASES.unchanged) continue
+      if (e.waitState) {
+        if (typeof startedAt === 'number' && startedAt >= e.failedAt) e.waitState = false
+        continue
       }
+      clearEntry(path)
+      changed(path)
     }
+  }
+
+  // True while a row waits for a new state (no answer).
+  function waiting() {
+    for (const e of calls.values()) if (e.waitState) return true
+    return false
   }
 
   // The state of the row of path for the screen, or null.
@@ -351,6 +369,7 @@ export function createRowActions(opts) {
     onScroll: onScroll,
     setScroll: setScroll,
     clearResults: clearResults,
+    waiting: waiting,
     view: view,
     animating: animating,
     destroy: destroy

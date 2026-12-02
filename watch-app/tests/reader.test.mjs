@@ -112,3 +112,28 @@ test('destroy: no callback and no new read', async () => {
   assert.deepEqual(log, [])
   assert.equal(reader.start('MENU'), false)
 })
+
+test('onAnswer gets the start time of the read (row-actions.js clearResults)', async () => {
+  const timers = fakeTimers()
+  const got = []
+  let t = 5000
+  const waits = []
+  const reader = createReader({
+    timers,
+    now: () => t,
+    reasonMs: REASON_MS,
+    request: () => {
+      const d = deferred()
+      waits.push(d)
+      return d.promise
+    },
+    onSlow: () => {},
+    onAnswer: (kind, data, startedAt) => got.push([kind, startedAt]),
+    onError: () => {}
+  })
+  reader.start('STATES')
+  t = 9000
+  waits[0].resolve({ states: {} })
+  await flush()
+  assert.deepEqual(got, [['STATES', 5000]])
+})

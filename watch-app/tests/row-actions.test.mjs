@@ -613,7 +613,49 @@ test('no answer in 8 s: the row sends nothing until clearResults, and asks for a
   assert.equal(actions.tap(TV, 'key'), 'waiting')
   assert.equal(sent.length, 1, 'no second call')
   assert.equal(log.filter((l) => l === 'buzz tap').length, 3, 'every tap buzzes')
+  actions.clearResults(timers.now())
+  assert.equal(actions.tap(TV, 'touch'), 'sent')
+  assert.equal(sent.length, 2)
+})
+
+test('no answer: a read that started before the timeout does not end the wait', async () => {
+  const { timers, sent, actions } = setupNoAnswer()
+  actions.tap(TV, 'touch')
+  const readStart = timers.now() + 1000
+  timers.advance(CALL_TIMEOUT_MS)
+  assert.equal(actions.waiting(), true)
+  actions.clearResults(readStart)
+  assert.equal(actions.waiting(), true, 'its states can be from before the call')
   actions.clearResults()
+  assert.equal(actions.waiting(), true, 'a refresh with no start time does not end it')
+  assert.equal(actions.tap(TV, 'touch'), 'waiting')
+  assert.equal(sent.length, 1)
+})
+
+// Found in the simulator 2026-12-02: the read after the timeout answered in
+// 0.2 s and cleared the row, so "Bez odpovede" showed only for a moment.
+test('no answer: the new state ends the wait, but "Bez odpovede" stays until the next refresh', async () => {
+  const { timers, sent, actions } = setupNoAnswer()
+  actions.tap(TV, 'touch')
+  timers.advance(CALL_TIMEOUT_MS)
+  const readStart = timers.now()
+  timers.advance(200)
+  actions.clearResults(readStart)
+  assert.equal(actions.waiting(), false)
+  assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede', 'the text stays')
+  timers.advance(5000)
+  actions.clearResults(timers.now())
+  assert.equal(actions.view('3'), null, 'the next refresh shows the state')
+  assert.equal(actions.tap(TV, 'touch'), 'sent')
+  assert.equal(sent.length, 2)
+})
+
+test('no answer: after the new state, a tap on the "Bez odpovede" row sends again', async () => {
+  const { timers, sent, actions } = setupNoAnswer()
+  actions.tap(TV, 'touch')
+  timers.advance(CALL_TIMEOUT_MS)
+  actions.clearResults(timers.now())
+  assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede')
   assert.equal(actions.tap(TV, 'touch'), 'sent')
   assert.equal(sent.length, 2)
 })

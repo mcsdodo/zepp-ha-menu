@@ -14,9 +14,12 @@
 //   timers: { setTimeout, clearTimeout }
 //   request(kind) -> Promise of the answer (kind: 'MENU' | 'STATES')
 //   reasonMs
-//   onSlow(kind), onAnswer(kind, data), onError(kind, err)
+//   now() -> the clock, optional (default Date.now)
+//   onSlow(kind), onAnswer(kind, data, startedAt), onError(kind, err)
+//   startedAt: the now() time at which the read started.
 export function createReader(opts) {
   const timers = opts.timers
+  const now = opts.now || (() => Date.now())
   let gen = 0
   let cur = null // { gen, kind, slow, timer }
   let dead = false
@@ -34,7 +37,7 @@ export function createReader(opts) {
     if (dead || cur) return false
     gen += 1
     const g = gen
-    cur = { gen: g, kind: kind, slow: false, timer: null }
+    cur = { gen: g, kind: kind, slow: false, timer: null, at: now() }
     cur.timer = timers.setTimeout(() => {
       if (dead || !cur || cur.gen !== g) return
       cur.slow = true
@@ -48,7 +51,8 @@ export function createReader(opts) {
     }
     Promise.resolve(p).then(
       (data) => {
-        if (finish(g)) opts.onAnswer(kind, data)
+        const c = finish(g)
+        if (c) opts.onAnswer(kind, data, c.at)
       },
       (err) => {
         if (finish(g)) opts.onError(kind, err)

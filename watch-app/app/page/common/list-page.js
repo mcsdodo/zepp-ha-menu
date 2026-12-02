@@ -189,9 +189,10 @@ export function listPage({ home }) {
             if (kind === METHODS.STATES) req.params = { rev: st.menu ? st.menu.rev : undefined }
             return this.request(req, { timeout: READ_TIMEOUT_MS })
           },
+          now: timers.now,
           reasonMs: REASON_MS,
           onSlow: () => this.onSlow(),
-          onAnswer: (kind, data) => this.onRead(kind, data),
+          onAnswer: (kind, data, startedAt) => this.onRead(kind, data, startedAt),
           onError: (kind, err) => this.onReadError(err)
         })
         this.view = createListView({
@@ -410,7 +411,8 @@ export function listPage({ home }) {
       this.read()
     },
 
-    onRead(kind, data) {
+    // startedAt: the time at which the read started (reader.js).
+    onRead(kind, data, startedAt) {
       if (this.life.dead) return
       const st = store()
       try {
@@ -441,10 +443,14 @@ export function listPage({ home }) {
           st.link = afterGood(st.link, now, false)
         }
         // A good read ends the error and "nezmenené" rows (screens.json "error").
-        this.actions.clearResults()
+        // A "Bez odpovede" row needs a read that started after its timeout.
+        this.actions.clearResults(startedAt)
         if (st.link.strip) this.actions.cancelConfirm()
         writeCache(st.menu, st.link.at)
         this.show()
+        // onNoAnswer found a read that was already running: read once more,
+        // so that the wait ends.
+        if (this.actions.waiting()) this.read()
       } catch (e) {
         this.showError(e)
       }
