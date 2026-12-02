@@ -30,4 +30,4 @@ The page goes to `~/.cache/ha-app/spec.html`. The script needs the Python packag
 
 **Build, test, simulator**: [app/README.md](./app/README.md). The simulator and bridge setup is the same as for the face: [../watchface/03-dev-workflow.md](../watchface/03-dev-workflow.md).
 
-**Install on the watch**: not yet (M5).
+**Install on the watch**: the skill [deploying-ha-app](../.claude/skills/deploying-ha-app/SKILL.md) (through the Developer Bridge). First install 2026-12-02.
