@@ -22,11 +22,12 @@ Research and the reasons for this design: [research.md](../research.md).
 | UC1 | See if the garage door is open, closed or stopped | Garáž (`template`) | `POST /api/template` | built |
 | UC2 | Stop the garage door while it moves | Garáž, tap | `cover.stop_cover` | planned |
 | UC3 | See if the car is locked, and lock or unlock it | Auto (`template`) | `script.car_lock_toggle` with `lock_entity_id` | built |
-| UC4 | Open the front door, with a confirm step | Front door (`tap`, `confirm`) | `script.open_front_door` with `door_id: 1` | built |
+| UC4 | Open the front door, with a confirm step, and see if the door is open or closed | Front door (`template` of the entrance magnet `binary_sensor.front_door_contact`, `confirm`) | `script.open_front_door` with `door_id: 1` | built |
 | UC5 | Turn off the TV | TV (`tap`) | `script.tv_mode` with `mode: Off` | planned |
 | UC6 | See and switch the 5 lights in the kids' room | Kids room (`group` of `toggle`) | `light.toggle` | built |
 | UC7 | Change the menu for both watches | edit `menu.json`, deploy with `scripts/ha-static.py` | `GET /local/garmin/menu.json` | planned |
 | UC8 | Use the app when the phone has no connection to HA | all | none: the cached state with its age, and the reason | planned |
+| UC9 | See if the PC runs, and put it to sleep, with a confirm step | PC (`template`, `confirm`) | `button.press` on `button.pc_sleep` | planned |
 
 ## Menu file
 
@@ -41,7 +42,30 @@ The app reads the GarminHomeAssistant format, the same file that the Garmin watc
 
 - An item of an other type shows as a grey row with "nepodporované". The app does not stop.
 - `tap_action.confirm` turns on the second-tap confirm (screen "Confirm"). Its text is the question. The second tap counts only 0.6 s or more after the first, so a fast double tap cannot open the door (decided 2026-12-02, see "Decisions").
-- The `content` templates contain emoji (🔒 🔓 ⏸️). The watch font may not draw them. The Side Service removes each emoji from the text and maps it to an icon and a color: 🔒 to a green lock, 🔓 to a red open lock, ⏸️ to a grey pause. Other emoji are removed.
+- The `content` templates contain emoji (🔒 🔓 ⏸️ 💤 🖥️). The watch font may not draw them. The Side Service removes each emoji from the text and maps it to an icon and a color: 🔒 to a green lock, 🔓 to a red open lock, ⏸️ to a grey pause. Other emoji are removed.
+- A `template` row with `confirm` shows its state, not the hint "ťukni 2x". It still needs 2 taps.
+
+### Row icons
+
+Each row has an icon from Material Design Icons (MDI), the icon set of HA. The watch draws it as a glyph of an icon font, in the color of the row state. `menu.json` has no icon field, and the app does not add one. The Side Service chooses the icon of a row. The first source that gives an icon wins:
+
+1. **HA.** The `icon` attribute of the `entity` of the item, for example `mdi:garage`. The operator sets it in HA (entity settings, Icon). An icon that is not in the font of the app counts as no icon. The template that reads the states also reads this attribute, so a changed icon shows at the next refresh.
+2. **Rules.** The rules of the app, from the entity and the service of the item:
+
+| Rule | MDI icon |
+|---|---|
+| entity or service domain `cover` | `garage` |
+| entity domain `lock` | `car` |
+| entity `camera`, service domain `dahua`, or the word `door` | `door` |
+| entity or service domain `media_player`, or the word `tv` | `television` |
+| the word `pc` | `desktop-tower` |
+| entity or service domain `light` or `switch` | `lightbulb` |
+| `group` | the icon of its first child that is not `circle-small` |
+| all others | `circle-small` |
+
+- **The font.** MDI 7.4.47 (Apache-2.0), only the icons with the MDI tag "Home Automation" (659 icons), and `car` and `circle-small`: 661 icons, 94 KiB. [tools/make_icon_font.py](../tools/make_icon_font.py) makes it from the MDI packages. An icon outside the font needs a new build.
+- **The look.** The same 60 px grey circle as now, with a 34 px MDI glyph. Colors as now: grey, green (ok), red (bad), the accent (on), black on a confirm row. The 5 icons of today (garage, car, door, TV, bulb) change to their MDI shapes.
+- The small lead icons (lock, open lock, pause), the toggle pills, `>`, the check, the x and the back button stay as they are.
 
 ## Screens
 
@@ -74,11 +98,11 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 
 | Watch asks | Side Service does | Answer |
 |---|---|---|
-| `MENU` | `GET <menu address>`, then one `POST /api/template` for all states (below) | items with `name`, `type`, `state`, `icon`, `color`, `path` |
+| `MENU` | `GET <menu address>`, then one `POST /api/template` for all states (below) | items with `name`, `type`, `state`, `icon` (the MDI name), `glyph` (its code point in the font), `color`, `path` |
 | `CALL {path, rev, on}` | checks that `rev` is the revision of its own copy of the menu (else the error "Menu sa zmenilo" and no call), finds the item by `path`, `POST /api/services/<domain>/<service>` with `data`, then reads the state again. `on` (a toggle only) is the state that the watch shows. HA answers the POST before a light reports its new state, so the Side Service reads the state of a toggle again every 0.5 s until it is not `on`, for at most 3 s (found on the watch 2026-12-02: the light went on, but the row showed "nezmenené") | `{ok, item}` or `{error}` |
-| `STATES {rev}` | one `POST /api/template` | states only |
+| `STATES {rev}` | one `POST /api/template` | states, and `icon` and `glyph` of each item whose entity has an `icon` attribute in the font |
 
-- **One request for all states.** The Side Service builds one template that renders a JSON object: the `content` of each `template` item and the state of each `toggle` entity, keyed by item `path`. One HTTP call per refresh, not one per row. Checked 2026-12-02 against the live HA: one call returned all 7 values of `menu.json` (`{"0": "🔒 zatvorená", "1": "🔒 zamknuté", "4/0": "off", ...}`). The template uses `{% set v %}<content>{% endset %}` for each item and collects the values in a `namespace` dict, then `tojson`.
+- **One request for all states.** The Side Service builds one template that renders a JSON object: the `content` of each `template` item and the state of each `toggle` entity, keyed by item `path`. One HTTP call per refresh, not one per row. Checked 2026-12-02 against the live HA: one call returned all 7 values of `menu.json` (`{"0": "🔒 zatvorená", "1": "🔒 zamknuté", "4/0": "off", ...}`). The template uses `{% set v %}<content>{% endset %}` for each item and collects the values in a `namespace` dict, then `tojson`. For each item with an `entity`, it also collects `state_attr(<entity>, 'icon')` under the key `<path>#icon` ("Row icons"). If the template fails, the rows get the icons of the rules.
 - **The watch sends no service names.** It sends only the `path` of the item (for example `4/2`). The Side Service takes the service and the data from `menu.json`. So a broken or old watch cache cannot call a wrong service.
 - **Menu revision.** The `MENU` answer has `rev`, a hash of `menu.json`. The watch sends it back with `CALL` and `STATES`. If `menu.json` changed and the items moved, the same `path` can name another item: the Side Service then refuses the call, the row shows "Menu sa zmenilo", and the watch gets the new menu.
 - The token must belong to an HA administrator, because `/api/template` needs it.
@@ -122,6 +146,7 @@ The app does not vibrate: no buzz for a tap, a result or an error (decided by th
 | M3 Actions | `CALL` by `path`, second-tap confirm, row results. | built |
 | M4 Cache and errors | `localStorage` cache with its age, the strips, the timeouts. | planned |
 | M5 On the watch | Install through the bridge. Test the shortcut button, the keys (UP, DOWN, SELECT, SELECT held), the emoji in the font, and the time from tap to result. | planned |
+| Icons | Row icons from MDI: the icon font, the `icon` attribute of HA, the rules ("Row icons"). | planned |
 | Later, if wanted | The shortcut card (4 tiles). A cover screen for the garage (up, stop, down). A tap area on the face that opens the app. | later |
 
 ## Open questions
@@ -130,6 +155,7 @@ The app does not vibrate: no buzz for a tap, a result or an error (decided by th
 2. **Shortcut button.** Does the watch list a third-party app in Shortcut Buttons? Test on the watch.
 3. **Shortcut card.** The T-Rex 3 Pro row in the Zepp device list says SecondaryWidget "NO". Does a shortcut card (`AppWidget`) of a third-party app show on this watch? AmazHA says its card works "on the watch's shortcut cards", but it does not name the T-Rex.
 4. **Garage tap.** `menu.json` has only `cover.stop_cover`. Is a cover screen (up, stop, down) wanted, or is stop enough?
+5. **MDI glyphs on the watch.** MDI puts its icons at U+F0001 to U+F1D17, above U+FFFF. Does the T-Rex 3 Pro draw them from a custom font in a TEXT widget? If not, the font tool moves the glyphs to U+E000 and up. A glyph test in the simulator answers this first, then the watch.
 
 ## Decisions
 

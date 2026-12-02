@@ -15,6 +15,8 @@ Sources, all in ha-app/spec/ (the source of truth):
                   "status" of a screen: planned, later, built, verified.
   - shots/<id>.png  optional: a screenshot of the built screen from the watch or the simulator.
                   The page shows it beside the mockup of the screen with the same id.
+Row icons are glyphs of the app font ha-app/app/assets/default.r/fonts/mdi.ttf, by the MDI name
+in ha-app/app/shared/mdi-glyphs.js (tools/make_icon_font.py makes both). Needs fontTools.
 Edit those files, not the page. Publish OUT to the artifact URL in ha-app/CLAUDE.md.
 """
 import base64
@@ -28,12 +30,16 @@ import subprocess
 import sys
 
 import markdown
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.ttLib import TTFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
 SPEC = os.path.join(APP, 'spec', 'SPEC.md')
 SCREENS = os.path.join(APP, 'spec', 'screens.json')
 SHOTS = os.path.join(APP, 'spec', 'shots')
+MDI_TTF = os.path.join(APP, 'app', 'assets', 'default.r', 'fonts', 'mdi.ttf')
+MDI_JS = os.path.join(APP, 'app', 'shared', 'mdi-glyphs.js')
 ARGS = sys.argv[1:]
 COMPARE = None
 if '--compare' in ARGS:
@@ -60,6 +66,33 @@ ICON = {
     'bulb': '<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.4 10.9V15.5h6.8v-1.6A6 6 0 0 0 12 3z"/>',
     'lock': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 }
+
+
+def mdi_paths():
+    """{MDI name: SVG path} of the app font, in font units (y up)."""
+    if not os.path.exists(MDI_TTF):
+        return {}, 512, 448
+    font = TTFont(MDI_TTF)
+    cmap, glyphs = font.getBestCmap(), font.getGlyphSet()
+    out = {}
+    for name, cp in re.findall(r"'([a-z0-9-]+)': 0x([0-9a-f]+)", open(MDI_JS, encoding='utf-8').read()):
+        pen = SVGPathPen(glyphs)
+        glyphs[cmap[int(cp, 16)]].draw(pen)
+        out[name] = pen.getCommands()
+    return out, font['head'].unitsPerEm, font['hhea'].ascent
+
+
+MDI, MDI_EM, MDI_ASC = mdi_paths()
+
+
+def row_icon(name, x, y, size, color):
+    """A row icon: the MDI glyph of the app font, as the watch draws it. A name that is
+    not in the font: the old stroke icon (ICON)."""
+    if name not in MDI:
+        return icon(name, x, y, size, color, 2.0 * ROW_K)
+    k = size / float(MDI_EM)
+    return '<path transform="translate(%.1f %.1f) scale(%.4f %.4f)" fill="%s" d="%s"/>' % (
+        x, y + MDI_ASC * k, k, -k, color, MDI[name])
 
 
 def esc(s):
@@ -156,7 +189,7 @@ def row(r, y):
     ic = '#000' if style == 'confirm' else (sub_c if r.get('tone') in ('ok', 'bad', 'on') else '#d6d9dc')
     bg = 'rgba(0,0,0,.14)' if style == 'confirm' else '#24272b'
     out.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/>' % (x + k(15) + k(25), y + h / 2, k(25), bg))
-    out.append(icon(r['icon'], x + k(15) + k(11), y + h / 2 - k(28) / 2, k(28), ic, 2.0 * ROW_K))
+    out.append(row_icon(r['icon'], x + k(15) + k(11), y + h / 2 - k(28) / 2, k(28), ic))
     tx = x + k(78)
     out.append(text(tx, y + k(34), r['name'], k(25), name_c, 600))
     sx = tx
@@ -221,7 +254,7 @@ def card_body(s):
         ty = y0 + 52 + (i // 2) * (th + 12)
         c = TONE[t['tone']]
         out.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%d" rx="18" fill="#22252a"/>' % (tx, ty, tw, th))
-        out.append(icon(t['icon'], tx + 14, ty + 14, 24, c if t['tone'] != 'muted' else '#d6d9dc'))
+        out.append(row_icon(t['icon'], tx + 14, ty + 14, 24, c if t['tone'] != 'muted' else '#d6d9dc'))
         out.append(text(tx + 46, ty + 33, t['sub'], 15, c, 500))
         out.append(text(tx + 14, ty + 72, t['name'], 18, '#fff', 600))
     out.append(text(CX, y0 + h + 44, 'Upraviť', 20, '#9aa0a6', 500, 'middle'))
@@ -232,7 +265,7 @@ def cover_body(s):
     out = ['<path d="M%.1f %.1fl-9 10 9 10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>' % (CX - 70, 57),
            text(CX + 10, 76, s['title'], 30, '#fff', 700, 'middle'),
            '<circle cx="%d" cy="%d" r="62" fill="#122a1c"/>' % (CX, 186),
-           icon('garage', CX - 36, 150, 72, TONE['ok'], 2.2),
+           row_icon('garage', CX - 36, 150, 72, TONE['ok']),
            text(CX, 292, s['state'], 34, TONE['ok'], 700, 'middle')]
     for i, (dx, k) in enumerate(((-118, 'up'), (0, 'stop'), (118, 'down'))):
         bx, by = CX + dx, 382

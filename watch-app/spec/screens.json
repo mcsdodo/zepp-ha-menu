@@ -1,5 +1,5 @@
 {
-  "_doc": "Screen mockups for SPEC.md. tools/spec_page.py draws each screen as a round 480 x 480 watch screen. Screen field status: planned, later, built, verified (a badge on the page). Row fields: icon, name, sub (state line), tone (on|ok|bad|muted|accent|plain), right (toggle-on|toggle-off|chev|spin|check|none), style (normal|confirm|done|error|dim). Names and texts are the watch texts. States are sample values.",
+  "_doc": "Screen mockups for SPEC.md. tools/spec_page.py draws each screen as a round 480 x 480 watch screen. Screen field status: planned, later, built, verified (a badge on the page). Row fields: icon (an MDI name of the app font, SPEC.md \"Row icons\"), name, sub (state line), tone (on|ok|bad|muted|accent|plain), right (toggle-on|toggle-off|chev|spin|check|none), style (normal|confirm|done|error|dim). Names and texts are the watch texts. States are sample values.",
   "accent": "#ff9933",
   "screens": [
     {
@@ -12,9 +12,10 @@
       "rows": [
         {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok", "lead": "lock"},
         {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock"},
-        {"icon": "door", "name": "Front door", "sub": "ťukni 2x", "tone": "muted"},
-        {"icon": "tv", "name": "TV", "sub": "ťukni", "tone": "muted"},
-        {"icon": "bulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
+        {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
+        {"icon": "television", "name": "TV", "sub": "ťukni", "tone": "muted"},
+        {"icon": "desktop-tower", "name": "PC", "sub": "beží", "tone": "muted"},
+        {"icon": "lightbulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
       ],
       "text": [
         "The first screen. It shows the items of `menu.json` in file order, with the menu `title` on top.",
@@ -33,8 +34,8 @@
       "rows": [
         {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock"},
         {"icon": "door", "name": "Ťukni znova", "sub": "Open the front door?", "tone": "plain", "style": "confirm", "right": "ring"},
-        {"icon": "tv", "name": "TV", "sub": "ťukni", "tone": "muted"},
-        {"icon": "bulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
+        {"icon": "television", "name": "TV", "sub": "ťukni", "tone": "muted"},
+        {"icon": "lightbulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
       ],
       "text": [
         "For an item with `confirm`. The first tap does not send the call. The row fills with the accent color, shows \"Ťukni znova\" and the `confirm` text, and a ring counts down 3 s. The second tap counts only 0.6 s or more after the first.",
@@ -52,8 +53,8 @@
       "rows": [
         {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock"},
         {"icon": "door", "name": "Front door", "sub": "hotovo", "tone": "ok", "style": "done", "right": "check"},
-        {"icon": "tv", "name": "TV", "sub": "posielam...", "tone": "muted", "right": "spin"},
-        {"icon": "bulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
+        {"icon": "television", "name": "TV", "sub": "posielam...", "tone": "muted", "right": "spin"},
+        {"icon": "lightbulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
       ],
       "text": [
         "After a tap the row shows a spinner and \"posielam...\". The app does not vibrate.",
@@ -70,16 +71,34 @@
       "back": true,
       "note": "fresh",
       "rows": [
-        {"icon": "bulb", "name": "fairy lights", "sub": "zapnuté", "tone": "on", "right": "toggle-on"},
-        {"icon": "bulb", "name": "left door", "sub": "vypnuté", "tone": "muted", "right": "toggle-off"},
-        {"icon": "bulb", "name": "left wall", "sub": "zapnuté", "tone": "on", "right": "toggle-on"},
-        {"icon": "bulb", "name": "right door", "sub": "vypnuté", "tone": "muted", "right": "toggle-off"},
-        {"icon": "bulb", "name": "right wall", "sub": "vypnuté", "tone": "muted", "right": "toggle-off"}
+        {"icon": "lightbulb", "name": "fairy lights", "sub": "zapnuté", "tone": "on", "right": "toggle-on"},
+        {"icon": "lightbulb", "name": "left door", "sub": "vypnuté", "tone": "muted", "right": "toggle-off"},
+        {"icon": "lightbulb", "name": "left wall", "sub": "zapnuté", "tone": "on", "right": "toggle-on"},
+        {"icon": "lightbulb", "name": "right door", "sub": "vypnuté", "tone": "muted", "right": "toggle-off"},
+        {"icon": "lightbulb", "name": "right wall", "sub": "vypnuté", "tone": "muted", "right": "toggle-off"}
       ],
       "text": [
         "A `group` item opens this screen. The title is the `title` of the group, with a back button.",
         "Each `toggle` row shows the state of its entity and a pill in the accent color when on. A tap sends `<domain>.toggle`. The pill moves at once, then follows the state that HA returns.",
         "If HA still has the old state 3 s after the call, the pill goes back and the row shows \"nezmenené\"."
+      ]
+    },
+    {
+      "id": "icons",
+      "name": "Row icons",
+      "status": "planned",
+      "title": "Home",
+      "note": "fresh",
+      "rows": [
+        {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
+        {"icon": "television", "name": "TV", "sub": "ťukni", "tone": "muted"},
+        {"icon": "desktop-tower", "name": "PC", "sub": "beží", "tone": "muted"},
+        {"icon": "lightbulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
+      ],
+      "text": [
+        "Each row icon is a glyph of Material Design Icons (MDI), the icon set of HA, from an icon font in the app. The glyph takes the color of the row state, as the icons do now.",
+        "The icon comes from the `icon` attribute of the entity in HA (for example `mdi:garage`), else from the rules of the app (SPEC.md, \"Row icons\"). The PC row gets `desktop-tower` from the new rule for the word `pc`.",
+        "The 5 icons of today change to their MDI shapes: `garage`, `car`, `door`, `television`, `lightbulb`."
       ]
     },
     {
@@ -92,8 +111,8 @@
       "rows": [
         {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok", "lead": "lock", "style": "dim"},
         {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock", "style": "dim"},
-        {"icon": "door", "name": "Front door", "sub": "ťukni 2x", "tone": "muted", "style": "dim"},
-        {"icon": "tv", "name": "TV", "sub": "ťukni", "tone": "muted", "style": "dim"}
+        {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted", "style": "dim"},
+        {"icon": "television", "name": "TV", "sub": "ťukni", "tone": "muted", "style": "dim"}
       ],
       "text": [
         "The cached screen, with the age of the cache under the title and a red strip with the reason: \"Telefón nedostupný\" (no Bluetooth), \"HA nedostupný\" (the phone has no route to HA) or \"Zlý token\" (HTTP 401: every call fails, so it is not a row error).",
@@ -110,8 +129,8 @@
       "rows": [
         {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok", "lead": "lock"},
         {"icon": "car", "name": "Auto", "sub": "Chyba: HTTP 500", "tone": "bad", "style": "error", "right": "x"},
-        {"icon": "door", "name": "Front door", "sub": "ťukni 2x", "tone": "muted"},
-        {"icon": "tv", "name": "TV", "sub": "Bez odpovede", "tone": "bad", "style": "error", "right": "x"}
+        {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
+        {"icon": "television", "name": "TV", "sub": "Bez odpovede", "tone": "bad", "style": "error", "right": "x"}
       ],
       "text": [
         "An error stays in its row. The text names the cause: \"Chyba: HTTP 500\" (HA refused the call), \"Bez odpovede\" (no answer in 8 s).",
@@ -156,8 +175,8 @@
       "tiles": [
         {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
         {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok"},
-        {"icon": "door", "name": "Front door", "sub": "ťukni 2x", "tone": "muted"},
-        {"icon": "tv", "name": "TV", "sub": "ťukni", "tone": "muted"}
+        {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
+        {"icon": "television", "name": "TV", "sub": "ťukni", "tone": "muted"}
       ],
       "text": [
         "Later, if the watch shows third-party shortcut cards (open question 3). Swipe up on the face to see it.",
