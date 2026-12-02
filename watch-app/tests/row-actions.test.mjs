@@ -704,3 +704,21 @@ test('destroy in the hold: no timer acts after it', () => {
   assert.equal(log.length, n)
   assert.equal(timers.pending(), 0)
 })
+
+test('send gets the state that a toggle row shows (CALL on), nothing for other rows', () => {
+  const s = setup()
+  const got = []
+  const actions = createRowActions({
+    timers: s.timers,
+    send: (path, extra) => {
+      got.push([path, extra])
+      return deferred().promise
+    },
+    onChange: () => {},
+    onResult: () => {}
+  })
+  const light = { path: '4/0', action: 'call', toggle: true, on: false }
+  actions.tap(light, 'touch')
+  actions.tap(TV, 'touch')
+  assert.deepEqual(got, [['4/0', { on: false }], ['3', {}]])
+})

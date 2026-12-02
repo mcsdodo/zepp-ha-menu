@@ -76,9 +76,11 @@ export const PHASES = { confirm: 'confirm', sending: 'sending', done: 'done', er
 
 // opts:
 //   timers:   { setTimeout, clearTimeout, now }
-//   send(path)            -> Promise of the CALL answer { ok, item }, or of
+//   send(path, extra)     -> Promise of the CALL answer { ok, item }, or of
 //                            BLOCKED_ANSWER (a strip took the error)
-//   buzz(kind)            kind: 'tap' | 'ok' | 'error'
+//   buzz(kind)            optional. kind: 'tap' | 'ok' | 'error'. The page
+//                         gives none (SPEC.md: the app does not vibrate).
+//   extra of send:        { on } for a toggle with a known state, else {}
 //   onChange(path)        the row of path must be drawn again
 //   onResult(path, item)  a new state record of the item (from the answer)
 //   onNoAnswer(path)      optional: a call got no answer; read the states
@@ -96,8 +98,9 @@ export function createRowActions(opts) {
     if (!dead) opts.onChange(path)
   }
 
+  // Optional: the page gives no buzz (SPEC.md: the app does not vibrate).
   function buzz(kind) {
-    if (dead) return
+    if (dead || !opts.buzz) return
     try {
       opts.buzz(kind)
     } catch (e) {
@@ -246,7 +249,8 @@ export function createRowActions(opts) {
     changed(path)
     let p
     try {
-      p = opts.send(path)
+      // A toggle sends the state that it shows (CALL params.on, SPEC.md).
+      p = opts.send(path, wasOn === null ? {} : { on: wasOn })
     } catch (err) {
       p = Promise.reject(err)
     }

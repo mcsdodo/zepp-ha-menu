@@ -1,11 +1,5 @@
 import { push, back } from '@zos/router'
 import { log as Logger } from '@zos/utils'
-import {
-  Vibrator,
-  VIBRATOR_SCENE_SHORT_MIDDLE,
-  VIBRATOR_SCENE_SHORT_STRONG,
-  VIBRATOR_SCENE_DURATION
-} from '@zos/sensor'
 
 import { createListView, showFatal } from './list-view.js'
 import { bindKeys } from './keys.js'
@@ -38,29 +32,8 @@ const ANIM_MS = 100
 // The age under the title and the Bluetooth state are checked this often.
 const CLOCK_MS = 5000
 
-// The buzz of a tap, of a good result and of an error (SPEC.md, "States and
-// errors"; scenes from the Vibrator doc: SHORT_MIDDLE and SHORT_STRONG are
-// 20 ms, DURATION is 600 ms). start({ mode }) is the form that the doc and
-// the typings agree on. stop() first, as ha-zepp does, so a new buzz is not
-// lost behind a running one.
-function makeBuzzer() {
-  let vibrator = null
-  try {
-    vibrator = new Vibrator()
-  } catch (e) {
-    vibrator = null
-  }
-  const modes = { tap: VIBRATOR_SCENE_SHORT_MIDDLE, ok: VIBRATOR_SCENE_SHORT_STRONG, error: VIBRATOR_SCENE_DURATION }
-  return (kind) => {
-    if (!vibrator) return
-    try {
-      vibrator.stop()
-      vibrator.start({ mode: modes[kind] })
-    } catch (e) {
-      // a buzz error must not stop the action
-    }
-  }
-}
+// No buzz: the app does not vibrate (SPEC.md, "States and errors", decided by
+// the operator 2026-12-02).
 
 export const GROUP_PAGE = 'page/group/index.page'
 
@@ -127,7 +100,6 @@ export function listPage({ home }) {
       const life = this.life
       try {
         const st = store()
-        const buzz = makeBuzzer()
         const timers = {
           setTimeout: (fn, ms) => setTimeout(fn, ms),
           clearTimeout: (id) => clearTimeout(id),
@@ -137,9 +109,13 @@ export function listPage({ home }) {
           timers: timers,
           // CALL sends the path and the menu revision, never a service name
           // (SPEC.md, "The watch sends no service names"; messages.js).
-          send: (path) => {
+          // A toggle also sends the state that it shows (on): the Side
+          // Service reads the new state until it is not this one.
+          send: (path, extra) => {
             const rev = st.menu ? st.menu.rev : undefined
-            return this.request({ method: METHODS.CALL, params: { path: path, rev: rev } }, { timeout: CALL_TIMEOUT_MS }).then(
+            const params = { path: path, rev: rev }
+            if (extra && typeof extra.on === 'boolean') params.on = extra.on
+            return this.request({ method: METHODS.CALL, params: params }, { timeout: CALL_TIMEOUT_MS }).then(
               (ans) => {
                 // A new menu came while the call was out: the path can be
                 // another row now, so the item of the answer is not used.
@@ -165,7 +141,6 @@ export function listPage({ home }) {
               }
             )
           },
-          buzz: buzz,
           onChange: () => this.redraw(),
           // No answer: HA can still do the call. Read the states at once;
           // the row sends nothing until they come (row-actions.js).
@@ -486,9 +461,9 @@ export function listPage({ home }) {
     },
 
     // A tap on row i (source 'touch'), or SELECT on the row with the ring
-    // (source 'key'). shared/row-actions.js does the buzz, the confirm and
-    // the CALL. With a strip, a tap sends nothing: a short buzz and the
-    // strip blinks (screens.json "offline").
+    // (source 'key'). shared/row-actions.js does the confirm and the CALL.
+    // With a strip, a tap sends nothing: the strip blinks (screens.json
+    // "offline").
     act(i, source) {
       try {
         if (this.life.dead) return

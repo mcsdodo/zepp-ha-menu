@@ -12,6 +12,7 @@ import { toPlainError } from '../app/shared/errors.js'
 import { errorText } from '../app/shared/texts.js'
 import { startMockHa, FIXTURE_MENU } from './mock_ha.mjs'
 import { makeZeppFetch } from './zepp_fetch.mjs'
+import { TOGGLE_POLL_MS, TOGGLE_SETTLE_MS } from '../app/shared/messages.js'
 
 let mock
 // The fake HA state: the template value of each path.
@@ -129,6 +130,42 @@ test('CALL toggle: light.toggle with entity_id, then the new state', async () =>
   assert.equal(svc[0].path, '/api/services/light/toggle')
   assert.deepEqual(JSON.parse(svc[0].body), { entity_id: 'light.plug_3' })
   assert.deepEqual(ans, { ok: true, item: { state: 'on', on: true } })
+})
+
+// Found on the watch 2026-12-02: HA answers the service POST before the light
+// reports its new state, so the first read had the old state ("nezmenené").
+test('CALL toggle with on: the light reports late; reads again until the state changes', async () => {
+  serviceAnswer = (domain, service, data) => {
+    setTimeout(() => {
+      values['4/0'] = 'on'
+    }, 700)
+    return []
+  }
+  const ans = await handlerWith().handle({ method: 'CALL', params: { rev: REV, path: '4/0', on: false } })
+  assert.deepEqual(ans, { ok: true, item: { state: 'on', on: true } })
+  const reads = mock.calls.filter((c) => c.path === '/api/template').length
+  assert.ok(reads >= 2 && reads <= 4, 'reads: ' + reads)
+})
+
+test('CALL toggle with on: the state does not change; reads for at most 3 s, then the old state', async () => {
+  assert.equal(TOGGLE_POLL_MS, 500)
+  assert.equal(TOGGLE_SETTLE_MS, 3000)
+  serviceAnswer = () => []
+  const t0 = Date.now()
+  const ans = await handlerWith().handle({ method: 'CALL', params: { rev: REV, path: '4/0', on: false } })
+  const ms = Date.now() - t0
+  assert.deepEqual(ans, { ok: true, item: { state: 'off', on: false } })
+  assert.ok(ms >= TOGGLE_SETTLE_MS - TOGGLE_POLL_MS && ms < TOGGLE_SETTLE_MS + 1000, 'took ' + ms + ' ms')
+  assert.equal(serviceCalls().length, 1, 'one service call only')
+})
+
+test('CALL toggle with no on, or a template item: one read, as before', async () => {
+  serviceAnswer = () => []
+  await handlerWith().handle({ method: 'CALL', params: { rev: REV, path: '4/0' } })
+  assert.equal(mock.calls.filter((c) => c.path === '/api/template').length, 1)
+  mock.calls.length = 0
+  await handlerWith().handle({ method: 'CALL', params: { rev: REV, path: '0', on: false } })
+  assert.equal(mock.calls.filter((c) => c.path === '/api/template').length, 1, 'on counts for a toggle only')
 })
 
 test('CALL reads only params.path: a service name or data from the watch is ignored', async () => {

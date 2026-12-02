@@ -83,3 +83,10 @@ export const CALL_SEND_LIMIT_MS = CALL_TIMEOUT_MS - ZML_SHAKE_MS - CALL_TRANSFER
 // Side Service: the state read after the service POST ends this long before
 // CALL_TIMEOUT_MS (counted from the time the request came).
 export const CALL_ANSWER_MARGIN_MS = 1500
+// Side Service, a toggle with CALL params.on: HA answers the service POST
+// before a light reports its new state (found on the watch 2026-12-02: the
+// row showed "nezmenené", the light was on). So the state is read again
+// every TOGGLE_POLL_MS until it is not params.on, for at most
+// TOGGLE_SETTLE_MS after the POST (and never after the read end above).
+export const TOGGLE_POLL_MS = 500
+export const TOGGLE_SETTLE_MS = 3000

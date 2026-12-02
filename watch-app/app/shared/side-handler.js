@@ -2,7 +2,14 @@
 // app-side/index.js gives it the settings reader and the fetch function.
 
 import { ERROR_CODES, haError, toPlainError } from './errors.js'
-import { METHODS, CALL_SEND_LIMIT_MS, CALL_TIMEOUT_MS, CALL_ANSWER_MARGIN_MS } from './messages.js'
+import {
+  METHODS,
+  CALL_SEND_LIMIT_MS,
+  CALL_TIMEOUT_MS,
+  CALL_ANSWER_MARGIN_MS,
+  TOGGLE_POLL_MS,
+  TOGGLE_SETTLE_MS
+} from './messages.js'
 import { readSettings } from './settings.js'
 import { createHaClient } from './ha-client.js'
 import { toWatchMenu, findItem } from './menu.js'
@@ -15,6 +22,8 @@ import { runSettingsTest } from './settings-test.js'
 // timers, now: optional, for the tests (ha-client.js).
 export function createRequestHandler({ getItem, fetch, timers, now }) {
   const clock = now || (() => Date.now())
+  const sleepTimers = timers || { setTimeout: (fn, ms) => setTimeout(fn, ms) }
+  const sleep = (ms) => new Promise((resolve) => sleepTimers.setTimeout(resolve, ms))
   // The last menu that the Side Service got. STATES uses it to build the
   // template. The Side Service can restart between two requests, so STATES
   // gets the menu again if there is no copy.
@@ -89,16 +98,23 @@ export function createRequestHandler({ getItem, fetch, timers, now }) {
     // would make the operator tap again (and open the door again). For the
     // same reason the read ends in time for the answer to reach the watch
     // before its CALL timer ends; with no time left, there is no read.
+    // A toggle with params.on (the state that the watch shows) is read again
+    // until its state is not params.on (messages.js TOGGLE_POLL_MS).
     let item = null
     const until = start + CALL_TIMEOUT_MS - CALL_ANSWER_MARGIN_MS
+    const was = node.type === 'toggle' && typeof params.on === 'boolean' ? params.on : null
+    const settleEnd = Math.min(until, clock() + TOGGLE_SETTLE_MS)
     try {
       const { template } = buildStateTemplate(menu, [path])
-      if (template && until > clock()) {
+      while (template && until > clock()) {
         const states = decorateStates(menu, await ha.renderStates(template, until))
         item = Object.prototype.hasOwnProperty.call(states, path) ? states[path] : null
+        if (was === null || !item || item.on !== was) break
+        if (clock() + TOGGLE_POLL_MS >= settleEnd) break
+        await sleep(TOGGLE_POLL_MS)
       }
     } catch (err) {
-      item = null
+      // a later read failed: keep the item of the last good read
     }
     return { ok: true, item: item }
   }
