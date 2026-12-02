@@ -266,6 +266,42 @@ test('confirm: the end of the 3 s cancels with no call; the next tap arms again'
   assert.equal(sent.length, 0)
 })
 
+test('confirm: a tap at 3 s or later arms again, also when the expire timer is late', () => {
+  const { timers, sent, actions } = setup()
+  actions.tap(DOOR, 'touch')
+  // Move the clock without firing the timers (a late timer).
+  timers.t.time += CONFIRM_MS
+  assert.equal(actions.tap(DOOR, 'touch'), 'armed')
+  assert.equal(sent.length, 0)
+  timers.t.time += CONFIRM_MS - 1
+  assert.equal(actions.tap(DOOR, 'touch'), 'sent', 'the new confirm is in its window')
+  assert.equal(sent.length, 1)
+})
+
+test('an onResult error does not leave the row in sending', async () => {
+  const timers = fakeTimers()
+  let d
+  const actions = createRowActions({
+    timers,
+    send: () => {
+      d = deferred()
+      return d.promise
+    },
+    buzz: () => {},
+    onChange: () => {},
+    onResult: () => {
+      throw new Error('store')
+    }
+  })
+  actions.tap(TV, 'touch')
+  d.resolve({ ok: true, item: { state: 'x' } })
+  await flush()
+  assert.equal(actions.view('3').phase, 'done')
+  timers.advance(DONE_MS)
+  assert.equal(actions.view('3'), null)
+  assert.equal(actions.tap(TV, 'touch'), 'sent')
+})
+
 test('confirm: a tap on another row cancels with no call, and that row acts', () => {
   const { timers, sent, actions } = setup()
   actions.tap(DOOR, 'touch')

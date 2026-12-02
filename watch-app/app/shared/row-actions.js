@@ -128,7 +128,13 @@ export function createRowActions(opts) {
     timers.clearTimeout(e.timer)
     e.timer = null
     const item = ans.item && typeof ans.item === 'object' ? ans.item : null
-    if (item) opts.onResult(path, item)
+    if (item) {
+      try {
+        opts.onResult(path, item)
+      } catch (err) {
+        // The call is done. The row must not stay in 'sending'.
+      }
+    }
     if (dead) return
     const newOn = item && typeof item.on === 'boolean' ? item.on : null
     if (e.toggle && e.wasOn !== null && newOn !== null && newOn === e.wasOn) {
@@ -184,6 +190,9 @@ export function createRowActions(opts) {
   function tap(row, source) {
     if (dead || !row) return 'ignored'
     const now = timers.now()
+    // The 3 s end counts by the clock too, not only by the timer: a late
+    // timer must not let a tap after 3 s open the door.
+    if (confirm && now - confirm.at >= CONFIRM_MS) cancelConfirm()
     if (source === 'touch' && now - scroll.lastDragAt < DRAG_TAP_GUARD_MS) return 'ignored'
     buzz('tap')
     if (confirm && confirm.path !== row.path) cancelConfirm()

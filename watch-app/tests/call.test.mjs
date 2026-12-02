@@ -209,6 +209,15 @@ test('CALL: the service goes to one address only, never a second try', async () 
   assert.equal(serviceCalls().length, 0, 'no second try on the other address')
 })
 
+test('CALL after a Side Service restart: the menu GET finds the address, the service goes to the same one', async () => {
+  // A new handler (no menu copy, no known address). The first address is
+  // dead, so the menu comes from the second; the call must go there too.
+  const h = handlerWith({ haUrl: DEAD, haUrl2: mock.url })
+  const ans = await h.handle({ method: 'CALL', params: { path: '3' } })
+  assert.equal(ans.ok, true)
+  assert.deepEqual(serviceCalls().map((c) => c.path), ['/api/services/script/tv_mode'])
+})
+
 function mockMenu() {
   return {
     title: 'Home',

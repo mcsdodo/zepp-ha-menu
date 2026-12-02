@@ -35,7 +35,8 @@ export function parseJsonBody(body) {
 
 // settings: the output of readSettings().
 // preferBase: optional, the HA address that answered the last request of
-// this Side Service (see lastBase()). callService() uses only that address.
+// this Side Service (see lastBase()). callService() uses only one address:
+// the address that answered in this client, else preferBase, else the first.
 export function createHaClient({ fetch, settings, preferBase }) {
   let lastBase = null
 
@@ -46,7 +47,12 @@ export function createHaClient({ fetch, settings, preferBase }) {
   async function request(path, { method = 'GET', body, once = false } = {}) {
     let bases = /^https?:\/\//i.test(path) ? [''] : baseUrls(settings)
     if (bases.length === 0) throw haError(ERROR_CODES.NO_ADDRESS)
-    if (once) bases = [preferBase && bases.indexOf(preferBase) !== -1 ? preferBase : bases[0]]
+    if (once) {
+      // The address that answered in this client (the menu GET of a CALL),
+      // else the one that answered last in this Side Service, else the first.
+      const known = lastBase || preferBase
+      bases = [known && bases.indexOf(known) !== -1 ? known : bases[0]]
+    }
     const hasBody = body !== undefined
     let lastError = null
     for (const base of bases) {
