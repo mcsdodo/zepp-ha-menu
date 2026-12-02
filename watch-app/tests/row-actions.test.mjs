@@ -582,3 +582,72 @@ test('BLOCKED_ANSWER (a strip took the CALL error): no error row, the state show
   // The next tap sends again (when the strip is gone).
   assert.equal(actions.tap(TV, 'touch'), 'sent')
 })
+
+// SPEC.md "States and errors", decided 2026-12-02: after "Bez odpovede" HA
+// can still do the call, so the row sends nothing until a new state comes.
+function setupNoAnswer() {
+  const s = setup()
+  s.waits = []
+  s.actions = createRowActions({
+    timers: s.timers,
+    send: (path) => {
+      const d = deferred()
+      s.sent.push({ path, d })
+      return d.promise
+    },
+    buzz: (kind) => s.log.push('buzz ' + kind),
+    onChange: (path) => s.log.push('change ' + path),
+    onResult: (path, item) => s.results.push([path, item]),
+    onNoAnswer: (path) => s.waits.push(path)
+  })
+  return s
+}
+
+test('no answer in 8 s: the row sends nothing until clearResults, and asks for a read', async () => {
+  const { timers, log, sent, waits, actions } = setupNoAnswer()
+  actions.tap(TV, 'touch')
+  timers.advance(CALL_TIMEOUT_MS)
+  assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede')
+  assert.deepEqual(waits, ['3'], 'the page reads the states at once')
+  assert.equal(actions.tap(TV, 'touch'), 'waiting')
+  assert.equal(actions.tap(TV, 'key'), 'waiting')
+  assert.equal(sent.length, 1, 'no second call')
+  assert.equal(log.filter((l) => l === 'buzz tap').length, 3, 'every tap buzzes')
+  actions.clearResults()
+  assert.equal(actions.tap(TV, 'touch'), 'sent')
+  assert.equal(sent.length, 2)
+})
+
+test('the zml timeout (code 4) and the Side Service TIMEOUT also wait for a new state', async () => {
+  for (const err of [{ code: 4, message: 'timeout' }, { code: 'TIMEOUT', message: 'fetch' }]) {
+    const { sent, waits, actions } = setupNoAnswer()
+    actions.tap(TV, 'touch')
+    sent[0].d.reject(err)
+    await flush()
+    assert.deepEqual(waits, ['3'])
+    assert.equal(actions.tap(TV, 'touch'), 'waiting')
+    assert.equal(sent.length, 1)
+  }
+})
+
+test('a confirm row that waits for a state does not arm', () => {
+  const { timers, sent, actions } = setupNoAnswer()
+  actions.tap(DOOR, 'touch')
+  timers.advance(CONFIRM_GAP_MS)
+  assert.equal(actions.tap(DOOR, 'touch'), 'sent')
+  timers.advance(CALL_TIMEOUT_MS)
+  assert.equal(actions.tap(DOOR, 'touch'), 'waiting')
+  assert.equal(actions.view('2').phase, 'error', 'no confirm phase')
+  timers.advance(CONFIRM_GAP_MS)
+  assert.equal(actions.tap(DOOR, 'touch'), 'waiting')
+  assert.equal(sent.length, 1)
+})
+
+test('an HTTP error row still sends again at once (HA answered, so no call is pending)', async () => {
+  const { sent, waits, actions } = setupNoAnswer()
+  actions.tap(TV, 'touch')
+  sent[0].d.reject({ code: 'HTTP', status: 500 })
+  await flush()
+  assert.deepEqual(waits, [])
+  assert.equal(actions.tap(TV, 'touch'), 'sent')
+})

@@ -167,6 +167,11 @@ export function listPage({ home }) {
           },
           buzz: buzz,
           onChange: () => this.redraw(),
+          // No answer: HA can still do the call. Read the states at once;
+          // the row sends nothing until they come (row-actions.js).
+          onNoAnswer: () => {
+            if (!life.dead) this.read()
+          },
           onResult: (path, item) => {
             const states = {}
             states[path] = item

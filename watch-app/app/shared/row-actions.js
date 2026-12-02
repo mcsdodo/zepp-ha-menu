@@ -18,6 +18,12 @@
 //     long buzz. A toggle that comes back with its old state gives
 //     'unchanged' with a long buzz. 'error' and 'unchanged' stay until the
 //     next refresh (clearResults) or the next tap on the row.
+//   - no answer (CALL_TIMEOUT_MS, the zml timeout code 4, or a TIMEOUT of
+//     the Side Service): HA can still do the call. The row sends nothing
+//     until a new state comes (clearResults), and onNoAnswer asks the page
+//     to read the states at once (SPEC.md "States and errors", decided
+//     2026-12-02: a second call can cancel the first on a toggle). A tap
+//     on it buzzes and returns 'waiting'.
 // Rows work in parallel: each row has its own call. A row that is sending
 // ignores a new tap (no second call).
 //
@@ -51,6 +57,15 @@ export const DRAG_TAP_GUARD_MS = 300
 // The answer of send() for a CALL error that raised a strip.
 export const BLOCKED_ANSWER = { ok: false, blocked: true }
 
+// zml MessageError code 4 (REQUEST_TIME_OUT), research-messaging.md.
+const ZML_REQUEST_TIME_OUT = 4
+
+// True for an error after which HA can still do the call.
+export function isNoAnswer(err) {
+  const code = err && typeof err === 'object' ? err.code : undefined
+  return code === 'TIMEOUT' || code === ZML_REQUEST_TIME_OUT
+}
+
 export const PHASES = { confirm: 'confirm', sending: 'sending', done: 'done', error: 'error', unchanged: 'unchanged' }
 
 // opts:
@@ -60,6 +75,7 @@ export const PHASES = { confirm: 'confirm', sending: 'sending', done: 'done', er
 //   buzz(kind)            kind: 'tap' | 'ok' | 'error'
 //   onChange(path)        the row of path must be drawn again
 //   onResult(path, item)  a new state record of the item (from the answer)
+//   onNoAnswer(path)      optional: a call got no answer; read the states
 export function createRowActions(opts) {
   const timers = opts.timers
   let dead = false
@@ -130,8 +146,16 @@ export function createRowActions(opts) {
     e.timer = null
     e.phase = PHASES.error
     e.error = err && typeof err === 'object' ? err : { code: 'INTERNAL' }
+    e.waitState = isNoAnswer(e.error)
     buzz('error')
     changed(path)
+    if (e.waitState && opts.onNoAnswer) {
+      try {
+        opts.onNoAnswer(path)
+      } catch (x) {
+        // the row still waits; the next refresh ends it
+      }
+    }
   }
 
   function itemOf(ans) {
@@ -227,7 +251,8 @@ export function createRowActions(opts) {
   // blinks the strip. A group row still opens: that sends nothing.
   // Returns what happened: 'ignored' (a touch after a drag), 'open',
   // 'blocked', 'none' (the row has no action), 'busy' (the row is sending),
-  // 'armed', 'early' (second tap before CONFIRM_GAP_MS), 'sent'.
+  // 'armed', 'early' (second tap before CONFIRM_GAP_MS), 'waiting' (no answer
+// came; the row waits for a new state), 'sent'.
   function tap(row, source, blocked) {
     if (dead || !row) return 'ignored'
     const now = timers.now()
@@ -242,6 +267,7 @@ export function createRowActions(opts) {
     if (row.action !== 'call') return 'none'
     const e = calls.get(row.path)
     if (e && e.phase === PHASES.sending) return 'busy'
+    if (e && e.waitState) return 'waiting'
     if (row.confirm) {
       if (!confirm) {
         arm(row, now)
