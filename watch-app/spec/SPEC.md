@@ -1,6 +1,6 @@
 # HA Menu -- specification
 
-Status: draft, 2026-12-02. M1 to M3 run in the Zepp OS Simulator, with a fake HA (`tests/sim_mock.mjs`). Nothing is on the watch yet. Each use case, screen and milestone has a status: planned, later, built, verified (checked on the watch). This file and [screens.json](./screens.json) are the source of truth. [tools/spec_page.py](../tools/spec_page.py) makes the artifact page from them. Do not edit the page by hand.
+Status: draft, 2026-12-02. M1 to M3 run in the Zepp OS Simulator, with a fake HA (`tests/sim_mock.mjs`). The app is on the watch (installed through the bridge, 2026-12-02); the tests of M5 are open. Each use case, screen and milestone has a status: planned, later, built, verified (checked on the watch). This file and [screens.json](./screens.json) are the source of truth. [tools/spec_page.py](../tools/spec_page.py) makes the artifact page from them. Do not edit the page by hand.
 
 HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows the Home Assistant (HA) menu of the Garmin watch, and it sends the same HA actions. Both watches read one menu file: `homeassistant/www/garmin/menu.json` in `HOME_CONFIG_REPO` ([menu.json](../../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json)).
 
@@ -63,7 +63,8 @@ Each row has an icon from Material Design Icons (MDI), the icon set of HA. The w
 | `group` | the icon of its first child that is not `circle-small` |
 | all others | `circle-small` |
 
-- **The font.** MDI 7.4.47 (Apache-2.0), only the icons with the MDI tag "Home Automation" (659 icons), and `car` and `circle-small`: 661 icons, 94 KiB. [tools/make_icon_font.py](../tools/make_icon_font.py) makes it from the MDI packages. An icon outside the font needs a new build.
+- **The font.** MDI 7.4.47 (Apache-2.0), only the icons with the MDI tag "Home Automation" (659 icons), and `car` and `circle-small`: 661 icons, 97 KiB. [tools/make_icon_font.py](../tools/make_icon_font.py) makes it from the MDI packages, with `--pua`. An icon outside the font needs a new build.
+- **Code points U+E000 and up, not the MDI code points.** MDI puts its icons at U+F0001 and up. On the watch, the system emoji font has its own glyphs there, and it wins over the font of the app: the first install showed a handshake emoji for the garage and a wine glass for the car (found on the watch 2026-12-02). So the font tool moves the glyphs to U+E000 and up, with a format 4 table. The watch draws them right (checked on the watch 2026-12-02).
 - **The look.** The same 60 px grey circle as now, with a 34 px MDI glyph. Colors as now: grey, green (ok), red (bad), the accent (on), black on a confirm row. The 5 icons of today (garage, car, door, TV, bulb) change to their MDI shapes.
 - The small lead icons (lock, open lock, pause), the toggle pills, `>`, the check, the x and the back button stay as they are.
 
@@ -146,7 +147,7 @@ The app does not vibrate: no buzz for a tap, a result or an error (decided by th
 | M3 Actions | `CALL` by `path`, second-tap confirm, row results. | built |
 | M4 Cache and errors | `localStorage` cache with its age, the strips, the timeouts. | planned |
 | M5 On the watch | Install through the bridge. Test the shortcut button, the keys (UP, DOWN, SELECT, SELECT held), the emoji in the font, and the time from tap to result. | planned |
-| Icons | Row icons from MDI: the icon font, the `icon` attribute of HA, the rules ("Row icons"). | planned |
+| Icons | Row icons from MDI: the icon font, the `icon` attribute of HA, the rules ("Row icons"). | verified |
 | Later, if wanted | The shortcut card (4 tiles). A cover screen for the garage (up, stop, down). A tap area on the face that opens the app. | later |
 
 ## Open questions
@@ -155,7 +156,6 @@ The app does not vibrate: no buzz for a tap, a result or an error (decided by th
 2. **Shortcut button.** Does the watch list a third-party app in Shortcut Buttons? Test on the watch.
 3. **Shortcut card.** The T-Rex 3 Pro row in the Zepp device list says SecondaryWidget "NO". Does a shortcut card (`AppWidget`) of a third-party app show on this watch? AmazHA says its card works "on the watch's shortcut cards", but it does not name the T-Rex.
 4. **Garage tap.** `menu.json` has only `cover.stop_cover`. Is a cover screen (up, stop, down) wanted, or is stop enough?
-5. **MDI glyphs on the watch.** MDI puts its icons at U+F0001 to U+F1D17, above U+FFFF. Does the T-Rex 3 Pro draw them from a custom font in a TEXT widget? If not, the font tool moves the glyphs to U+E000 and up. A glyph test in the simulator answers this first, then the watch.
 
 ## Decisions
 
