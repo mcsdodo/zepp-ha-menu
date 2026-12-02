@@ -1,6 +1,6 @@
 # HA Menu -- specification
 
-Status: draft, 2026-12-02. Nothing is built yet. Each use case, screen and milestone has a status: planned, later, built, verified (checked on the watch). This file and [screens.json](./screens.json) are the source of truth. [tools/spec_page.py](../tools/spec_page.py) makes the artifact page from them. Do not edit the page by hand.
+Status: draft, 2026-12-02. M1 to M3 run in the Zepp OS Simulator, with a fake HA (`tests/sim_mock.mjs`). Nothing is on the watch yet. Each use case, screen and milestone has a status: planned, later, built, verified (checked on the watch). This file and [screens.json](./screens.json) are the source of truth. [tools/spec_page.py](../tools/spec_page.py) makes the artifact page from them. Do not edit the page by hand.
 
 HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows the Home Assistant (HA) menu of the Garmin watch, and it sends the same HA actions. Both watches read one menu file: `homeassistant/www/garmin/menu.json` in `HOME_CONFIG_REPO` ([menu.json](../../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json)).
 
@@ -19,12 +19,12 @@ Research and the reasons for this design: [research.md](../research.md).
 
 | Id | The operator wants to | Menu item | HA call | Status |
 |---|---|---|---|---|
-| UC1 | See if the garage door is open, closed or stopped | Garáž (`template`) | `POST /api/template` | planned |
+| UC1 | See if the garage door is open, closed or stopped | Garáž (`template`) | `POST /api/template` | built |
 | UC2 | Stop the garage door while it moves | Garáž, tap | `cover.stop_cover` | planned |
-| UC3 | See if the car is locked, and lock or unlock it | Auto (`template`) | `script.car_lock_toggle` with `lock_entity_id` | planned |
-| UC4 | Open the front door, with a confirm step | Front door (`tap`, `confirm`) | `script.open_front_door` with `door_id: 1` | planned |
-| UC5 | Turn off the TV | TV (`tap`) | `script.tv_mode` with `mode: Off` | planned |
-| UC6 | See and switch the 5 lights in the kids' room | Kids room (`group` of `toggle`) | `light.toggle` | planned |
+| UC3 | See if the car is locked, and lock or unlock it | Auto (`template`) | `script.car_lock_toggle` with `lock_entity_id` | built |
+| UC4 | Open the front door, with a confirm step | Front door (`tap`, `confirm`) | `script.open_front_door` with `door_id: 1` | built |
+| UC5 | Turn off the TV | TV (`tap`) | `script.tv_mode` with `mode: Off` | built |
+| UC6 | See and switch the 5 lights in the kids' room | Kids room (`group` of `toggle`) | `light.toggle` | built |
 | UC7 | Change the menu for both watches | edit `menu.json`, deploy with `scripts/ha-static.py` | `GET /local/garmin/menu.json` | planned |
 | UC8 | Use the app when the phone has no connection to HA | all | none: the cached state with its age, and the reason | planned |
 
@@ -117,9 +117,9 @@ Every tap gives a buzz. A good result gives a second, short buzz. An error gives
 
 | Milestone | Content | Status |
 |---|---|---|
-| M1 Skeleton | App in the simulator. Settings App with address and token. Side Service gets `menu.json` and shows the names. | planned |
-| M2 States | The one-request template. Emoji to icons. The group screen. | planned |
-| M3 Actions | `CALL` by `path`, second-tap confirm, buzz, row results. | planned |
+| M1 Skeleton | App in the simulator. Settings App with address and token. Side Service gets `menu.json` and shows the names. | built |
+| M2 States | The one-request template. Emoji to icons. The group screen. | built |
+| M3 Actions | `CALL` by `path`, second-tap confirm, buzz, row results. | built |
 | M4 Cache and errors | `localStorage` cache with its age, the strips, the timeouts. | planned |
 | M5 On the watch | Install through the bridge. Test the shortcut button, the keys (UP, DOWN, SELECT, SELECT held), the emoji in the font, and the time from tap to buzz. | planned |
 | Later, if wanted | The shortcut card (4 tiles). A cover screen for the garage (up, stop, down). A tap area on the face that opens the app. | later |

@@ -5,7 +5,7 @@
     {
       "id": "home",
       "name": "Home",
-      "status": "planned",
+      "status": "built",
       "hero": true,
       "title": "Home",
       "note": "fresh",
@@ -25,7 +25,7 @@
     {
       "id": "confirm",
       "name": "Confirm",
-      "status": "planned",
+      "status": "built",
       "hero": true,
       "title": "Home",
       "note": "fresh",
@@ -64,7 +64,7 @@
     {
       "id": "group",
       "name": "Group",
-      "status": "planned",
+      "status": "built",
       "hero": true,
       "title": "Kids room",
       "back": true,
@@ -85,7 +85,7 @@
     {
       "id": "offline",
       "name": "Offline",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "banner": "Telefón nedostupný",
       "note": "pred 12 min",
@@ -104,7 +104,7 @@
     {
       "id": "error",
       "name": "Error in a row",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "note": "fresh",
       "rows": [
@@ -132,7 +132,7 @@
     {
       "id": "settings",
       "name": "Settings (phone)",
-      "status": "planned",
+      "status": "built",
       "kind": "phone",
       "fields": [
         ["HA adresa", "https://homeassistant.example.com"],
