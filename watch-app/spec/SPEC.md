@@ -54,9 +54,11 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 | Input | Effect |
 |---|---|
 | Tap a row | the action of the row (see "Menu file") |
-| Swipe up or down, UP or DOWN key | scroll the list |
+| Swipe up or down | scroll the list |
+| UP or DOWN key | move a focus ring to the previous or next row, and scroll the list so that the row is visible. The first press puts the ring on the first row. Held: the ring moves fast. With touch only, no ring shows. |
 | Swipe right, BACK key | go back one screen; on the home screen, close the app |
-| SELECT key | refresh the states now (to test: the key can be busy with a system function) |
+| SELECT key | act on the row with the focus ring, the same as a tap on it. A `confirm` row needs 2 presses, 0.6 s or more apart, as for 2 taps. With no ring: nothing. |
+| SELECT key, held | refresh the states now |
 | Shortcut button (watch setting) | opens the app; set it in Settings > Preferences > Shortcut Buttons (to test: a third-party app may not be in the list) |
 
 ## Architecture
@@ -118,7 +120,7 @@ Every tap gives a buzz. A good result gives a second, short buzz. An error gives
 | M2 States | The one-request template. Emoji to icons. The group screen. | planned |
 | M3 Actions | `CALL` by `path`, second-tap confirm, buzz, row results. | planned |
 | M4 Cache and errors | `localStorage` cache with its age, the strips, the timeouts. | planned |
-| M5 On the watch | Install through the bridge. Test the shortcut button, the SELECT key, the emoji in the font, and the time from tap to buzz. | planned |
+| M5 On the watch | Install through the bridge. Test the shortcut button, the keys (UP, DOWN, SELECT, SELECT held), the emoji in the font, and the time from tap to buzz. | planned |
 | Later, if wanted | The shortcut card (4 tiles). A cover screen for the garage (up, stop, down). A tap area on the face that opens the app. | later |
 
 ## Open questions
@@ -136,7 +138,7 @@ The operator decided these on 2026-12-02:
 |---|---|
 | App name | "HA Menu" |
 | Watch text language | Slovak, as in `menu.json` |
-| SELECT key | refresh the states now |
+| Keys | UP and DOWN move a focus ring, SELECT acts on the focused row, SELECT held refreshes the states (changed 2026-12-02 from "SELECT = refresh", to follow the Zepp OS practice: the design guide and the open-source apps ZeppOS-zhue and ZeppOS-HTTP-Buttons) |
 | Confirm | in the row (screen "Confirm"), no dialog |
 | Gap between the two door taps | 0.6 s or more |
 | App ID | `1139344`, registered by the operator on the Zepp Open Platform |
