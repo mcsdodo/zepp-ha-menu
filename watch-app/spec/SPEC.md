@@ -139,5 +139,5 @@ The operator decided these on 2026-12-02:
 | SELECT key | refresh the states now |
 | Confirm | in the row (screen "Confirm"), no dialog |
 | Gap between the two door taps | 0.6 s or more |
-| App ID | the operator registers the app on the Zepp Open Platform and gives the ID. Until then, `app.json` has a temporary ID for local builds only. Nothing with that ID goes to the watch. |
+| App ID | `1139344`, registered by the operator on the Zepp Open Platform |
 | Code location | `ha-app/app/`, a Zeus project |
