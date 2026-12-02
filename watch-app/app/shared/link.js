@@ -94,6 +94,25 @@ export function afterMenuNoStates(link, error, connected) {
   return Object.assign({}, link, { menuLoaded: true, strip: c.strip, note: c.note })
 }
 
+// A CALL result changed one item. The other items are as old as before, so
+// at stays. With no time yet (the states never came), the time of this
+// result, so that the new state does not show without an age later.
+export function afterCall(link, now) {
+  if (typeof link.at === 'number') return link
+  return Object.assign({}, link, { at: now })
+}
+
+// A CALL error. HTTP 401 and a missing address fail every call, so they
+// raise the strip (SPEC.md: "Zlý token ... it is not a row error"). A
+// TIMEOUT or NETWORK of a CALL does not: a slow script of the car must not
+// block all rows. The row shows those errors.
+export function afterCallError(link, err) {
+  const code = err && typeof err === 'object' ? err.code : undefined
+  if (code === ERROR_CODES.AUTH) return Object.assign({}, link, { strip: 'token', note: null })
+  if (code === ERROR_CODES.NO_ADDRESS) return Object.assign({}, link, { strip: 'noaddr', note: null })
+  return link
+}
+
 // The Bluetooth state changed. Lost: the phone strip. Back: the phone strip
 // goes away (the page reads again; that answer sets the next state).
 export function afterBle(link, connected) {

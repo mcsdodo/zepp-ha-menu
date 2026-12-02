@@ -14,7 +14,16 @@ import { createKeyNav } from '../../shared/key-nav.js'
 import { buildScreen, applyStates, screenShape, carryStates } from '../../shared/list-model.js'
 import { createRowActions, displayRow } from '../../shared/row-actions.js'
 import { createReader } from '../../shared/reader.js'
-import { initialLink, afterGood, afterMenuNoStates, afterError, afterBle, headOf } from '../../shared/link.js'
+import {
+  initialLink,
+  afterGood,
+  afterMenuNoStates,
+  afterError,
+  afterBle,
+  afterCall,
+  afterCallError,
+  headOf
+} from '../../shared/link.js'
 import { METHODS, REASON_MS, READ_TIMEOUT_MS, CALL_TIMEOUT_MS } from '../../shared/messages.js'
 import { ERROR_CODES } from '../../shared/errors.js'
 import { TEXTS } from '../../shared/texts.js'
@@ -125,14 +134,27 @@ export function listPage({ home }) {
         this.actions = createRowActions({
           timers: timers,
           // CALL sends only the path (SPEC.md, "The watch sends no service names").
-          send: (path) => this.request({ method: METHODS.CALL, params: { path: path } }, { timeout: CALL_TIMEOUT_MS }),
+          send: (path) =>
+            this.request({ method: METHODS.CALL, params: { path: path } }, { timeout: CALL_TIMEOUT_MS }).catch((err) => {
+              // A bad token or no address fails every call: the strip.
+              if (!life.dead) {
+                const next = afterCallError(st.link, err)
+                if (next !== st.link) {
+                  st.link = next
+                  this.actions.cancelConfirm()
+                  this.redraw()
+                }
+              }
+              throw err
+            }),
           buzz: buzz,
           onChange: () => this.redraw(),
           onResult: (path, item) => {
             const states = {}
             states[path] = item
             st.menu = applyStates(st.menu, states)
-            // One item is new; the others are as old as before, so at stays.
+            // One item is new; the others are as old as before (link.js).
+            st.link = afterCall(st.link, Date.now())
             writeCache(st.menu, st.link.at)
           }
         })
@@ -368,7 +390,12 @@ export function listPage({ home }) {
             st.link = afterGood(st.link, now, true)
           }
         } else {
-          st.menu = applyStates(st.menu, data && data.states)
+          if (!data || !data.states || typeof data.states !== 'object') {
+            // Not a full answer: the age must stay.
+            this.onReadError({ code: ERROR_CODES.BAD_BODY, message: 'no states' })
+            return
+          }
+          st.menu = applyStates(st.menu, data.states)
           st.link = afterGood(st.link, now, false)
         }
         // A good read ends the error and "nezmenené" rows (screens.json "error").

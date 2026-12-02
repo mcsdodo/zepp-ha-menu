@@ -193,3 +193,23 @@ test('blink: the strip goes off and on, then stays on', () => {
   assert.equal(h.animating, true)
   assert.equal(headOf(l, Object.assign({}, UI, { blinkAt: at }), at + BLINK_MS).animating, false)
 })
+
+test('afterCall keeps the time of the other states, or sets one', async () => {
+  const { afterCall } = await import('../app/shared/link.js')
+  const l = initialLink({ at: NOW - 600000 })
+  assert.equal(afterCall(l, NOW), l, 'a CALL result does not make the cached states look new')
+  assert.equal(showAge(afterCall(l, NOW), NOW), true)
+  const none = initialLink(null)
+  assert.equal(afterCall(none, NOW).at, NOW, 'a state never shows without a time')
+  assert.equal(showAge(afterCall(none, NOW), NOW + AGE_SHOW_MS), true)
+})
+
+test('afterCallError: a bad token or no address is a strip, a slow call is not', async () => {
+  const { afterCallError } = await import('../app/shared/link.js')
+  const l = initialLink({ at: NOW })
+  assert.equal(afterCallError(l, { code: 'AUTH', status: 401 }).strip, 'token')
+  assert.equal(afterCallError(l, { code: 'NO_ADDRESS' }).strip, 'noaddr')
+  for (const code of ['TIMEOUT', 'NETWORK', 'HTTP', 'BAD_ITEM', 4, undefined]) {
+    assert.equal(afterCallError(l, { code }), l, String(code))
+  }
+})
