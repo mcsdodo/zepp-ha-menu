@@ -12,7 +12,7 @@ import { bindKeys } from './keys.js'
 import { readCache, writeCache, phoneConnected } from './cache-store.js'
 import { createKeyNav } from '../../shared/key-nav.js'
 import { buildScreen, applyStates, screenShape, carryStates } from '../../shared/list-model.js'
-import { createRowActions, displayRow } from '../../shared/row-actions.js'
+import { createRowActions, displayRow, BLOCKED_ANSWER } from '../../shared/row-actions.js'
 import { createReader } from '../../shared/reader.js'
 import {
   initialLink,
@@ -22,6 +22,8 @@ import {
   afterBle,
   afterCall,
   afterCallError,
+  callErrorStrip,
+  isStale,
   headOf
 } from '../../shared/link.js'
 import { METHODS, REASON_MS, READ_TIMEOUT_MS, CALL_TIMEOUT_MS } from '../../shared/messages.js'
@@ -133,20 +135,36 @@ export function listPage({ home }) {
         }
         this.actions = createRowActions({
           timers: timers,
-          // CALL sends only the path (SPEC.md, "The watch sends no service names").
-          send: (path) =>
-            this.request({ method: METHODS.CALL, params: { path: path } }, { timeout: CALL_TIMEOUT_MS }).catch((err) => {
-              // A bad token or no address fails every call: the strip.
-              if (!life.dead) {
-                const next = afterCallError(st.link, err)
-                if (next !== st.link) {
-                  st.link = next
+          // CALL sends the path and the menu revision, never a service name
+          // (SPEC.md, "The watch sends no service names"; messages.js).
+          send: (path) => {
+            const rev = st.menu ? st.menu.rev : undefined
+            return this.request({ method: METHODS.CALL, params: { path: path, rev: rev } }, { timeout: CALL_TIMEOUT_MS }).then(
+              (ans) => {
+                // A new menu came while the call was out: the path can be
+                // another row now, so the item of the answer is not used.
+                if (ans && ans.item && (!st.menu || st.menu.rev !== rev)) return Object.assign({}, ans, { item: null })
+                return ans
+              },
+              (err) => {
+                if (life.dead) throw err
+                st.link = afterCallError(st.link, err)
+                if (callErrorStrip(err)) {
+                  // Every call fails (a bad token, no route to HA, no
+                  // Bluetooth): the strip, not a row error. A read starts,
+                  // so that a good answer ends the strip.
                   this.actions.cancelConfirm()
+                  this.blinkAt = Date.now()
                   this.redraw()
+                  this.read()
+                  return BLOCKED_ANSWER
                 }
+                // The menu of the watch is old: read MENU again.
+                if (isStale(err)) this.readMenu()
+                throw err
               }
-              throw err
-            }),
+            )
+          },
           buzz: buzz,
           onChange: () => this.redraw(),
           onResult: (path, item) => {
@@ -160,7 +178,12 @@ export function listPage({ home }) {
         })
         this.reader = createReader({
           timers: timers,
-          request: (kind) => this.request({ method: kind }, { timeout: READ_TIMEOUT_MS }),
+          // STATES sends the menu revision (messages.js); MENU sends nothing.
+          request: (kind) => {
+            const req = { method: kind }
+            if (kind === METHODS.STATES) req.params = { rev: st.menu ? st.menu.rev : undefined }
+            return this.request(req, { timeout: READ_TIMEOUT_MS })
+          },
           reasonMs: REASON_MS,
           onSlow: () => this.onSlow(),
           onAnswer: (kind, data) => this.onRead(kind, data),
@@ -172,6 +195,9 @@ export function listPage({ home }) {
           onRowTap: (i) => this.act(i, 'touch'),
           onScroll: (y) => {
             if (!life.dead && this.actions) this.actions.onScroll(y)
+          },
+          onScrollSet: (y) => {
+            if (!life.dead && this.actions) this.actions.setScroll(y)
           }
         })
         this.nav = createKeyNav({
@@ -208,7 +234,8 @@ export function listPage({ home }) {
 
     onDestroy() {
       this.life.dead = true
-      // No answer and no timer of this page acts after this point
+      // No answer and no timer of this page acts on the screen after this
+      // point (only the item of a CALL that was sending goes to onResult)
       // (research.md: AmazHA 0.12.5, blank or doubled home screen).
       if (this.actions) this.actions.destroy()
       if (this.reader) this.reader.destroy()
@@ -368,6 +395,16 @@ export function listPage({ home }) {
       }
     },
 
+    // The Side Service has another menu.json (STALE_MENU): MENU now. A STATES
+    // read that waits is dropped (its answer has no use).
+    readMenu() {
+      if (this.life.dead || !this.reader) return
+      const st = store()
+      st.link = Object.assign({}, st.link, { menuLoaded: false })
+      if (this.reader.busy() && this.reader.kind() === METHODS.STATES) this.reader.abandon()
+      this.read()
+    },
+
     onRead(kind, data) {
       if (this.life.dead) return
       const st = store()
@@ -416,6 +453,9 @@ export function listPage({ home }) {
         st.link = afterError(st.link, err, phoneConnected())
         if (st.link.strip) this.actions.cancelConfirm()
         this.show()
+        // STATES of an old menu (STALE_MENU): MENU now (afterError cleared
+        // menuLoaded). A MENU never gives STALE_MENU, so this cannot loop.
+        if (isStale(err)) this.read()
       } catch (e) {
         this.showError(e)
       }

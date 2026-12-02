@@ -15,7 +15,7 @@ The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3
 | [page/common/cache-store.js](./page/common/cache-store.js) | Device App | `LocalStorage` of `@zos/storage` for the cache, and `connectStatus()` of `@zos/ble`. |
 | [page/common/keys.js](./page/common/keys.js) | Device App | `onKey`: maps the key constants to [shared/key-nav.js](./shared/key-nav.js). |
 | [app-side/index.js](./app-side/index.js) | Side Service | Answers the watch requests. All HTTP calls to HA. |
-| [setting/index.js](./setting/index.js) | Settings App | HA address, second HA address, token, menu address, the Test button and its result. |
+| [setting/index.js](./setting/index.js) | Settings App | HA address, second HA address, token, menu address (labels of screens.json "settings"), the Test button and its result. The token field never shows the token: its value is empty and the placeholder shows the first 10 characters and "... (skrytý)". An empty field keeps the stored token. |
 | [shared/](./shared/) | all | Pure logic, plain ES modules, no `@zos` imports. Node tests run it. |
 | [assets/default.r/icon.png](./assets/default.r/icon.png) | all | App icon. |
 | [assets/default.r/icons/](./assets/default.r/icons/) | Device App | Row icons (also the black icons of a confirm row), lead icons, toggle pills, check and x, `>` and `<`. [../tools/make_icons.py](../tools/make_icons.py) makes them from the shapes of the spec page. Do not edit them by hand. |
@@ -26,7 +26,7 @@ The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3
 |---|---|
 | [menu.js](./shared/menu.js) | Parses `menu.json`, gives each item its path (`"0"`, `"4/2"`), finds an item by path, makes the `MENU` answer. |
 | [states.js](./shared/states.js) | The one-request state template (SPEC.md, "One request for all states"), its result, the state records. |
-| [emoji.js](./shared/emoji.js) | Removes emoji from a state text; the lock, open lock and pause emoji give a lead icon and a color. |
+| [emoji.js](./shared/emoji.js) | Removes emoji from a state text (also a character with U+FE0F or a keycap after it, arrows and geometric shapes); the lock, open lock and pause emoji give a lead icon and a color. |
 | [icons.js](./shared/icons.js) | The rule that chooses the row icon from the entity and the service. |
 | [actions.js](./shared/actions.js) | The HA service of an item (`tap_action`, or `<domain>.toggle` for a toggle), and its confirm text. Side Service only. |
 | [assets.js](./shared/assets.js) | The image paths. |
@@ -48,10 +48,11 @@ The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3
 
 Messages (details in [shared/messages.js](./shared/messages.js)):
 
-- `{ method: "MENU" }`: one `GET` of `menu.json` and one `POST /api/template`. Answer: `{ title, items: [{ path, name, type, icon, state?, color?, lead?, on?, confirm?, title?, items? }], error? }`. `error` is set when the template failed: the rows come with no state.
-- `{ method: "STATES" }`: one `POST /api/template`. Answer: `{ states: { <path>: { state, color?, lead?, on? } } }`.
-- `{ method: "CALL", params: { path } }`: the Side Service finds the item by `path` in its own copy of `menu.json`, sends one `POST /api/services/<domain>/<service>` with the `data` of the item (a toggle: `<domain>.toggle` with `entity_id`), then reads the state of the item again with a template of this item only. Answer: `{ ok: true, item }` (`item` is `null` if the item has no state or the read failed). The service call goes to one HA address only: the address that answered last, else the first. It is never sent again to the second address.
-- An error is a plain object `{ code, message, status? }`. The watch never sends service names: it sends only the `path`.
+- `{ method: "MENU" }`: one `GET` of `menu.json` and one `POST /api/template`. Answer: `{ title, rev, items: [{ path, name, type, icon, state?, color?, lead?, on?, confirm?, title?, items? }], error? }`. `error` is set when the template failed: the rows come with no state. `rev` is the revision of `menu.json` (a hash of the file, `menu.js` `menuRev`). The watch keeps it with the menu, also in the cache.
+- `{ method: "STATES", params: { rev } }`: one `POST /api/template`. Answer: `{ states: { <path>: { state, color?, lead?, on? } } }`.
+- `{ method: "CALL", params: { path, rev } }`: the Side Service finds the item by `path` in its own copy of `menu.json`, sends one `POST /api/services/<domain>/<service>` with the `data` of the item (a toggle: `<domain>.toggle` with `entity_id`), then reads the state of the item again with a template of this item only. Answer: `{ ok: true, item }` (`item` is `null` if the item has no state or the read failed). The service call goes to one HA address only: the address that answered last, else the first. It is never sent again to the second address.
+- An error is a plain object `{ code, message, status? }`. The watch never sends service names: it sends only the `path` and the `rev`.
+- **Menu revision.** STATES and CALL with no `rev`, or with a `rev` that is not the one of the menu copy of the Side Service, fail with `STALE_MENU` and send nothing to HA. So a `menu.json` that changed (the Test button, a restart of the Side Service, an old watch cache) cannot make a path run another item, also one with a confirm. The watch then reads `MENU` again; the CALL row shows "Menu sa zmenilo".
 - The MENU items have `action: true` when a tap sends `CALL`, and `confirm` with the confirm text.
 
 Keys (SPEC.md, "Keys and gestures"): UP and DOWN move the focus ring (the first press puts it on the first row; at an end it goes round; held, it moves fast and stops at the end). SELECT acts on the row with the ring as a tap. SELECT held sends `STATES`. BACK keeps the system default. A tap and SELECT act the same (shared/row-actions.js):
@@ -61,7 +62,7 @@ Keys (SPEC.md, "Keys and gestures"): UP and DOWN move the focus ring (the first 
 - Other rows: a spinner and "posielam..." (a toggle moves its pill at once), then a check, a green border and "hotovo" for 2 s with a short buzz, then the new state. An error ("Chyba: HTTP 500", "Bez odpovede" after 8 s, ...) has a red border and a long buzz, and stays until the next refresh or tap. A toggle that comes back with its old state shows "nezmenené" in the same way.
 - Rows work in parallel. A row that is sending ignores a new tap.
 - A touch tap less than 0.3 s after a drag of the list is ignored.
-- After the page is destroyed, no answer and no timer acts.
+- After the page is destroyed, no answer and no timer acts on the screen. Only the new state of a CALL that was still sending goes into the menu and the cache (shared/row-actions.js).
 
 ## Cache and errors (M4)
 
@@ -71,7 +72,7 @@ SPEC.md, "States and errors"; screens.json "offline" and "loading".
 - **Age.** It shows while the states come from the cache, and when they are 1 min old or more. A good answer of this session ends it. Texts: "pred chvíľou" (under 1 min), "pred N min", "pred N h", "pred N d". The 5 s clock of the page updates it.
 - **First start, no cache.** The title "HA Menu", a turning arc and "Načítavam...". An error shows its reason in the red strip at once. With no answer after 10 s: "Telefón nedostupný" with no Bluetooth, else "Bez odpovede". The read still waits until 15 s, so a late answer draws the menu.
 - **Strips.** "Telefón nedostupný" (no Bluetooth: `connectStatus()`, `onBleChanged`, zml codes 1, 2, 3, or a 10 s silence with no Bluetooth), "HA nedostupný" (`NETWORK` or `TIMEOUT` of the Side Service: no route, no answer from both addresses), "Zlý token" (HTTP 401; the menu GET needs no token, so this comes from the state template), "Chýba adresa HA" (no valid address). With a strip, the list moves down, the rows are dimmed, a tap or SELECT sends nothing: a short buzz and the strip blinks. A group row still opens (that sends nothing). A strip cancels a confirm.
-- **CALL errors.** A CALL that gets HTTP 401 or has no address also raises the strip. A CALL with `TIMEOUT` or `NETWORK` shows only in its row, so a slow script does not block all rows. A CALL result keeps `at` (the other states are as old as before); with no `at` yet, it sets one.
+- **CALL errors.** A CALL that gets HTTP 401 (`AUTH`), `NO_ADDRESS`, `NETWORK` (no route to HA) or zml codes 1, 2, 3 (no Bluetooth) raises the strip. It is not a row error (SPEC.md): the row goes back to its state with a long buzz, the strip blinks, and a read starts (a good answer ends the strip). A CALL with `TIMEOUT` shows only in its row, so a slow script does not block all rows. If the CALL answer comes after its page closed (BACK at once), its new state still goes into the menu and the cache. A CALL result keeps `at` (the other states are as old as before); with no `at` yet, it sets one.
 - **The way out of a strip.** SELECT held reads again. Bluetooth back (`onBleChanged(true)` or the 5 s clock) reads again. A good answer ends the strip.
 - **Other read errors** ("Chyba: HTTP 500", "Chybné menu") show in red in the note line, after the age. They do not dim the rows.
 - **Errors in the page code** show in red in the note line. If the view itself cannot be made, a red text shows in the middle of the screen, not a black screen.
@@ -86,7 +87,8 @@ SPEC.md, "States and errors"; screens.json "offline" and "loading".
 | Watch, MENU or STATES | 10 s | The reason shows (SPEC.md: 10 s). |
 | Watch, MENU or STATES (zml timeout) | 15 s | The read ends with zml code 4. |
 | Watch, CALL | 8 s | "Bez odpovede" (SPEC.md). |
-| Side Service, latest start of the service POST | 5 s after the CALL came | Later (a slow menu GET after a restart): no service POST, error `TIMEOUT`. The time on the watch before the request reaches the phone (shake, Bluetooth) is not counted. |
+| Side Service, latest start of the service POST | 2 s after the CALL came | 8 s minus the zml shake (5 s, zml 0.0.38) minus 1 s for Bluetooth (an assumption). Later (a slow menu GET after a restart): no service POST, error `TIMEOUT`. |
+| Side Service, the state read after the service POST | ends 6.5 s after the CALL came | No time left: no read, the answer has no item. A failed read is not an error. |
 | Side Service, the service POST | 7 s | Error `TIMEOUT` ("Bez odpovede"), never `NETWORK`, and never the second address. HA can still run the service. |
 
 ## Build

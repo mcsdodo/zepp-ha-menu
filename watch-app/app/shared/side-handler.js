@@ -2,7 +2,7 @@
 // app-side/index.js gives it the settings reader and the fetch function.
 
 import { ERROR_CODES, haError, toPlainError } from './errors.js'
-import { METHODS, CALL_SEND_LIMIT_MS } from './messages.js'
+import { METHODS, CALL_SEND_LIMIT_MS, CALL_TIMEOUT_MS, CALL_ANSWER_MARGIN_MS } from './messages.js'
 import { readSettings } from './settings.js'
 import { createHaClient } from './ha-client.js'
 import { toWatchMenu, findItem } from './menu.js'
@@ -51,32 +51,50 @@ export function createRequestHandler({ getItem, fetch, timers, now }) {
     return decorateStates(menu, result)
   }
 
+  // The params of a request, or {}.
+  function paramsOf(req) {
+    return req && req.params && typeof req.params === 'object' ? req.params : {}
+  }
+
+  // The watch must show the same menu.json as menu, the copy that the Side
+  // Service uses for this request (messages.js: rev). A missing rev (a watch
+  // cache from before the revision) is refused too.
+  function checkRev(menu, params) {
+    if (typeof params.rev !== 'string' || params.rev !== menu.rev) {
+      throw haError(ERROR_CODES.STALE_MENU, { message: 'the watch menu is not the menu of the Side Service' })
+    }
+  }
+
   // CALL: the item at path in the menu of the Side Service, its service from
   // menu.json (actions.js), then the state of the item read again.
-  // Only req.params.path is read: the watch never sends a service name.
+  // The watch sends the path and the menu revision, never a service name.
   async function call(ha, req, start) {
-    const params = req && req.params && typeof req.params === 'object' ? req.params : {}
+    const params = paramsOf(req)
     const path = typeof params.path === 'string' ? params.path : ''
     const menu = lastMenu || (await loadMenu(ha))
+    checkRev(menu, params)
     const node = findItem(menu, path)
     const target = serviceOf(node)
     if (!target) {
       throw haError(ERROR_CODES.BAD_ITEM, { message: 'no action at path "' + path + '"' })
     }
-    // The watch gives up after CALL_TIMEOUT_MS. If the menu GET (after a
-    // restart of the Side Service) took long, the service is not sent: the
-    // watch would show "Bez odpovede" and the door would open later.
+    // If the menu GET (after a restart of the Side Service) took long, the
+    // service is not sent: the watch would show "Bez odpovede" and the door
+    // would open later (messages.js, CALL_SEND_LIMIT_MS).
     if (clock() - start > CALL_SEND_LIMIT_MS) {
       throw haError(ERROR_CODES.TIMEOUT, { message: 'too late to send the service' })
     }
     await ha.callService(target.domain, target.service, target.data)
     // The call is done. A failed read does not make it an error: an error
-    // would make the operator tap again (and open the door again).
+    // would make the operator tap again (and open the door again). For the
+    // same reason the read ends in time for the answer to reach the watch
+    // before its CALL timer ends; with no time left, there is no read.
     let item = null
+    const until = start + CALL_TIMEOUT_MS - CALL_ANSWER_MARGIN_MS
     try {
       const { template } = buildStateTemplate(menu, [path])
-      if (template) {
-        const states = decorateStates(menu, await ha.renderStates(template))
+      if (template && until > clock()) {
+        const states = decorateStates(menu, await ha.renderStates(template, until))
         item = Object.prototype.hasOwnProperty.call(states, path) ? states[path] : null
       }
     } catch (err) {
@@ -99,6 +117,8 @@ export function createRequestHandler({ getItem, fetch, timers, now }) {
     if (method === METHODS.STATES) {
       return withClient(async (ha) => {
         const menu = lastMenu || (await loadMenu(ha))
+        // States of another menu.json would show on the wrong rows.
+        checkRev(menu, paramsOf(req))
         return { states: await loadStates(ha, menu) }
       })
     }

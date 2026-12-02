@@ -18,7 +18,8 @@ import {
   headLayout,
   rowTop,
   contentHeight,
-  scrollForRow
+  scrollForRow,
+  clampScroll
 } from '../../shared/list-geometry.js'
 import { rowIconSrc, leadSrc, rightSrc, BACK_SRC } from '../../shared/assets.js'
 import { screenShape } from '../../shared/list-model.js'
@@ -82,7 +83,10 @@ export function showFatal(text) {
 // row. The page gives the rows (shared/list-model.js) and the head
 // (shared/link.js headOf).
 //
-// opts: { back: bool, onBack(), onRowTap(index), onScroll(yoffset) }
+// opts: { back: bool, onBack(), onRowTap(index), onScroll(yoffset),
+//         onScrollSet(posY) }
+//   onScrollSet: the view set the scroll itself (a new build of the list
+//   for the strip), not a drag.
 export function createListView(opts) {
   const v = {
     title: null,
@@ -373,7 +377,15 @@ export function createListView(opts) {
   function drawRowParts(entry, row, i, now) {
     const made = v.made
     drawRowInner(entry, row, i, now)
-    if (entry.dimW && v.made !== made) setDimCover(entry, i, true)
+    if (entry.dimW && v.made !== made) {
+      setDimCover(entry, i, true)
+      // The new cover lies over the ring: make the ring again over it.
+      if (v.ring && v.focusIndex === i) {
+        removeChild(v.ring)
+        v.ring = null
+        drawRing(i)
+      }
+    }
   }
 
   function drawRowInner(entry, row, i, now) {
@@ -512,15 +524,9 @@ export function createListView(opts) {
     }
   }
 
-  // The ring on row index, and the scroll that puts the row in the middle.
-  function focus(index) {
-    if (!v.container) return
-    if (index < 0 || index >= v.rows.length) {
-      removeChild(v.ring)
-      v.ring = null
-      v.focusIndex = -1
-      return
-    }
+  // The ring on row index, with no scroll. A ring made last lies over the
+  // other widgets of the row (also over a dim cover).
+  function drawRing(index) {
     v.focusIndex = index
     const props = { x: px(ROW.x), y: px(rowTop(index)), w: px(ROW.w), h: px(ROW.h) }
     if (!v.ring) {
@@ -531,6 +537,18 @@ export function createListView(opts) {
     } else {
       v.ring.setProperty(hmUI.prop.MORE, props)
     }
+  }
+
+  // The ring on row index, and the scroll that puts the row in the middle.
+  function focus(index) {
+    if (!v.container) return
+    if (index < 0 || index >= v.rows.length) {
+      removeChild(v.ring)
+      v.ring = null
+      v.focusIndex = -1
+      return
+    }
+    drawRing(index)
     const posY = -px(scrollForRow(index, v.rows.length, v.layout.listY))
     if (posY !== v.posY) {
       v.posY = posY
@@ -554,9 +572,10 @@ export function createListView(opts) {
     v.note.setProperty(hmUI.prop.MORE, props)
   }
 
-  // The strip moves the note line and the list down. The list cannot move
-  // (setting y of a VIEW_CONTAINER is not verified), so it is built again
-  // with the same rows; the ring comes back on the same row.
+  // The strip moves the note line and the list down. The list is built
+  // again with the same rows (a move of the container with setProperty y is
+  // not tested on the watch). The ring comes back on the same row. With no
+  // ring, the scroll position comes back, clamped to the new list end.
   function relayout(strip, now) {
     if (strip === v.hasStrip) return
     v.hasStrip = strip
@@ -564,21 +583,35 @@ export function createListView(opts) {
     if (!v.container) return
     const ring = v.focusIndex
     const shape = v.shape
+    const oldPosY = v.posY
     buildRows(v.lastRows, now || 0)
     v.shape = shape
-    if (ring >= 0) focus(ring)
+    if (ring >= 0) {
+      focus(ring)
+    } else if (v.container && oldPosY !== 0) {
+      // posY is in device px; clampScroll works in design px.
+      const scale = px(100) / 100
+      const posY = -px(clampScroll(-oldPosY / scale, v.rows.length, v.layout.listY))
+      if (posY !== v.posY) {
+        v.posY = posY
+        v.container.setProperty(hmUI.prop.MORE, { pos_y: posY })
+      }
+    }
+    // The page sets the scroll of the row actions, as after a key move.
+    if (opts.onScrollSet) opts.onScrollSet(v.posY)
   }
 
   function setDim(on) {
     if (on === v.dim) return
     v.dim = on
     v.rows.forEach((entry, i) => setDimCover(entry, i, on))
-    // The ring stays over the cover.
+    // The ring stays over the cover (with no scroll: a touch user can have
+    // moved the list since the last key move).
     if (v.ring && on && v.focusIndex >= 0) {
       const i = v.focusIndex
       removeChild(v.ring)
       v.ring = null
-      focus(i)
+      drawRing(i)
     }
   }
 

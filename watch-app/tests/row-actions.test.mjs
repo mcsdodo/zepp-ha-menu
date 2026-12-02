@@ -10,7 +10,8 @@ import {
   CONFIRM_GAP_MS,
   DONE_MS,
   DRAG_PX,
-  DRAG_TAP_GUARD_MS
+  DRAG_TAP_GUARD_MS,
+  BLOCKED_ANSWER
 } from '../app/shared/row-actions.js'
 import { CALL_TIMEOUT_MS } from '../app/shared/messages.js'
 import { rowFor, buildScreen, screenShape } from '../app/shared/list-model.js'
@@ -466,7 +467,8 @@ test('destroy: no callback after it; answers and timers are ignored', async () =
   const resultsBefore = results.length
   actions.destroy()
   assert.equal(timers.pending(), 0, 'all timers cleared')
-  sent[0].d.resolve({ ok: true, item: { state: 'x' } })
+  // A good answer with no item, after destroy: nothing.
+  sent[0].d.resolve({ ok: true, item: null })
   await flush()
   timers.advance(60000)
   assert.equal(log.length, before)
@@ -541,4 +543,42 @@ test('blocked (a strip): a tap buzzes, sends nothing, cancels a confirm; a group
 
 test('spinAngles with a span', () => {
   assert.deepEqual(spinAngles(0, 110), { start: 0, end: 110 })
+})
+
+test('destroy, then the answer of a call that was sending: onResult once, no buzz, no redraw', async () => {
+  const { log, sent, results, actions } = setup()
+  actions.tap(LIGHT_OFF, 'touch')
+  actions.tap(TV, 'touch')
+  const before = log.length
+  actions.destroy()
+  sent[0].d.resolve({ ok: true, item: { state: 'on', on: true } })
+  sent[1].d.reject({ code: 'HTTP', status: 500 })
+  await flush()
+  assert.deepEqual(results, [['4/0', { state: 'on', on: true }]], 'the new state of the light is kept')
+  assert.equal(log.length, before, 'no buzz and no onChange after destroy')
+})
+
+test('destroy: a call that had already timed out does not give its late item', async () => {
+  const { timers, sent, results, actions } = setup()
+  actions.tap(LIGHT_OFF, 'touch')
+  timers.advance(CALL_TIMEOUT_MS)
+  assert.equal(actions.view('4/0').phase, 'error')
+  actions.destroy()
+  sent[0].d.resolve({ ok: true, item: { state: 'on', on: true } })
+  await flush()
+  assert.deepEqual(results, [])
+})
+
+test('BLOCKED_ANSWER (a strip took the CALL error): no error row, the state shows, a long buzz', async () => {
+  const { timers, log, sent, actions } = setup()
+  actions.tap(TV, 'touch')
+  sent[0].d.resolve(BLOCKED_ANSWER)
+  await flush()
+  assert.equal(actions.view('3'), null, 'no error phase: the row shows its state')
+  assert.equal(displayRow(TV, actions.view('3')).style, 'normal')
+  assert.deepEqual(log, ['buzz tap', 'change 3', 'buzz error', 'change 3'])
+  assert.equal(timers.pending(), 0, 'the CALL timer is cleared')
+  assert.equal(actions.animating(), false)
+  // The next tap sends again (when the strip is gone).
+  assert.equal(actions.tap(TV, 'touch'), 'sent')
 })

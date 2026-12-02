@@ -90,3 +90,14 @@ export function scrollForRow(index, count, listY) {
   const max = Math.max(0, contentHeight(count) - (SCREEN.h - top))
   return Math.round(Math.min(max, Math.max(0, want)))
 }
+
+// A scroll offset (px of content above the container top, >= 0) clamped to
+// the ends of a list of count rows with its container top at listY. The
+// page uses it to keep the scroll position when the list is built again
+// (the strip moves the list down).
+export function clampScroll(offset, count, listY) {
+  const top = typeof listY === 'number' ? listY : LIST.y
+  const max = Math.max(0, contentHeight(count) - (SCREEN.h - top))
+  const want = typeof offset === 'number' && isFinite(offset) ? offset : 0
+  return Math.round(Math.min(max, Math.max(0, want)))
+}

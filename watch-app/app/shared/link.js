@@ -68,8 +68,17 @@ export function classify(err, connected) {
   return { strip: null, note: { code: ERROR_CODES.INTERNAL, message: message } }
 }
 
+// True for the error of a STATES or CALL whose menu revision is not the one
+// of the Side Service (messages.js): the page reads MENU again.
+export function isStale(err) {
+  return !!err && typeof err === 'object' && err.code === ERROR_CODES.STALE_MENU
+}
+
 // A read failed (MENU, STATES), or connectStatus() is false.
+// STALE_MENU: HA is reachable, but the menu of the watch is old. No strip,
+// no note: the page reads MENU (menuLoaded false) at once.
 export function afterError(link, err, connected) {
+  if (isStale(err)) return Object.assign({}, link, { menuLoaded: false, strip: null, note: null })
   const c = classify(err, connected)
   return Object.assign({}, link, { strip: c.strip, note: c.note })
 }
@@ -102,14 +111,30 @@ export function afterCall(link, now) {
   return Object.assign({}, link, { at: now })
 }
 
-// A CALL error. HTTP 401 and a missing address fail every call, so they
-// raise the strip (SPEC.md: "Zlý token ... it is not a row error"). A
-// TIMEOUT or NETWORK of a CALL does not: a slow script of the car must not
-// block all rows. The row shows those errors.
-export function afterCallError(link, err) {
+// The strip of a CALL error, or null for an error of the row.
+// Every later call fails too, so these are not row errors (SPEC.md: "Zlý
+// token ... it is not a row error"; "Phone has no route to HA: a red strip";
+// "No Bluetooth to the phone: a red strip"):
+//   AUTH (HTTP 401) 'token', NO_ADDRESS 'noaddr', NETWORK (the fetch failed:
+//   no route, DNS, TLS) 'ha', zml codes 1, 2, 3 (shake, Bluetooth, app
+//   closed) 'phone'.
+// A TIMEOUT stays a row error: a slow script of the car must not block all
+// rows, and HA can still run the service.
+export function callErrorStrip(err) {
   const code = err && typeof err === 'object' ? err.code : undefined
-  if (code === ERROR_CODES.AUTH) return Object.assign({}, link, { strip: 'token', note: null })
-  if (code === ERROR_CODES.NO_ADDRESS) return Object.assign({}, link, { strip: 'noaddr', note: null })
+  if (code === ERROR_CODES.AUTH) return 'token'
+  if (code === ERROR_CODES.NO_ADDRESS) return 'noaddr'
+  if (code === ERROR_CODES.NETWORK) return 'ha'
+  if (code === ZML_SHAKE_TIME_OUT || code === ZML_BLE_CLOSE || code === ZML_APP_CLOSE) return 'phone'
+  return null
+}
+
+// A CALL error: the strip (callErrorStrip), or menuLoaded false for
+// STALE_MENU (the page reads MENU again). Else the link stays.
+export function afterCallError(link, err) {
+  const strip = callErrorStrip(err)
+  if (strip) return Object.assign({}, link, { strip: strip, note: null })
+  if (isStale(err)) return Object.assign({}, link, { menuLoaded: false })
   return link
 }
 

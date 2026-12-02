@@ -6,10 +6,11 @@ import assert from 'node:assert/strict'
 
 import { createRequestHandler } from '../app/shared/side-handler.js'
 import { serviceOf, confirmOf } from '../app/shared/actions.js'
-import { parseMenu } from '../app/shared/menu.js'
+import { parseMenu, menuRev } from '../app/shared/menu.js'
+import { readFileSync } from 'node:fs'
 import { toPlainError } from '../app/shared/errors.js'
 import { errorText } from '../app/shared/texts.js'
-import { startMockHa } from './mock_ha.mjs'
+import { startMockHa, FIXTURE_MENU } from './mock_ha.mjs'
 import { makeZeppFetch } from './zepp_fetch.mjs'
 
 let mock
@@ -18,6 +19,8 @@ let values
 let serviceAnswer
 const zeppFetch = makeZeppFetch()
 const DEAD = 'http://127.0.0.1:9'
+// The revision of the menu that the mock serves (the MENU answer has it).
+const REV = parseMenu(readFileSync(FIXTURE_MENU, 'utf8')).rev
 
 // The paths that the template asks for: '**{"<path>": ...'.
 function pathsOf(template) {
@@ -89,7 +92,7 @@ test('serviceOf: bad service ids and bad items give null', () => {
 
 test('CALL tap: one POST /api/services/<domain>/<service> with the data of menu.json, ok with no state', async () => {
   const h = handlerWith()
-  const ans = await h.handle({ method: 'CALL', params: { path: '3' } })
+  const ans = await h.handle({ method: 'CALL', params: { rev: REV, path: '3' } })
   assert.deepEqual(ans, { ok: true, item: null })
   const svc = serviceCalls()
   assert.equal(svc.length, 1)
@@ -102,7 +105,7 @@ test('CALL tap: one POST /api/services/<domain>/<service> with the data of menu.
 })
 
 test('CALL door: script.open_front_door with door_id 1 (the watch does the confirm)', async () => {
-  await handlerWith().handle({ method: 'CALL', params: { path: '2' } })
+  await handlerWith().handle({ method: 'CALL', params: { rev: REV, path: '2' } })
   const svc = serviceCalls()
   assert.equal(svc.length, 1)
   assert.equal(svc[0].path, '/api/services/dahua/open_front_door')
@@ -110,7 +113,7 @@ test('CALL door: script.open_front_door with door_id 1 (the watch does the confi
 })
 
 test('CALL template item: the service, then the state of this item only, read again', async () => {
-  const ans = await handlerWith().handle({ method: 'CALL', params: { path: '0' } })
+  const ans = await handlerWith().handle({ method: 'CALL', params: { rev: REV, path: '0' } })
   assert.deepEqual(
     mock.calls.map((c) => c.method + ' ' + c.path),
     ['GET /local/garmin/menu.json', 'POST /api/services/cover/stop_cover', 'POST /api/template']
@@ -121,7 +124,7 @@ test('CALL template item: the service, then the state of this item only, read ag
 })
 
 test('CALL toggle: light.toggle with entity_id, then the new state', async () => {
-  const ans = await handlerWith().handle({ method: 'CALL', params: { path: '4/0' } })
+  const ans = await handlerWith().handle({ method: 'CALL', params: { rev: REV, path: '4/0' } })
   const svc = serviceCalls()
   assert.equal(svc[0].path, '/api/services/light/toggle')
   assert.deepEqual(JSON.parse(svc[0].body), { entity_id: 'light.plug_3' })
@@ -131,7 +134,7 @@ test('CALL toggle: light.toggle with entity_id, then the new state', async () =>
 test('CALL reads only params.path: a service name or data from the watch is ignored', async () => {
   const ans = await handlerWith().handle({
     method: 'CALL',
-    params: { path: '3', service: 'lock.unlock', domain: 'lock', data: { entity_id: 'lock.car_lock' } },
+    params: { rev: REV, path: '3', service: 'lock.unlock', domain: 'lock', data: { entity_id: 'lock.car_lock' } },
     service: 'lock.unlock'
   })
   assert.equal(ans.ok, true)
@@ -143,7 +146,7 @@ test('CALL reads only params.path: a service name or data from the watch is igno
 
 test('CALL with a bad path or an item with no action: BAD_ITEM and no service call', async () => {
   const h = handlerWith()
-  for (const params of [{ path: '4' }, { path: '9' }, { path: '4/9' }, { path: '' }, { path: 3 }, {}, undefined]) {
+  for (const params of [{ path: '4' }, { path: '9' }, { path: '4/9' }, { path: '' }, { path: 3 }, {}].map((p) => ({ rev: REV, ...p }))) {
     await assert.rejects(h.handle({ method: 'CALL', params }), (err) => {
       assert.equal(toPlainError(err).code, 'BAD_ITEM')
       assert.equal(errorText(toPlainError(err)), 'Chybná položka')
@@ -157,13 +160,13 @@ test('CALL uses the menu copy of the Side Service: no second GET of the menu', a
   const h = handlerWith()
   await h.handle({ method: 'MENU' })
   mock.calls.length = 0
-  await h.handle({ method: 'CALL', params: { path: '3' } })
+  await h.handle({ method: 'CALL', params: { rev: REV, path: '3' } })
   assert.deepEqual(mock.calls.map((c) => c.method + ' ' + c.path), ['POST /api/services/script/tv_mode'])
 })
 
 test('CALL: HTTP 500 of the service rejects with HTTP and the status; no state read', async () => {
   mock.override('/api/services/script/tv_mode', { status: 500, body: 'x', type: 'text/plain' })
-  await assert.rejects(handlerWith().handle({ method: 'CALL', params: { path: '3' } }), (err) => {
+  await assert.rejects(handlerWith().handle({ method: 'CALL', params: { rev: REV, path: '3' } }), (err) => {
     const e = toPlainError(err)
     assert.deepEqual(e, { code: 'HTTP', message: 'HTTP', status: 500 })
     assert.equal(errorText(e), 'Chyba: HTTP 500')
@@ -173,12 +176,12 @@ test('CALL: HTTP 500 of the service rejects with HTTP and the status; no state r
 })
 
 test('CALL: HTTP 401 rejects with AUTH', async () => {
-  await assert.rejects(handlerWith({ token: 'wrong' }).handle({ method: 'CALL', params: { path: '3' } }), { code: 'AUTH' })
+  await assert.rejects(handlerWith({ token: 'wrong' }).handle({ method: 'CALL', params: { rev: REV, path: '3' } }), { code: 'AUTH' })
 })
 
 test('CALL: a failed state read after a good call answers ok with no item', async () => {
   mock.override('/api/template', { status: 500, body: 'x', type: 'text/plain' })
-  const ans = await handlerWith().handle({ method: 'CALL', params: { path: '4/0' } })
+  const ans = await handlerWith().handle({ method: 'CALL', params: { rev: REV, path: '4/0' } })
   assert.deepEqual(ans, { ok: true, item: null })
   assert.equal(serviceCalls().length, 1)
 })
@@ -189,7 +192,7 @@ test('CALL: the service goes to one address only, never a second try', async () 
   await h.handle({ method: 'MENU' })
   mock.calls.length = 0
   // The address that answered last (the second) gets the call.
-  await h.handle({ method: 'CALL', params: { path: '3' } })
+  await h.handle({ method: 'CALL', params: { rev: REV, path: '3' } })
   assert.equal(serviceCalls().length, 1)
 
   // A new Side Service whose menu came from the first address (a fetch stub
@@ -205,7 +208,7 @@ test('CALL: the service goes to one address only, never a second try', async () 
       return zeppFetch(opts)
     }
   })
-  await assert.rejects(onlyFirst.handle({ method: 'CALL', params: { path: '3' } }), { code: 'NETWORK' })
+  await assert.rejects(onlyFirst.handle({ method: 'CALL', params: { path: '3', rev: menuRev(mockMenu()) } }), { code: 'NETWORK' })
   assert.equal(serviceCalls().length, 0, 'no second try on the other address')
 })
 
@@ -213,9 +216,72 @@ test('CALL after a Side Service restart: the menu GET finds the address, the ser
   // A new handler (no menu copy, no known address). The first address is
   // dead, so the menu comes from the second; the call must go there too.
   const h = handlerWith({ haUrl: DEAD, haUrl2: mock.url })
-  const ans = await h.handle({ method: 'CALL', params: { path: '3' } })
+  const ans = await h.handle({ method: 'CALL', params: { rev: REV, path: '3' } })
   assert.equal(ans.ok, true)
   assert.deepEqual(serviceCalls().map((c) => c.path), ['/api/services/script/tv_mode'])
+})
+
+// The review repro (no live HA): the watch got menu A, then menu.json
+// changed to B (the door first). A CALL of path 0 with the revision of A
+// must not open the door.
+function menuB() {
+  const m = mockMenu()
+  return { title: m.title, items: [m.items[2], m.items[3]] }
+}
+
+function staleCheck(err) {
+  const e = toPlainError(err)
+  assert.equal(e.code, 'STALE_MENU')
+  assert.equal(errorText(e), 'Menu sa zmenilo')
+  return true
+}
+
+test('MENU answer carries the menu revision; also when the template failed', async () => {
+  const ans = await handlerWith().handle({ method: 'MENU' })
+  assert.equal(ans.rev, REV)
+  assert.match(REV, /^[0-9a-f]{8}-\d+$/)
+  const noStates = await handlerWith({ token: '' }).handle({ method: 'MENU' })
+  assert.equal(noStates.error.code, 'AUTH')
+  assert.equal(noStates.rev, REV)
+  assert.notEqual(menuRev(menuB()), REV)
+})
+
+test('CALL after the Test button loaded another menu.json: STALE_MENU, no service call', async () => {
+  const h = handlerWith()
+  const a = await h.handle({ method: 'MENU' })
+  mock.override('/local/garmin/menu.json', { status: 200, body: JSON.stringify(menuB()) })
+  await h.test()
+  mock.calls.length = 0
+  await assert.rejects(h.handle({ method: 'CALL', params: { path: '0', rev: a.rev } }), staleCheck)
+  assert.equal(serviceCalls().length, 0, 'the door does not open')
+  // STATES of menu A would put the states of B on the rows of A.
+  await assert.rejects(h.handle({ method: 'STATES', params: { rev: a.rev } }), staleCheck)
+  assert.equal(mock.calls.filter((c) => c.path === '/api/template').length, 0)
+  // After a new MENU, the CALL of the new revision works.
+  const b = await h.handle({ method: 'MENU' })
+  assert.equal(b.rev, menuRev(menuB()))
+  assert.equal(b.items[0].confirm, 'Open the front door?')
+  await h.handle({ method: 'CALL', params: { path: '1', rev: b.rev } })
+  assert.deepEqual(serviceCalls().map((c) => c.path), ['/api/services/script/tv_mode'])
+})
+
+test('CALL after a Side Service restart with a changed menu.json: STALE_MENU, no service call', async () => {
+  mock.override('/local/garmin/menu.json', { status: 200, body: JSON.stringify(menuB()) })
+  // A new handler (no menu copy). The watch still shows the cached menu A.
+  await assert.rejects(handlerWith().handle({ method: 'CALL', params: { path: '0', rev: REV } }), staleCheck)
+  await assert.rejects(handlerWith().handle({ method: 'STATES', params: { rev: REV } }), staleCheck)
+  assert.equal(serviceCalls().length, 0)
+})
+
+test('CALL or STATES with no revision (a cache from before it): STALE_MENU, nothing sent to HA', async () => {
+  const h = handlerWith()
+  await h.handle({ method: 'MENU' })
+  mock.calls.length = 0
+  for (const params of [{ path: '3' }, { path: '3', rev: '' }, { path: '3', rev: 5 }, {}, undefined]) {
+    await assert.rejects(h.handle({ method: 'CALL', params }), staleCheck)
+  }
+  await assert.rejects(h.handle({ method: 'STATES' }), staleCheck)
+  assert.deepEqual(mock.calls, [], 'no request to HA')
 })
 
 function mockMenu() {

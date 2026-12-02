@@ -204,12 +204,38 @@ test('afterCall keeps the time of the other states, or sets one', async () => {
   assert.equal(showAge(afterCall(none, NOW), NOW + AGE_SHOW_MS), true)
 })
 
-test('afterCallError: a bad token or no address is a strip, a slow call is not', async () => {
-  const { afterCallError } = await import('../app/shared/link.js')
+test('afterCallError: a bad token, no address, no route or no Bluetooth is a strip, a slow call is not', async () => {
+  const { afterCallError, callErrorStrip } = await import('../app/shared/link.js')
   const l = initialLink({ at: NOW })
   assert.equal(afterCallError(l, { code: 'AUTH', status: 401 }).strip, 'token')
   assert.equal(afterCallError(l, { code: 'NO_ADDRESS' }).strip, 'noaddr')
-  for (const code of ['TIMEOUT', 'NETWORK', 'HTTP', 'BAD_ITEM', 4, undefined]) {
+  // SPEC.md: "Phone has no route to HA: a red strip HA nedostupný".
+  assert.equal(afterCallError(l, { code: 'NETWORK' }).strip, 'ha')
+  // zml shake timeout, Bluetooth closed, app closed: "Telefón nedostupný".
+  for (const code of [1, 2, 3]) assert.equal(afterCallError(l, { code }).strip, 'phone', String(code))
+  for (const code of ['AUTH', 'NO_ADDRESS', 'NETWORK', 1, 2, 3]) assert.ok(callErrorStrip({ code }), String(code))
+  // A TIMEOUT stays a row error: a slow script must not block all rows.
+  for (const code of ['TIMEOUT', 'HTTP', 'BAD_ITEM', 4, undefined]) {
     assert.equal(afterCallError(l, { code }), l, String(code))
+    assert.equal(callErrorStrip({ code }), null, String(code))
   }
+  assert.equal(callErrorStrip(null), null)
+})
+
+test('STALE_MENU: no strip; the next read is MENU (menuLoaded false)', async () => {
+  const { afterCallError, isStale } = await import('../app/shared/link.js')
+  const loaded = afterGood(initialLink({ at: NOW }), NOW, true)
+  assert.equal(loaded.menuLoaded, true)
+  const stale = { code: 'STALE_MENU', message: 'x' }
+  assert.equal(isStale(stale), true)
+  assert.equal(isStale({ code: 'HTTP' }), false)
+  assert.equal(isStale(null), false)
+  const c = afterCallError(loaded, stale)
+  assert.equal(c.menuLoaded, false)
+  assert.equal(c.strip, null)
+  const r = afterError(Object.assign({}, loaded, { note: { code: 'HTTP', status: 500 } }), stale, true)
+  assert.equal(r.menuLoaded, false)
+  assert.equal(r.strip, null)
+  assert.equal(r.note, null)
+  assert.equal(r.at, NOW, 'the states keep their age')
 })

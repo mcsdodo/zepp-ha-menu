@@ -131,7 +131,7 @@ test('STATES: states only, with one POST /api/template (menu copy kept)', async 
   await h.handle({ method: 'MENU' })
   mock.calls.length = 0
   answer = HA_ANSWER.replace('"4/1": "off"', '"4/1": "on"')
-  const res = await h.handle({ method: 'STATES' })
+  const res = await h.handle({ method: 'STATES', params: { rev: menu.rev } })
   assert.deepEqual(mock.calls.map((c) => c.method + ' ' + c.path), ['POST /api/template'])
   assert.deepEqual(Object.keys(res), ['states'])
   assert.deepEqual(Object.keys(res.states), PATHS)
@@ -139,7 +139,7 @@ test('STATES: states only, with one POST /api/template (menu copy kept)', async 
 })
 
 test('STATES after a restart of the Side Service: gets the menu first', async () => {
-  const res = await handlerWith().handle({ method: 'STATES' })
+  const res = await handlerWith().handle({ method: 'STATES', params: { rev: menu.rev } })
   assert.deepEqual(
     mock.calls.map((c) => c.method + ' ' + c.path),
     ['GET /local/garmin/menu.json', 'POST /api/template']
@@ -165,5 +165,5 @@ test('MENU with a failed template: the rows come, with the error and no states',
 
 test('STATES with a failed template rejects', async () => {
   mock.override('/api/template', { status: 500, body: 'x' })
-  await assert.rejects(handlerWith().handle({ method: 'STATES' }), { code: 'HTTP', status: 500 })
+  await assert.rejects(handlerWith().handle({ method: 'STATES', params: { rev: menu.rev } }), { code: 'HTTP', status: 500 })
 })

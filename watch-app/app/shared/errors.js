@@ -11,6 +11,9 @@ export const ERROR_CODES = {
   BAD_MENU: 'BAD_MENU', // menu.json has not the expected shape
   UNKNOWN_METHOD: 'UNKNOWN_METHOD', // the watch sent a method that the Side Service does not know
   BAD_ITEM: 'BAD_ITEM', // CALL: no item at the path, or the item has no valid action
+  // STATES, CALL: the watch sent no menu revision, or a revision that is not
+  // the one of the menu copy of the Side Service. The watch reads MENU again.
+  STALE_MENU: 'STALE_MENU',
   INTERNAL: 'INTERNAL' // a bug in the Side Service
 }
 

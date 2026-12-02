@@ -42,3 +42,30 @@ export function readSettings(getItem) {
   }
   return out
 }
+
+// The token in the Settings App (screens.json "settings": "eyJhbGciOi...
+// (skrytý)"). The TextInput of the Settings App has no password prop
+// (zeppos-docs textinput.mdx), so the page never puts the token into the
+// field value: the value is '' and the placeholder shows the first
+// TOKEN_SHOWN characters and "... (skrytý)".
+export const TOKEN_SHOWN = 10
+export const TOKEN_HIDDEN = '... (skrytý)'
+
+// The placeholder of the token field: the hidden token, or emptyText when
+// no token is set.
+export function tokenPlaceholder(token, emptyText) {
+  const t = asText(token)
+  if (!t) return emptyText
+  return t.slice(0, TOKEN_SHOWN) + TOKEN_HIDDEN
+}
+
+// The new token from the text of the token field, or null for no change.
+// An empty text does not clear the token: the field starts empty, so an
+// empty text means "not edited". A text that ends with TOKEN_HIDDEN is the
+// placeholder copied into the field, not a token.
+export function tokenFromInput(value) {
+  const t = asText(value)
+  if (!t) return null
+  if (t.slice(-TOKEN_HIDDEN.length) === TOKEN_HIDDEN) return null
+  return t
+}

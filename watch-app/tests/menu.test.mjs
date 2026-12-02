@@ -136,3 +136,21 @@ test('childPath', () => {
   assert.equal(childPath('', 0), '0')
   assert.equal(childPath('4', 2), '4/2')
 })
+
+test('review F1/S1: menuRev changes when menu.json changes, and not when it is the same', async () => {
+  const { menuRev } = await import('../app/shared/menu.js')
+  const a = parseMenu(fixtureText)
+  assert.equal(a.rev, parseMenu(JSON.parse(fixtureText)).rev, 'text or object: the same revision')
+  assert.equal(toWatchMenu(a).rev, a.rev, 'the MENU answer carries it')
+  const data = JSON.parse(fixtureText)
+  // Two items change places: the paths now point to other items.
+  const moved = Object.assign({}, data, { items: [data.items[2]].concat(data.items.slice(0, 2), data.items.slice(3)) })
+  assert.notEqual(parseMenu(moved).rev, a.rev)
+  // Only the service data changes.
+  const data2 = JSON.parse(fixtureText)
+  data2.items[3].tap_action.data.mode = 'On'
+  assert.notEqual(parseMenu(data2).rev, a.rev)
+  assert.match(menuRev({ x: 'ž' }), /^[0-9a-f]{8}-\d+$/)
+  // FNV-1a 32 of '{"a":1}' (checked with a second implementation).
+  assert.equal(menuRev({ a: 1 }), '8b9e4511-7')
+})

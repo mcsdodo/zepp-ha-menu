@@ -19,6 +19,7 @@ export const TEXTS = {
   done: 'hotovo', // spec (screen "Result")
   unchanged: 'nezmenené', // spec (screen "Group")
   badItem: 'Chybná položka', // new in M3: CALL for an item with no valid action
+  menuChanged: 'Menu sa zmenilo', // new: CALL with an old menu revision (STALE_MENU)
   groupCount: ' z ', // spec: "N z M zapnuté"
   noAddress: 'Chýba adresa HA',
   badMenu: 'Chybné menu',
@@ -106,6 +107,8 @@ export function errorText(err) {
       return TEXTS.badMenu
     case 'BAD_ITEM':
       return TEXTS.badItem
+    case 'STALE_MENU':
+      return TEXTS.menuChanged
     case 'TIMEOUT':
       // the CALL timer of the watch (row-actions.js), or a fetch of the
       // Side Service with no answer in time (ha-client.js)

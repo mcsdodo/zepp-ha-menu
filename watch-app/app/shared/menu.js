@@ -42,9 +42,27 @@ function parseItems(list, parentPath) {
   })
 }
 
+// The revision of a menu.json: a hash of the parsed file (FNV-1a, 32 bit,
+// over the JSON text of the object) and the length of that text. The MENU
+// answer carries it, and the watch sends it back with STATES and CALL. The
+// Side Service then knows that the watch shows the same menu.json as its own
+// copy (SPEC.md: "a broken or old watch cache cannot call a wrong service").
+// Not a security hash: it only finds a changed file.
+export function menuRev(data) {
+  const text = JSON.stringify(data === undefined ? null : data)
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    // h * 0x01000193 (the FNV prime) mod 2^32, with shifts only (no
+    // Math.imul: the JS engine of the phone is not known).
+    h = (h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24)) >>> 0
+  }
+  return ('0000000' + h.toString(16)).slice(-8) + '-' + text.length
+}
+
 // raw: the menu.json text or the parsed object.
-// Returns { title, items: [node] }. Each node keeps the original item in raw,
-// so later milestones can read entity, content and tap_action.
+// Returns { title, items: [node], rev }. Each node keeps the original item
+// in raw, so later milestones can read entity, content and tap_action.
 export function parseMenu(raw) {
   let data = raw
   if (typeof raw === 'string') {
@@ -59,7 +77,8 @@ export function parseMenu(raw) {
   }
   return {
     title: typeof data.title === 'string' ? data.title : '',
-    items: parseItems(data.items, '')
+    items: parseItems(data.items, ''),
+    rev: menuRev(data)
   }
 }
 
@@ -103,10 +122,11 @@ function toWatchItem(node, states) {
   return item
 }
 
-// The MENU answer for the watch: only what the screens show (messages.js).
+// The MENU answer for the watch: only what the screens show, and the
+// revision of the menu (messages.js).
 // states: the output of decorateStates() in states.js, or null.
 export function toWatchMenu(menu, states) {
-  return { title: menu.title, items: menu.items.map((node) => toWatchItem(node, states || null)) }
+  return { title: menu.title, rev: menu.rev, items: menu.items.map((node) => toWatchItem(node, states || null)) }
 }
 
 export function countItems(menu) {

@@ -189,3 +189,20 @@ test('scrollForRow with the list under the strip', async () => {
   assert.ok(contentHeight(5) - l.listH >= scrollForRow(4, 5, l.listY))
   assert.equal(scrollForRow(3, 5), scrollForRow(3, 5, LIST.y))
 })
+
+test('review zepp F4: clampScroll keeps a scroll position inside the list after the strip moves it', async () => {
+  const { clampScroll, headLayout } = await import('../app/shared/list-geometry.js')
+  const strip = headLayout(true).listY
+  const n = 8
+  const maxNo = contentHeight(n) - (SCREEN.h - LIST.y)
+  const maxStrip = contentHeight(n) - (SCREEN.h - strip)
+  assert.equal(clampScroll(200, n, LIST.y), 200, 'a position inside the list stays')
+  assert.equal(clampScroll(200, n, strip), 200)
+  assert.equal(clampScroll(maxNo, n, strip), Math.min(maxNo, maxStrip), 'the end moves with the list top')
+  assert.equal(clampScroll(99999, n, strip), maxStrip)
+  assert.equal(clampScroll(-50, n, strip), 0)
+  assert.equal(clampScroll(NaN, n, strip), 0)
+  assert.equal(clampScroll(100, 0, strip), 0, 'no rows: no scroll')
+  // The ends agree with scrollForRow.
+  assert.equal(clampScroll(99999, n, strip), scrollForRow(n - 1, n, strip))
+})

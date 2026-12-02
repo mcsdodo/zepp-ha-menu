@@ -90,7 +90,9 @@ export function createHaClient({
   // so the client does not try the next address.
   // once: a service POST. Only one address (see callService), its own time,
   // and no answer in time gives TIMEOUT, not NETWORK.
-  async function request(path, { method = 'GET', body, once = false } = {}) {
+  // until: optional, a read ends at this clock time (now()) at the latest,
+  // also before the budget ends. A read with no time left sends nothing.
+  async function request(path, { method = 'GET', body, once = false, until } = {}) {
     let bases = /^https?:\/\//i.test(path) ? [''] : baseUrls(settings)
     if (bases.length === 0) throw haError(ERROR_CODES.NO_ADDRESS)
     const known = lastBase || preferBase
@@ -103,8 +105,9 @@ export function createHaClient({
     }
     const hasBody = body !== undefined
     let lastError = null
+    const end = typeof until === 'number' ? Math.min(deadline, until) : deadline
     for (const base of bases) {
-      const ms = once ? serviceMs : Math.min(readMs, deadline - now())
+      const ms = once ? serviceMs : Math.min(readMs, end - now())
       if (ms <= 0) {
         lastError = lastError || haError(ERROR_CODES.TIMEOUT, { message: 'no time left' })
         break
@@ -153,8 +156,9 @@ export function createHaClient({
   // POST /api/template with one template. HA answers text/plain: the
   // rendered text. The state template renders JSON, so the result is the
   // parsed object (see states.js). The token must belong to an HA administrator.
-  async function renderStates(template) {
-    const res = await request('/api/template', { method: 'POST', body: { template: template } })
+  // until: optional, see request().
+  async function renderStates(template, until) {
+    const res = await request('/api/template', { method: 'POST', body: { template: template }, until: until })
     return parseStateResult(res.body)
   }
 

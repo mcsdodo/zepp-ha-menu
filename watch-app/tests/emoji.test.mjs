@@ -50,3 +50,30 @@ test('code point ranges', () => {
   assert.ok(!isEmojiCodePoint('Ť'.charCodeAt(0)))
   assert.ok(!isEmojiCodePoint(0x20))
 })
+
+test('review F5: emoji with no own range and emoji-style sequences go away', () => {
+  // U+25B6 U+FE0F (play), the arrows, U+2139 U+FE0F (information).
+  assert.equal(splitEmoji('▶️ hrá').state, 'hrá')
+  assert.equal(splitEmoji('↗ hore').state, 'hore')
+  assert.equal(splitEmoji('ℹ️ info').state, 'info')
+  assert.equal(splitEmoji('™ x 〰 〽 ㊗ ㊙ y').state, 'x y')
+  // A character with U+FE0F after it is an emoji: U+00A9 U+FE0F, U+00AE U+FE0F.
+  assert.equal(splitEmoji('©️ x ®️').state, 'x')
+  // A keycap: "1" U+FE0F U+20E3, and "2" U+20E3.
+  assert.equal(splitEmoji('1️⃣ prvý 2⃣').state, 'prvý')
+  for (const cp of [0x2190, 0x21ff, 0x25a0, 0x25ff, 0x2122, 0x2139, 0x3030, 0x303d, 0x3297, 0x3299]) {
+    assert.equal(isEmojiCodePoint(cp), true, cp.toString(16))
+  }
+})
+
+test('review F5: a mapped emoji with U+FE0F keeps the text before it', () => {
+  // The lock was removed, so the U+FE0F after it must not remove the "a".
+  assert.deepEqual(splitEmoji('a 🔒️ b'), { state: 'a b', color: 'ok', lead: 'lock' })
+  assert.deepEqual(splitEmoji('a🔒️b'), { state: 'ab', color: 'ok', lead: 'lock' })
+  assert.deepEqual(splitEmoji('⏸️ stop'), { state: 'stop', color: 'muted', lead: 'pause' })
+  // A U+FE0F after a space or at the start removes nothing more.
+  assert.equal(splitEmoji('x ️y').state, 'x y')
+  assert.equal(splitEmoji('️y').state, 'y')
+  // Slovak letters stay.
+  assert.equal(splitEmoji('žltá ďaleko').state, 'žltá ďaleko')
+})

@@ -21,8 +21,18 @@
 // Rows work in parallel: each row has its own call. A row that is sending
 // ignores a new tap (no second call).
 //
+// A CALL error that raised a red strip (link.js callErrorStrip) is not a row
+// error (SPEC.md: "it is not a row error"). The page then resolves send()
+// with BLOCKED_ANSWER: the row goes back to its state with a long buzz, and
+// the strip tells the reason.
+//
 // After destroy() no callback runs: answers and timers of a destroyed page
 // are ignored (research.md: AmazHA 0.12.5, blank or doubled home screen).
+// The one exception: a good answer of a call that was still sending at
+// destroy() gives its item to onResult, so the new state is not lost when
+// the operator goes back at once (research.md: AmazHA 0.12.5, "Running a
+// scene or script and going straight back"). onResult must not touch the
+// widgets of the page.
 
 import { CALL_TIMEOUT_MS } from './messages.js'
 import { TEXTS, errorText } from './texts.js'
@@ -38,11 +48,15 @@ export const DRAG_PX = 12
 // this short time before.
 export const DRAG_TAP_GUARD_MS = 300
 
+// The answer of send() for a CALL error that raised a strip.
+export const BLOCKED_ANSWER = { ok: false, blocked: true }
+
 export const PHASES = { confirm: 'confirm', sending: 'sending', done: 'done', error: 'error', unchanged: 'unchanged' }
 
 // opts:
 //   timers:   { setTimeout, clearTimeout, now }
-//   send(path)            -> Promise of the CALL answer { ok, item }
+//   send(path)            -> Promise of the CALL answer { ok, item }, or of
+//                            BLOCKED_ANSWER (a strip took the error)
 //   buzz(kind)            kind: 'tap' | 'ok' | 'error'
 //   onChange(path)        the row of path must be drawn again
 //   onResult(path, item)  a new state record of the item (from the answer)
@@ -52,6 +66,8 @@ export function createRowActions(opts) {
   let seq = 0
   let confirm = null // { path, at, timer, scrollY }
   const calls = new Map() // path -> { phase, id, timer, error, toggle, wasOn, wantOn }
+  // The ids of the calls that were still sending at destroy().
+  const orphans = new Set()
   const scroll = { y: 0, anchorY: 0, lastFrameAt: -Infinity, lastDragAt: -Infinity }
 
   function changed(path) {
@@ -118,25 +134,44 @@ export function createRowActions(opts) {
     changed(path)
   }
 
+  function itemOf(ans) {
+    return ans && ans.item && typeof ans.item === 'object' ? ans.item : null
+  }
+
+  function result(path, it) {
+    try {
+      opts.onResult(path, it)
+    } catch (err) {
+      // The call is done. The row must not stay in 'sending'.
+    }
+  }
+
   function answer(path, id, ans) {
+    if (dead) {
+      if (!orphans.has(id)) return
+      orphans.delete(id)
+      if (ans && ans.ok === true && itemOf(ans)) result(path, itemOf(ans))
+      return
+    }
     const e = current(path, id)
     if (!e) return
+    if (ans && ans.blocked === true) {
+      // The strip shows the reason: no error phase on the row.
+      clearEntry(path)
+      buzz('error')
+      changed(path)
+      return
+    }
     if (!ans || ans.ok !== true) {
       fail(path, id, ans && ans.error ? ans.error : { code: 'INTERNAL' })
       return
     }
     timers.clearTimeout(e.timer)
     e.timer = null
-    const item = ans.item && typeof ans.item === 'object' ? ans.item : null
-    if (item) {
-      try {
-        opts.onResult(path, item)
-      } catch (err) {
-        // The call is done. The row must not stay in 'sending'.
-      }
-    }
+    const it = itemOf(ans)
+    if (it) result(path, it)
     if (dead) return
-    const newOn = item && typeof item.on === 'boolean' ? item.on : null
+    const newOn = it && typeof it.on === 'boolean' ? it.on : null
     if (e.toggle && e.wasOn !== null && newOn !== null && newOn === e.wasOn) {
       e.phase = PHASES.unchanged
       buzz('error')
@@ -179,7 +214,10 @@ export function createRowActions(opts) {
     }
     Promise.resolve(p).then(
       (ans) => answer(path, id, ans),
-      (err) => fail(path, id, err)
+      (err) => {
+        orphans.delete(id)
+        fail(path, id, err)
+      }
     )
   }
 
@@ -274,7 +312,10 @@ export function createRowActions(opts) {
     dead = true
     if (confirm) timers.clearTimeout(confirm.timer)
     confirm = null
-    for (const e of calls.values()) if (e.timer !== null) timers.clearTimeout(e.timer)
+    for (const e of calls.values()) {
+      if (e.timer !== null) timers.clearTimeout(e.timer)
+      if (e.phase === PHASES.sending) orphans.add(e.id)
+    }
     calls.clear()
   }
 

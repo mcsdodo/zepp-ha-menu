@@ -6,18 +6,23 @@ import { readFileSync } from 'node:fs'
 
 import { createHaClient } from '../app/shared/ha-client.js'
 import { createRequestHandler } from '../app/shared/side-handler.js'
+import { parseMenu } from '../app/shared/menu.js'
 import {
   READ_FETCH_MS,
   READ_BUDGET_MS,
   REASON_MS,
   SERVICE_FETCH_MS,
   CALL_SEND_LIMIT_MS,
-  CALL_TIMEOUT_MS
+  CALL_TIMEOUT_MS,
+  ZML_SHAKE_MS,
+  CALL_TRANSFER_MS,
+  CALL_ANSWER_MARGIN_MS
 } from '../app/shared/messages.js'
 import { fakeTimers, settle } from './fake_clock.mjs'
 import { FIXTURE_MENU } from './mock_ha.mjs'
 
 const MENU_TEXT = readFileSync(FIXTURE_MENU, 'utf8')
+const REV = parseMenu(MENU_TEXT).rev
 const A = 'http://first.example'
 const B = 'http://second.example'
 const settings = { haUrl: A, haUrl2: B, token: 't', menuPath: '/local/garmin/menu.json' }
@@ -44,6 +49,69 @@ test('the times fit together (messages.js)', () => {
   assert.ok(READ_BUDGET_MS < REASON_MS)
   assert.ok(CALL_SEND_LIMIT_MS < CALL_TIMEOUT_MS)
   assert.ok(SERVICE_FETCH_MS < CALL_TIMEOUT_MS)
+  // A request can reach the phone ZML_SHAKE_MS + CALL_TRANSFER_MS after the
+  // tap. The service POST must still start before the watch shows "Bez
+  // odpovede" (the comment in messages.js).
+  assert.ok(ZML_SHAKE_MS + CALL_TRANSFER_MS + CALL_SEND_LIMIT_MS <= CALL_TIMEOUT_MS)
+  assert.ok(CALL_SEND_LIMIT_MS >= 1000, 'room for a menu GET on the LAN after a restart')
+  assert.ok(CALL_ANSWER_MARGIN_MS > 0 && CALL_ANSWER_MARGIN_MS < CALL_TIMEOUT_MS)
+})
+
+// A fetch for one CALL: the service POST answers after serviceMs, the
+// template read after readMs (or never), the menu after menuMs.
+function callFetch(timers, { serviceMs = 10, readMs = 10, menuMs = 10, calls = [] } = {}) {
+  return (opts) => {
+    calls.push({ url: opts.url, at: timers.now() })
+    const isService = opts.url.includes('/api/services/')
+    const isRead = opts.url.endsWith('/api/template')
+    const ms = isService ? serviceMs : isRead ? readMs : menuMs
+    if (ms === null) return hang()
+    const body = isRead ? '{"0": "\ud83d\udd12 zatvoren\u00e1"}' : isService ? '[]' : MENU_TEXT
+    return new Promise((resolve) => timers.setTimeout(() => resolve({ status: 200, body }), ms))
+  }
+}
+
+test('CALL: the state read after the POST ends in time for the watch; a hanging read gives ok with no item', async () => {
+  const timers = fakeTimers()
+  const calls = []
+  const h = handler(timers, callFetch(timers, { serviceMs: 5000, readMs: null, calls }))
+  await settle(h.handle({ method: 'MENU' }), timers)
+  calls.length = 0
+  const r = await settle(h.handle({ method: 'CALL', params: { path: '0', rev: REV } }), timers)
+  assert.equal(r.ok, true)
+  assert.deepEqual(r.value, { ok: true, item: null })
+  assert.ok(r.at <= CALL_TIMEOUT_MS - CALL_ANSWER_MARGIN_MS, 'answered at ' + r.at)
+  assert.ok(r.at < CALL_TIMEOUT_MS)
+  assert.equal(calls.filter((c) => c.url.endsWith('/api/template')).length, 1, 'one read, on one address')
+})
+
+test('CALL: a POST that ends after the read time: no read, ok with no item', async () => {
+  const timers = fakeTimers()
+  const calls = []
+  const h = handler(timers, callFetch(timers, { serviceMs: CALL_TIMEOUT_MS - CALL_ANSWER_MARGIN_MS, calls }))
+  await settle(h.handle({ method: 'MENU' }), timers)
+  calls.length = 0
+  const r = await settle(h.handle({ method: 'CALL', params: { path: '0', rev: REV } }), timers, { step: 10 })
+  assert.deepEqual(r.value, { ok: true, item: null })
+  assert.equal(calls.filter((c) => c.url.endsWith('/api/template')).length, 0, 'no read with no time left')
+})
+
+test('CALL: a fast POST still gets its state read', async () => {
+  const timers = fakeTimers()
+  const h = handler(timers, callFetch(timers, { serviceMs: 300, readMs: 200 }))
+  await settle(h.handle({ method: 'MENU' }), timers)
+  const r = await settle(h.handle({ method: 'CALL', params: { path: '0', rev: REV } }), timers, { step: 10 })
+  assert.deepEqual(r.value, { ok: true, item: { state: 'zatvorená', color: 'ok', lead: 'lock' } })
+})
+
+test('CALL after a restart: a menu GET longer than CALL_SEND_LIMIT_MS sends no service', async () => {
+  const timers = fakeTimers()
+  const calls = []
+  const h = handler(timers, callFetch(timers, { menuMs: CALL_SEND_LIMIT_MS + 500, calls }))
+  const r = await settle(h.handle({ method: 'CALL', params: { path: '3', rev: REV } }), timers)
+  assert.equal(r.ok, false)
+  assert.equal(r.error.code, 'TIMEOUT')
+  assert.equal(calls.filter((c) => c.url.includes('/api/services/')).length, 0)
 })
 
 test('MENU with both addresses dead answers before 10 s, after both were tried', async () => {
@@ -76,7 +144,7 @@ test('the next request tries the good address first', async () => {
   const h = handler(timers, fakeFetch(timers, { dead: [A], calls }))
   await settle(h.handle({ method: 'MENU' }), timers)
   calls.length = 0
-  const r = await settle(h.handle({ method: 'STATES' }), timers)
+  const r = await settle(h.handle({ method: 'STATES', params: { rev: REV } }), timers)
   assert.equal(r.ok, true)
   assert.ok(r.at < 1000, 'no wait for the dead address: ' + r.at)
   assert.deepEqual(calls.map((c) => c.url), [B + '/api/template'])
@@ -109,7 +177,7 @@ test('a service POST with no answer gives TIMEOUT, on one address only', async (
   const h = handler(timers, fetch)
   await settle(h.handle({ method: 'MENU' }), timers)
   calls.length = 0
-  const r = await settle(h.handle({ method: 'CALL', params: { path: '3' } }), timers)
+  const r = await settle(h.handle({ method: 'CALL', params: { path: '3', rev: REV } }), timers)
   assert.equal(r.ok, false)
   assert.equal(r.error.code, 'TIMEOUT', 'not NETWORK: HA can still run the service')
   assert.equal(r.at, SERVICE_FETCH_MS)
@@ -122,7 +190,7 @@ test('CALL after a Side Service restart: no service POST when the menu GET took 
   // First address dead: the menu GET waits READ_FETCH_MS, then the second
   // address answers after 1.5 s: more than CALL_SEND_LIMIT_MS in all.
   const h = handler(timers, fakeFetch(timers, { dead: [A], delay: { [B]: 1500 }, calls }))
-  const r = await settle(h.handle({ method: 'CALL', params: { path: '3' } }), timers)
+  const r = await settle(h.handle({ method: 'CALL', params: { path: '3', rev: REV } }), timers)
   assert.equal(r.ok, false)
   assert.equal(r.error.code, 'TIMEOUT')
   assert.equal(calls.filter((c) => c.url.includes('/api/services/')).length, 0, 'the TV is not switched late')
@@ -132,7 +200,7 @@ test('CALL after a restart with a fast menu GET sends the service', async () => 
   const timers = fakeTimers()
   const calls = []
   const h = handler(timers, fakeFetch(timers, { calls }))
-  const r = await settle(h.handle({ method: 'CALL', params: { path: '3' } }), timers)
+  const r = await settle(h.handle({ method: 'CALL', params: { path: '3', rev: REV } }), timers)
   assert.equal(r.ok, true)
   assert.equal(calls.filter((c) => c.url.includes('/api/services/script/tv_mode')).length, 1)
 })
