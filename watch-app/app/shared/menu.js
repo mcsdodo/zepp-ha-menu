@@ -6,6 +6,7 @@
 // child of the fifth top-level item.
 
 import { ERROR_CODES, haError } from './errors.js'
+import { rowIcon } from './icons.js'
 
 export const ITEM_TYPES = ['template', 'tap', 'toggle', 'group']
 
@@ -85,19 +86,25 @@ export function findItem(menu, path) {
   return node
 }
 
-function toWatchItem(node) {
-  const item = { path: node.path, name: node.name, type: node.type }
+function toWatchItem(node, states) {
+  const item = { path: node.path, name: node.name, type: node.type, icon: rowIcon(node.raw, node.items) }
+  const raw = node.raw || {}
+  if (node.type === 'tap' || node.type === 'template') {
+    if (raw.tap_action && typeof raw.tap_action === 'object' && raw.tap_action.confirm) item.confirm = true
+  }
+  const st = states && Object.prototype.hasOwnProperty.call(states, node.path) ? states[node.path] : null
+  if (st) Object.assign(item, st)
   if (node.items) {
     item.title = node.title
-    item.items = node.items.map(toWatchItem)
+    item.items = node.items.map((child) => toWatchItem(child, states))
   }
   return item
 }
 
-// The MENU answer for the watch: only what the screens show.
-// M2 adds state, icon and color to each item.
-export function toWatchMenu(menu) {
-  return { title: menu.title, items: menu.items.map(toWatchItem) }
+// The MENU answer for the watch: only what the screens show (messages.js).
+// states: the output of decorateStates() in states.js, or null.
+export function toWatchMenu(menu, states) {
+  return { title: menu.title, items: menu.items.map((node) => toWatchItem(node, states || null)) }
 }
 
 export function countItems(menu) {

@@ -1,5 +1,5 @@
 // Watch texts (Slovak, as in menu.json).
-// Texts with "spec" come from SPEC.md. The others are new in M1.
+// Texts with "spec" come from SPEC.md or screens.json. The others are new.
 
 export const TEXTS = {
   loading: 'Načítavam...', // spec
@@ -9,10 +9,21 @@ export const TEXTS = {
   badToken: 'Zlý token', // spec
   noAnswer: 'Bez odpovede', // spec
   httpError: 'Chyba: HTTP ', // spec, the code follows
+  tapHint: 'ťukni', // spec
+  tapHintConfirm: 'ťukni 2x', // spec
+  toggleOn: 'zapnuté', // spec (screen "Group")
+  toggleOff: 'vypnuté', // spec (screen "Group")
+  unavailable: 'nedostupné', // new in M2: HA state "unavailable"
+  groupCount: ' z ', // spec: "N z M zapnuté"
   noAddress: 'Chýba adresa HA',
   badMenu: 'Chybné menu',
   emptyMenu: 'Menu je prázdne',
   error: 'Chyba'
+}
+
+// "2 z 5 zapnuté": the state line of a group row.
+export function groupText(on, all) {
+  return on + TEXTS.groupCount + all + ' ' + TEXTS.toggleOn
 }
 
 // zml MessageError codes (zml src/shared/message.js).

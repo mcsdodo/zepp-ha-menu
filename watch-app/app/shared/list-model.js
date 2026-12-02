@@ -1,14 +1,24 @@
-// The list model of one watch screen, from the MENU answer.
-// The page turns it into SCROLL_LIST data. No @zos imports here.
+// The list model of one watch screen, from the MENU answer (messages.js).
+// The page draws one row for each entry. No @zos imports here.
+//
+// Row: { path, kind, name, sub, tone, icon, iconTone, lead, right, nameTone }
+//   kind:     'item' (template, tap, toggle), 'group', 'unsupported'
+//   sub:      the state line
+//   tone:     color of the state line: 'ok' | 'bad' | 'on' | 'muted'
+//             (the tones of spec/screens.json)
+//   icon:     row icon name (icons.js); iconTone: the tone of the icon,
+//             'plain' for the neutral grey of spec_page.py
+//   lead:     the small icon before the state line: 'lock', 'lock-open',
+//             'pause' or ''
+//   right:    'toggle-on' | 'toggle-off' | 'chev' | 'none'
+//   nameTone: 'plain' (white) or 'muted' (unsupported item)
 
-import { TEXTS } from './texts.js'
+import { TEXTS, groupText } from './texts.js'
+import { isSupportedType } from './menu.js'
 
-// Row kinds. Each kind is one item_config type of the SCROLL_LIST.
-export const ROW_KINDS = {
-  item: 1, // template, tap, toggle: name (M2 adds the state line)
-  group: 2, // name and ">"
-  unsupported: 3 // grey name and "nepodporované"
-}
+export const ROW_KINDS = { item: 'item', group: 'group', unsupported: 'unsupported' }
+
+const TONES = ['ok', 'bad', 'on', 'muted']
 
 function findGroup(items, path) {
   for (const item of items) {
@@ -21,14 +31,65 @@ function findGroup(items, path) {
   return null
 }
 
-function rowFor(item) {
-  if (item.type === 'group') {
-    return { path: item.path, kind: ROW_KINDS.group, name: item.name, sub: '', more: '>' }
+// The icon takes the color of the state when the state has a meaning
+// (spec_page.py: ok, bad, on), else the neutral grey.
+function iconToneFor(tone) {
+  return tone === 'ok' || tone === 'bad' || tone === 'on' ? tone : 'plain'
+}
+
+function toggleSub(item) {
+  const state = typeof item.state === 'string' ? item.state : ''
+  if (item.on === true || state === 'on') return { sub: TEXTS.toggleOn, tone: 'on', right: 'toggle-on' }
+  if (state === 'off') return { sub: TEXTS.toggleOff, tone: 'muted', right: 'toggle-off' }
+  if (state === 'unavailable') return { sub: TEXTS.unavailable, tone: 'muted', right: 'toggle-off' }
+  return { sub: state, tone: 'muted', right: 'toggle-off' }
+}
+
+// "N z M zapnuté" from the toggle children of a group. M counts only the
+// toggle items; a group with no toggle has no state line.
+function groupSub(item) {
+  let all = 0
+  let on = 0
+  for (const child of item.items || []) {
+    if (child.type !== 'toggle') continue
+    all += 1
+    if (child.on === true || child.state === 'on') on += 1
   }
-  if (item.type === 'template' || item.type === 'tap' || item.type === 'toggle') {
-    return { path: item.path, kind: ROW_KINDS.item, name: item.name, sub: '', more: '' }
+  if (all === 0) return { sub: '', tone: 'muted' }
+  return { sub: groupText(on, all), tone: on > 0 ? 'on' : 'muted' }
+}
+
+export function rowFor(item) {
+  const base = {
+    path: item.path,
+    name: item.name,
+    icon: item.icon || 'dot',
+    lead: '',
+    nameTone: 'plain'
   }
-  return { path: item.path, kind: ROW_KINDS.unsupported, name: item.name, sub: TEXTS.unsupported, more: '' }
+  let part
+  if (!isSupportedType(item.type)) {
+    part = { kind: ROW_KINDS.unsupported, sub: TEXTS.unsupported, tone: 'muted', right: 'none', nameTone: 'muted' }
+  } else if (item.type === 'group') {
+    part = Object.assign({ kind: ROW_KINDS.group, right: 'chev' }, groupSub(item))
+  } else if (item.type === 'toggle') {
+    part = Object.assign({ kind: ROW_KINDS.item }, toggleSub(item))
+  } else if (item.type === 'tap') {
+    part = { kind: ROW_KINDS.item, sub: item.confirm ? TEXTS.tapHintConfirm : TEXTS.tapHint, tone: 'muted', right: 'none' }
+  } else {
+    // template
+    const tone = TONES.indexOf(item.color) !== -1 ? item.color : 'muted'
+    part = {
+      kind: ROW_KINDS.item,
+      sub: typeof item.state === 'string' ? item.state : '',
+      tone: tone,
+      right: 'none',
+      lead: typeof item.lead === 'string' ? item.lead : ''
+    }
+  }
+  const row = Object.assign(base, part)
+  row.iconTone = row.kind === ROW_KINDS.unsupported ? 'plain' : iconToneFor(row.tone)
+  return row
 }
 
 // watchMenu: the MENU answer. groupPath: '' for the home screen,
@@ -44,24 +105,23 @@ export function buildScreen(watchMenu, groupPath) {
   return { title: group.title || group.name, rows: group.items.map(rowFor) }
 }
 
-// SCROLL_LIST data for the rows: data_array and data_type_config.
-// One data_type_config entry for each run of rows of the same kind.
-// start and end form a closed interval [start, end] (SCROLL_LIST doc).
-export function scrollListData(rows) {
-  const dataArray = rows.map((r) => ({ name: r.name, sub: r.sub, more: r.more }))
-  const typeConfig = []
-  rows.forEach((r, i) => {
-    const last = typeConfig[typeConfig.length - 1]
-    if (last && last.type_id === r.kind && last.end === i - 1) {
-      last.end = i
-    } else {
-      typeConfig.push({ start: i, end: i, type_id: r.kind })
-    }
-  })
-  return {
-    data_array: dataArray,
-    data_count: dataArray.length,
-    data_type_config: typeConfig,
-    data_type_config_count: typeConfig.length
+// A new menu with the states of a STATES answer. Items that are not in
+// states keep their values. The input is not changed.
+export function applyStates(watchMenu, states) {
+  if (!watchMenu || !Array.isArray(watchMenu.items)) return watchMenu
+  const map = states && typeof states === 'object' ? states : {}
+  const copy = (item) => {
+    const out = Object.assign({}, item)
+    if (Object.prototype.hasOwnProperty.call(map, item.path)) Object.assign(out, map[item.path])
+    if (item.items) out.items = item.items.map(copy)
+    return out
   }
+  return Object.assign({}, watchMenu, { items: watchMenu.items.map(copy) })
+}
+
+// The shape of a screen: the same paths and kinds in the same order.
+// If the shape is the same, the page can update the rows in place.
+export function screenShape(screen) {
+  if (!screen) return ''
+  return screen.rows.map((r) => r.path + ':' + r.kind).join('|')
 }

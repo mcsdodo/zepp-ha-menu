@@ -88,14 +88,29 @@ test('bad menu files give plain error objects', () => {
   assert.throws(() => parseMenu({ items: [{ type: 'group', items: 'x' }] }), { code: 'BAD_MENU' })
 })
 
-test('toWatchMenu sends only path, name, type (and group title and items)', () => {
+test('toWatchMenu sends path, name, type, icon, confirm (and group title and items), no service names', () => {
   const watch = toWatchMenu(parseMenu(fixtureText))
-  assert.deepEqual(watch.items[0], { path: '0', name: 'Garáž', type: 'template' })
-  assert.deepEqual(Object.keys(watch.items[4]).sort(), ['items', 'name', 'path', 'title', 'type'])
-  assert.deepEqual(watch.items[4].items[0], { path: '4/0', name: 'fairy lights', type: 'toggle' })
+  assert.deepEqual(watch.items[0], { path: '0', name: 'Garáž', type: 'template', icon: 'garage' })
+  assert.deepEqual(watch.items[2], { path: '2', name: 'Front door', type: 'tap', icon: 'door', confirm: true })
+  assert.deepEqual(watch.items[3], { path: '3', name: 'TV', type: 'tap', icon: 'tv' })
+  assert.deepEqual(Object.keys(watch.items[4]).sort(), ['icon', 'items', 'name', 'path', 'title', 'type'])
+  assert.deepEqual(watch.items[4].items[0], { path: '4/0', name: 'fairy lights', type: 'toggle', icon: 'bulb' })
   const text = JSON.stringify(watch)
   assert.ok(!text.includes('service'), 'no service names go to the watch')
   assert.ok(!text.includes('entity'), 'no entity ids go to the watch')
+  assert.ok(!text.includes('light.'), 'no entity ids go to the watch')
+  assert.ok(!text.includes('Open the front door?'), 'only the confirm flag goes to the watch in M2')
+})
+
+test('toWatchMenu merges the states by path', () => {
+  const states = {
+    0: { state: 'zatvorená', color: 'ok', lead: 'lock' },
+    '4/2': { state: 'on', on: true }
+  }
+  const watch = toWatchMenu(parseMenu(fixtureText), states)
+  assert.deepEqual(watch.items[0], { path: '0', name: 'Garáž', type: 'template', icon: 'garage', state: 'zatvorená', color: 'ok', lead: 'lock' })
+  assert.equal(watch.items[4].items[2].on, true)
+  assert.equal(watch.items[4].items[1].state, undefined)
 })
 
 test('childPath', () => {

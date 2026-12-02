@@ -2,65 +2,103 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-import { buildScreen, scrollListData, ROW_KINDS } from '../app/shared/list-model.js'
+import { buildScreen, applyStates, screenShape, rowFor, ROW_KINDS } from '../app/shared/list-model.js'
 import { parseMenu, toWatchMenu } from '../app/shared/menu.js'
+import { decorateStates, parseStateResult } from '../app/shared/states.js'
 import { FIXTURE_MENU } from './mock_ha.mjs'
 
-const watchMenu = toWatchMenu(parseMenu(readFileSync(FIXTURE_MENU, 'utf8')))
+const menu = parseMenu(readFileSync(FIXTURE_MENU, 'utf8'))
+// The sample states of spec/screens.json: garage closed, car locked,
+// 2 of 5 lights on (fairy lights, left wall).
+const states = decorateStates(
+  menu,
+  parseStateResult(
+    '{"0": "\\ud83d\\udd12 zatvoren\\u00e1", "1": "\\ud83d\\udd12 zamknut\\u00e9", "4/0": "on", "4/1": "off", "4/2": "on", "4/3": "off", "4/4": "off"}'
+  )
+)
+const watchMenu = toWatchMenu(menu, states)
 
-test('home screen: title and one row for each top-level item', () => {
+const pick = (r) => [r.icon, r.name, r.sub, r.tone, r.lead, r.right]
+
+test('home screen: the rows of screens.json "home"', () => {
   const screen = buildScreen(watchMenu, '')
   assert.equal(screen.title, 'Home')
-  assert.deepEqual(
-    screen.rows.map((r) => [r.path, r.name, r.kind, r.more]),
-    [
-      ['0', 'Garáž', ROW_KINDS.item, ''],
-      ['1', 'Auto', ROW_KINDS.item, ''],
-      ['2', 'Front door', ROW_KINDS.item, ''],
-      ['3', 'TV', ROW_KINDS.item, ''],
-      ['4', 'Kids room', ROW_KINDS.group, '>']
-    ]
-  )
+  assert.deepEqual(screen.rows.map(pick), [
+    ['garage', 'Garáž', 'zatvorená', 'ok', 'lock', 'none'],
+    ['car', 'Auto', 'zamknuté', 'ok', 'lock', 'none'],
+    ['door', 'Front door', 'ťukni 2x', 'muted', '', 'none'],
+    ['tv', 'TV', 'ťukni', 'muted', '', 'none'],
+    ['bulb', 'Kids room', '2 z 5 zapnuté', 'on', '', 'chev']
+  ])
+  assert.deepEqual(screen.rows.map((r) => r.kind), ['item', 'item', 'item', 'item', 'group'])
+  assert.deepEqual(screen.rows.map((r) => r.iconTone), ['ok', 'ok', 'plain', 'plain', 'on'])
 })
 
-test('group screen (for M2): title and its children', () => {
+test('group screen: the rows of screens.json "group"', () => {
   const screen = buildScreen(watchMenu, '4')
   assert.equal(screen.title, 'Kids room')
-  assert.equal(screen.rows.length, 5)
+  assert.deepEqual(screen.rows.map(pick), [
+    ['bulb', 'fairy lights', 'zapnuté', 'on', '', 'toggle-on'],
+    ['bulb', 'left door', 'vypnuté', 'muted', '', 'toggle-off'],
+    ['bulb', 'left wall', 'zapnuté', 'on', '', 'toggle-on'],
+    ['bulb', 'right door', 'vypnuté', 'muted', '', 'toggle-off'],
+    ['bulb', 'right wall', 'vypnuté', 'muted', '', 'toggle-off']
+  ])
   assert.equal(screen.rows[4].path, '4/4')
   assert.equal(buildScreen(watchMenu, '3'), null, 'a non-group path has no screen')
   assert.equal(buildScreen(watchMenu, '9'), null)
   assert.equal(buildScreen(null, ''), null)
 })
 
+test('no states yet: empty state lines, the group shows 0 z 5', () => {
+  const screen = buildScreen(toWatchMenu(menu, null), '')
+  assert.deepEqual(screen.rows.map((r) => [r.sub, r.tone]), [
+    ['', 'muted'],
+    ['', 'muted'],
+    ['ťukni 2x', 'muted'],
+    ['ťukni', 'muted'],
+    ['0 z 5 zapnuté', 'muted']
+  ])
+})
+
+test('open lock is red, pause is grey; other toggle states', () => {
+  assert.deepEqual(pick(rowFor({ path: '0', name: 'G', type: 'template', icon: 'garage', state: 'otvorená', color: 'bad', lead: 'lock-open' })),
+    ['garage', 'G', 'otvorená', 'bad', 'lock-open', 'none'])
+  assert.equal(rowFor({ type: 'template', icon: 'garage', state: 'opening', color: 'muted', lead: 'pause' }).iconTone, 'plain')
+  assert.equal(rowFor({ type: 'template', color: 'pink' }).tone, 'muted', 'unknown color falls back to grey')
+  assert.deepEqual(pick(rowFor({ name: 'x', type: 'toggle', icon: 'bulb', state: 'unavailable', on: false })),
+    ['bulb', 'x', 'nedostupné', 'muted', '', 'toggle-off'])
+  assert.deepEqual(pick(rowFor({ name: 'x', type: 'toggle', icon: 'bulb', state: 'unknown', on: false })),
+    ['bulb', 'x', 'unknown', 'muted', '', 'toggle-off'])
+})
+
 test('an unsupported item is a grey row with "nepodporované"', () => {
-  const screen = buildScreen({ title: 't', items: [{ path: '0', name: 'x', type: 'numeric' }] }, '')
-  assert.equal(screen.rows[0].kind, ROW_KINDS.unsupported)
-  assert.equal(screen.rows[0].sub, 'nepodporované')
+  const screen = buildScreen({ title: 't', items: [{ path: '0', name: 'x', type: 'numeric', icon: 'dot' }] }, '')
+  const r = screen.rows[0]
+  assert.equal(r.kind, ROW_KINDS.unsupported)
+  assert.equal(r.sub, 'nepodporované')
+  assert.equal(r.nameTone, 'muted')
+  assert.equal(r.right, 'none')
 })
 
-test('scrollListData: closed intervals for each run of the same kind', () => {
-  const rows = buildScreen(watchMenu, '').rows
-  const d = scrollListData(rows)
-  assert.equal(d.data_count, 5)
-  assert.deepEqual(d.data_array[4], { name: 'Kids room', sub: '', more: '>' })
-  assert.deepEqual(d.data_type_config, [
-    { start: 0, end: 3, type_id: ROW_KINDS.item },
-    { start: 4, end: 4, type_id: ROW_KINDS.group }
-  ])
-  assert.equal(d.data_type_config_count, 2)
+test('a group with no toggles has no state line', () => {
+  const r = rowFor({ path: '0', name: 'g', type: 'group', icon: 'dot', items: [{ path: '0/0', type: 'tap' }] })
+  assert.deepEqual([r.sub, r.tone, r.right], ['', 'muted', 'chev'])
 })
 
-test('scrollListData: mixed kinds and an empty list', () => {
-  const k = ROW_KINDS
-  const rows = [k.item, k.group, k.group, k.unsupported, k.item].map((kind, i) => ({ kind, name: 'n' + i, sub: '', more: '' }))
-  assert.deepEqual(scrollListData(rows).data_type_config, [
-    { start: 0, end: 0, type_id: k.item },
-    { start: 1, end: 2, type_id: k.group },
-    { start: 3, end: 3, type_id: k.unsupported },
-    { start: 4, end: 4, type_id: k.item }
-  ])
-  const empty = scrollListData([])
-  assert.equal(empty.data_count, 0)
-  assert.equal(empty.data_type_config_count, 0)
+test('applyStates: a STATES answer updates the rows and the group count, the input stays', () => {
+  const before = toWatchMenu(menu, states)
+  const after = applyStates(before, { '4/1': { state: 'on', on: true }, 0: { state: 'otvorená', color: 'bad', lead: 'lock-open' } })
+  assert.equal(buildScreen(after, '').rows[4].sub, '3 z 5 zapnuté')
+  assert.equal(buildScreen(after, '').rows[0].lead, 'lock-open')
+  assert.equal(buildScreen(before, '').rows[4].sub, '2 z 5 zapnuté', 'the input is not changed')
+  assert.equal(applyStates(null, {}), null)
+})
+
+test('screenShape: same paths and kinds give the same shape', () => {
+  const a = buildScreen(toWatchMenu(menu, null), '')
+  const b = buildScreen(watchMenu, '')
+  assert.equal(screenShape(a), screenShape(b))
+  assert.notEqual(screenShape(a), screenShape(buildScreen(watchMenu, '4')))
+  assert.equal(screenShape(null), '')
 })

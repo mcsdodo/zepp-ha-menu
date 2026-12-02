@@ -1,0 +1,141 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+
+import { createKeyNav, FAST_MS, LONG_CLICK_GUARD_MS } from '../app/shared/key-nav.js'
+import { rowTop, contentHeight, scrollForRow, LIST, ROW, SCREEN } from '../app/shared/list-geometry.js'
+
+// Fake timers: run() fires the interval callbacks by hand.
+function fakeTimers() {
+  const t = { time: 1000, intervals: new Map(), next: 1 }
+  return {
+    t,
+    setInterval(fn) {
+      const id = t.next++
+      t.intervals.set(id, fn)
+      return id
+    },
+    clearInterval(id) {
+      t.intervals.delete(id)
+    },
+    now: () => t.time,
+    tick() {
+      t.time += FAST_MS
+      for (const fn of [...t.intervals.values()]) fn()
+    }
+  }
+}
+
+function setup(n = 5) {
+  const timers = fakeTimers()
+  const log = []
+  let count = n
+  const nav = createKeyNav({
+    getCount: () => count,
+    onFocus: (i) => log.push('focus ' + i),
+    onSelect: (i) => log.push('select ' + i),
+    onRefresh: () => log.push('refresh'),
+    timers
+  })
+  return { nav, log, timers, setCount: (c) => (count = c) }
+}
+
+test('no ring until the first UP or DOWN; the first press puts it on the first row', () => {
+  const { nav, log } = setup()
+  assert.equal(nav.index, -1)
+  assert.equal(nav.handle('select', 'click'), true, 'SELECT with no ring: handled, nothing happens')
+  assert.deepEqual(log, [])
+  assert.equal(nav.handle('up', 'click'), true)
+  assert.deepEqual(log, ['focus 0'])
+})
+
+test('DOWN and UP move the ring and go round at the ends', () => {
+  const { nav, log } = setup(3)
+  nav.handle('down', 'click') // 0
+  nav.handle('down', 'click') // 1
+  nav.handle('down', 'click') // 2
+  nav.handle('down', 'click') // 0 (round)
+  nav.handle('up', 'click') // 2 (round)
+  assert.deepEqual(log, ['focus 0', 'focus 1', 'focus 2', 'focus 0', 'focus 2'])
+})
+
+test('SELECT click acts on the row with the ring', () => {
+  const { nav, log } = setup()
+  nav.handle('down', 'click')
+  nav.handle('down', 'click')
+  nav.handle('select', 'click')
+  assert.deepEqual(log, ['focus 0', 'focus 1', 'select 1'])
+})
+
+test('SELECT held refreshes; a click right after the long press is not a row action', () => {
+  const { nav, log, timers } = setup()
+  nav.handle('down', 'click')
+  assert.equal(nav.handle('select', 'long'), true)
+  assert.equal(nav.handle('select', 'click'), true)
+  assert.deepEqual(log, ['focus 0', 'refresh'])
+  timers.t.time += LONG_CLICK_GUARD_MS + 1
+  nav.handle('select', 'click')
+  assert.deepEqual(log, ['focus 0', 'refresh', 'select 0'])
+})
+
+test('UP or DOWN held: the ring moves fast and stops at the end (no going round)', () => {
+  const { nav, log, timers } = setup(4)
+  assert.equal(nav.handle('down', 'long'), true)
+  assert.deepEqual(log, ['focus 0'])
+  timers.tick()
+  timers.tick()
+  timers.tick()
+  timers.tick()
+  timers.tick()
+  assert.deepEqual(log, ['focus 0', 'focus 1', 'focus 2', 'focus 3'])
+  assert.equal(timers.t.intervals.size, 0, 'the timer stops at the end with no release')
+})
+
+test('release stops the fast move', () => {
+  const { nav, log, timers } = setup(10)
+  nav.handle('down', 'click') // 0
+  nav.handle('down', 'long') // 1
+  timers.tick() // 2
+  assert.equal(nav.handle('down', 'release'), true)
+  timers.tick()
+  assert.deepEqual(log, ['focus 0', 'focus 1', 'focus 2'])
+  assert.equal(nav.handle('down', 'release'), false, 'a release with no fast move keeps the default')
+})
+
+test('BACK and other events keep the system default', () => {
+  const { nav, log } = setup()
+  assert.equal(nav.handle('back', 'click'), false)
+  assert.equal(nav.handle('back', 'long'), false)
+  assert.equal(nav.handle('up', 'press'), false)
+  assert.equal(nav.handle('select', 'press'), false)
+  assert.equal(nav.handle('other', 'click'), false)
+  assert.deepEqual(log, [])
+})
+
+test('no rows: nothing moves; a shorter list drops a ring that is out of range', () => {
+  const { nav, log, setCount } = setup(0)
+  nav.handle('down', 'click')
+  assert.deepEqual(log, [])
+  setCount(5)
+  nav.setIndex(4)
+  setCount(2)
+  nav.handle('select', 'click')
+  assert.deepEqual(log, [], 'index 4 is out of range: no select')
+  nav.setIndex(9)
+  assert.equal(nav.index, -1)
+})
+
+test('geometry: rows each 88 px, the last row can scroll to the middle', () => {
+  assert.equal(rowTop(0), ROW.top)
+  assert.equal(rowTop(4), ROW.top + 4 * 88)
+  // the middle of the screen in container coordinates
+  const mid = SCREEN.h / 2 - LIST.y
+  const last = rowTop(4) + ROW.h / 2
+  assert.equal(scrollForRow(4, 5), Math.round(last - mid))
+  assert.ok(contentHeight(5) - LIST.h >= scrollForRow(4, 5))
+  assert.equal(scrollForRow(0, 5), 0, 'the first row does not scroll')
+  assert.equal(scrollForRow(0, 1), 0)
+  assert.equal(contentHeight(0), 0)
+  // the screen y of the focused row center is the screen middle
+  const y = LIST.y + rowTop(3) + ROW.h / 2 - scrollForRow(3, 5)
+  assert.equal(y, SCREEN.h / 2)
+})

@@ -8,6 +8,7 @@
 import { ERROR_CODES, haError } from './errors.js'
 import { baseUrls, joinUrl } from './url.js'
 import { parseMenu } from './menu.js'
+import { parseStateResult } from './states.js'
 
 function headersFor(settings, hasBody) {
   const headers = { Accept: 'application/json' }
@@ -69,7 +70,14 @@ export function createHaClient({ fetch, settings }) {
     return parseMenu(parseJsonBody(res.body))
   }
 
-  // M2: renderTemplate(template) -> POST /api/template.
+  // POST /api/template with one template. HA answers text/plain: the
+  // rendered text. The state template renders JSON, so the result is the
+  // parsed object (see states.js). The token must belong to an HA administrator.
+  async function renderStates(template) {
+    const res = await request('/api/template', { method: 'POST', body: { template: template } })
+    return parseStateResult(res.body)
+  }
+
   // M3: callService(domain, service, data) -> POST /api/services/<domain>/<service>.
-  return { request: request, getMenu: getMenu }
+  return { request: request, getMenu: getMenu, renderStates: renderStates }
 }
