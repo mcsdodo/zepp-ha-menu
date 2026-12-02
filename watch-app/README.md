@@ -2,7 +2,7 @@
 
 A Zepp OS mini app (`appType: app`). It shows the Home Assistant menu of the Garmin watch and sends the same actions. Both watches read one file: [menu.json](../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json) in `HOME_CONFIG_REPO`.
 
-**Status (2026-12-02): specification only. There is no code yet.**
+**Status (2026-12-02): M1 to M4 are written. M1 to M3 run in the Zepp OS Simulator. Nothing is on the watch yet (M5).**
 
 ## Files
 
@@ -12,6 +12,9 @@ A Zepp OS mini app (`appType: app`). It shows the Home Assistant menu of the Gar
 | [spec/screens.json](./spec/screens.json) | The screen mockups of the spec: rows, states and texts of each screen. | Yes |
 | [tools/spec_page.py](./tools/spec_page.py) | Makes the specification page (the artefact, link in [CLAUDE.md](./CLAUDE.md)) from the two spec files. Draws each screen as a round 480 x 480 SVG. | Yes |
 | [research.md](./research.md) | The research: Zepp OS limits, the ready-made HA apps, the design ideas from AmazHA. | Yes |
+| [app/](./app/) | **The app**: the Zeus project (Device App, Side Service, Settings App). Layout, messages, timeouts, build, test and simulator steps: [app/README.md](./app/README.md). | Yes |
+| [tests/](./tests/) | Node tests, the local mock of HA, and the fake HA for the simulator (`sim_mock.mjs`). | Yes |
+| [tools/make_icons.py](./tools/make_icons.py) | Makes the icon PNGs of the app from the shapes of the spec page. | Yes |
 
 ## Common jobs
 
@@ -25,4 +28,6 @@ python3 -I ha-app/tools/spec_page.py
 
 The page goes to `~/.cache/ha-app/spec.html`. The script needs the Python package `markdown`.
 
-**Build and install**: not yet. The app will be a Zeus project in this folder. The simulator and bridge setup is the same as for the face: [../watchface/03-dev-workflow.md](../watchface/03-dev-workflow.md).
+**Build, test, simulator**: [app/README.md](./app/README.md). The simulator and bridge setup is the same as for the face: [../watchface/03-dev-workflow.md](../watchface/03-dev-workflow.md).
+
+**Install on the watch**: not yet (M5).

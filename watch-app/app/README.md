@@ -1,6 +1,6 @@
 # HA Menu -- Zeus project
 
-The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3 Pro (48mm). The specification is [../spec/SPEC.md](../spec/SPEC.md). Milestone: M4 "Cache and errors" (built, not run in the simulator yet).
+The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3 Pro (48mm). The specification is [../spec/SPEC.md](../spec/SPEC.md). Milestones M1 to M4 are written. M1 to M3 run in the Zepp OS Simulator (2026-12-02, with the fake HA, see "Simulator" below). The cache age of M4 is not tested in the simulator yet. Nothing is on the watch yet.
 
 ## Layout
 
@@ -59,7 +59,8 @@ Keys (SPEC.md, "Keys and gestures"): UP and DOWN move the focus ring (the first 
 
 - Each tap buzzes. A group row opens the group screen. A row with no action does nothing more.
 - A `confirm` row (the door): the first tap fills the row with the accent, shows "Ťukni znova", the confirm text and a 3 s countdown ring. A second tap 0.6 s to 3 s later sends `CALL`. A tap on another row, a scroll of more than 12 px, a key move of the ring or the end of the 3 s cancels with no call. A tap before 0.6 s is ignored.
-- Other rows: a spinner and "posielam..." (a toggle moves its pill at once), then a check, a green border and "hotovo" for 2 s with a short buzz, then the new state. An error ("Chyba: HTTP 500", "Bez odpovede" after 8 s, ...) has a red border and a long buzz, and stays until the next refresh or tap. A toggle that comes back with its old state shows "nezmenené" in the same way.
+- Other rows: a spinner and "posielam..." (a toggle moves its pill at once), then a check, a green border and "hotovo" for 2 s with a short buzz, then the new state. An error ("Chyba: HTTP 500", "Bez odpovede" after 8 s, ...) has a red border and a long buzz, and stays until the next refresh or tap.
+- "Bez odpovede" (no answer: the 8 s timer, zml code 4, or `TIMEOUT` of the Side Service): HA can still run the call. The row sends nothing (a tap only buzzes) until a new state comes: the page reads the states at once. Only a read that started after the timeout ends the wait. The text stays until the next refresh or tap. (Found in the simulator 2026-12-02: the read answered in 0.2 s, and when it cleared the row, the text showed only for a moment.) A toggle that comes back with its old state shows "nezmenené" in the same way.
 - Rows work in parallel. A row that is sending ignores a new tap.
 - A touch tap less than 0.3 s after a drag of the list is ignored.
 - After the page is destroyed, no answer and no timer acts on the screen. Only the new state of a CALL that was still sending goes into the menu and the cache (shared/row-actions.js).
@@ -89,7 +90,7 @@ SPEC.md, "States and errors"; screens.json "offline" and "loading".
 | Watch, CALL | 8 s | "Bez odpovede" (SPEC.md). |
 | Side Service, latest start of the service POST | 2 s after the CALL came | 8 s minus the zml shake (5 s, zml 0.0.38) minus 1 s for Bluetooth (an assumption). Later (a slow menu GET after a restart): no service POST, error `TIMEOUT`. |
 | Side Service, the state read after the service POST | ends 6.5 s after the CALL came | No time left: no read, the answer has no item. A failed read is not an error. |
-| Side Service, the service POST | 7 s | Error `TIMEOUT` ("Bez odpovede"), never `NETWORK`, and never the second address. HA can still run the service. |
+| Side Service, the service POST | 7 s | Error `TIMEOUT` ("Bez odpovede"), never `NETWORK`, and never the second address. HA can still run the service. The `timeout` field of this fetch is 7 s + 3 s (`SERVICE_FETCH_EXTRA_MS`): the simulator fetch rejects at its `timeout`, a little before the client timer, and a rejection reads as `NETWORK` (found 2026-12-02). |
 
 ## Build
 
@@ -120,6 +121,31 @@ The tests are in [../tests/](../tests/), outside the Zeus project:
 - [live_menu_check.mjs](../tests/live_menu_check.mjs): a read-only check against the live HA (one GET of `menu.json`, no token). It is not part of `npm test`. Run it by hand: `node ../tests/live_menu_check.mjs`.
 - [live_states_check.mjs](../tests/live_states_check.mjs): a read-only check of the state template against the live HA (one GET of `menu.json`, one `POST /api/template`; any other request is blocked). It reads the token from the environment only: `node --env-file=<file with HA_TOKEN> ../tests/live_states_check.mjs`. Not part of `npm test`.
 
+## Simulator
+
+Tested 2026-12-02. The general setup (the Zepp OS Simulator on the Windows PC 192.0.2.10, the SSH reverse tunnel on port 7650) is in [../../watchface/03-dev-workflow.md](../../watchface/03-dev-workflow.md).
+
+1. Start the fake HA. Never point the simulator at the live HA: a tap in the simulator would open the door.
+   ```sh
+   HOST=0.0.0.0 node ha-app/tests/sim_mock.mjs 8123     # from the repository root
+   ```
+   `SLOW_TV=12000` makes it answer the TV call after 12 s (a test of "Bez odpovede"). It prints each request with its time: that is the only log of the Side Service on the VM.
+2. Open port 8123 for the Windows PC only: `ufw allow from 192.0.2.10 to any port 8123 proto tcp`. Remove the rule after the test: `ufw delete allow from 192.0.2.10 to any port 8123 proto tcp`.
+3. Start one `zeus dev` (from `ha-app/app`, log outside the project):
+   ```sh
+   script -qfc './node_modules/.bin/zeus dev -t "Amazfit T-Rex 3 Pro (48mm)"' ~/.cache/ha-app/zeus-dev.log
+   ```
+4. In the Settings App of the simulator: HA adresa `http://192.0.2.20:8123` (the LAN address of the VM), token `sim-token`.
+
+Found facts:
+
+- The Side Service of the simulator cannot reach `127.0.0.1` of the Windows PC. Its fetch hangs with no error, and the watch shows "Telefón nedostupný" or "Bez odpovede". An SSH `-L 8123:...` forward does not help. Use the LAN address of the VM (step 1 to 4).
+- Run one `zeus dev` only. Before you start one, check with `ps -eo pid,cmd | grep bin/zeus`. Two of them rebuild into the same `dist/` at each change, and one build fails with `ENOENT`.
+- `zeus dev` stops when the simulator disconnects (for example, when the operator restarts the SSH session). Then start it again.
+- If the fake HA gets no request at all after the app starts (the Side Service hangs), only a full restart of the simulator helps.
+- The simulator Console log does not reach the VM. The operator copies the lines (`ha-menu` is the log tag).
+- Do not stop processes with `pkill -f <pattern>` from the agent shell: the pattern also matches the shell itself, and the shell dies (exit code 144). Use the PID.
+
 ## Before an install on a watch
 
-The appId in [app.json](./app.json) is `1139344`, registered by the operator. Only `zeus build` was run for M1 to M4. The simulator, the bridge and the watch are not tested. The state template was run once against the live HA (2026-12-02): 7 values, valid JSON.
+The appId in [app.json](./app.json) is `1139344`, registered by the operator. The operator says that the watch runs Zepp OS 6.x (research.md has 5.0 from the device list). M1 to M3 run in the simulator. The bridge and the watch are not tested. The state template was run once against the live HA (2026-12-02): 7 values, valid JSON. The live HA is read-only for agents: only `GET /local/garmin/menu.json` and `POST /api/template`, never `/api/services/*`.
