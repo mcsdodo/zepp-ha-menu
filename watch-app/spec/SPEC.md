@@ -143,4 +143,5 @@ The operator decided these on 2026-12-02:
 | Confirm | in the row (screen "Confirm"), no dialog |
 | Gap between the two door taps | 0.6 s or more |
 | App ID | `1139344`, registered by the operator on the Zepp Open Platform |
+| App icon | the Home Assistant logo (the `home-assistant` glyph of Material Design Icons), white on a circle of `#18bcf2`, the Home Assistant blue, as AmazHA has it. [tools/make_app_icon.py](../tools/make_app_icon.py) makes it (decided by the operator 2026-12-02, at the first test on the watch) |
 | Code location | `ha-app/app/`, a Zeus project |
