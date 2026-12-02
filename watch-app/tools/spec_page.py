@@ -388,7 +388,7 @@ CSS = r"""
 /* VOICE work: a product spec for one person, calm and exact
    IDEA the app's own black watch screens, drawn as the shipped product
    PICTURE three round screens (home, confirm, group) across the first screen
-   COLOUR watch black ground, SITREP orange accent, green and red only for state
+   COLOUR watch black ground, the orange accent of the watch face, green and red only for state
    TYPE Space Grotesk titles + Inter text, as on the face page
    LAYOUT laptop: title, then the three screens in a row; phone: one screen per row */
 :root { --bg: #0b0c0e; --panel: #15171a; --fg: #e6e8ea; --muted: #a3a9af; --accent: #ff9933; --line: #2a2d31;

@@ -11,7 +11,7 @@ HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows the H
 - One menu for two watches. A change to `menu.json` changes the Garmin watch and the Amazfit watch.
 - Each action is fast: open the app, tap once (or twice for a door), feel a buzz, see the result.
 - The state is always visible with its age. The app never shows an old state as if it is new.
-- The look follows the SITREP Edit face: black background, the accent color of the face (orange by default) for "on" and for focus.
+- The look follows the watch face: black background, the accent color of the face (orange by default) for "on" and for focus.
 
 Research and the reasons for this design: [research.md](../research.md).
 
