@@ -74,13 +74,24 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 
 <!-- screens -->
 
+## Shortcut card
+
+A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a fast way into one item, with the last known state.
+
+- **Content.** The first 4 items of `menu.json`, in file order. To change the tiles, change the order in `menu.json`. This also changes the Garmin menu. An item with no state shows only its icon and its name. A group shows "2 z 5".
+- **Data.** The card reads only the `localStorage` cache of the app. It sends no message to the phone. The Zepp docs say that cards "cannot display some real-time data through Bluetooth connection". AmazHA says that its card switches a light "without opening the app". Not verified on this watch.
+- **Age.** The age of the states is always in the title line. At 10 min or more, the states are grey.
+- **Tap.** A tile opens the app with the list at that item and the focus ring on it. The app then reads the new states. SELECT or a tap on the row sends the call, with the confirm step if the item has one.
+- **Size.** The docs allow a height of 20% to 60% of the screen (96 to 288 px). The card uses 264 px.
+- **First step of the build.** A test card on the watch, because it is not known if this watch shows third-party cards (open question 3). The test also checks the cache, the icon font and a tap on one tile.
+
 ## Keys and gestures
 
 | Input | Effect |
 |---|---|
 | Tap a row | the action of the row (see "Menu file") |
 | Swipe up or down | scroll the list |
-| UP or DOWN key | move a focus ring to the previous or next row, and scroll the list so that the row is visible. The first press puts the ring on the first row. Held: the ring moves fast. With touch only, no ring shows. |
+| UP or DOWN key | move a focus ring to the previous or next row, and scroll the list so that the row is visible. The first press puts the ring on the first row. Held: the ring moves fast. With touch only, no ring shows, except after a tap on the shortcut card. |
 | Swipe right, BACK key | go back one screen; on the home screen, close the app |
 | SELECT key | act on the row with the focus ring, the same as a tap on it. A `confirm` row needs 2 presses, 0.6 s or more apart, as for 2 taps. With no ring: nothing. |
 | SELECT key, held | refresh the states now |
@@ -148,13 +159,14 @@ The app does not vibrate: no buzz for a tap, a result or an error (decided by th
 | M4 Cache and errors | `localStorage` cache with its age, the strips, the timeouts. | planned |
 | M5 On the watch | Install through the bridge. Test the shortcut button, the keys (UP, DOWN, SELECT, SELECT held), the emoji in the font, and the time from tap to result. | planned |
 | Icons | Row icons from MDI: the icon font, the `icon` attribute of HA, the rules ("Row icons"). | verified |
-| Later, if wanted | The shortcut card (4 tiles). A cover screen for the garage (up, stop, down). A tap area on the face that opens the app. | later |
+| Card | The shortcut card ("Shortcut card"). First a test card on the watch. | planned |
+| Later, if wanted | A cover screen for the garage (up, stop, down). A tap area on the face that opens the app. | later |
 
 ## Open questions
 
 1. **Away from home.** `homeassistant.example.com` resolves only on the LAN. Is the app for home use only, or do we add a public name (Cloudflare Tunnel) or a phone VPN? How does the Garmin watch reach HA away from home now?
 2. **Shortcut button.** Does the watch list a third-party app in Shortcut Buttons? Test on the watch.
-3. **Shortcut card.** The T-Rex 3 Pro row in the Zepp device list says SecondaryWidget "NO". Does a shortcut card (`AppWidget`) of a third-party app show on this watch? AmazHA says its card works "on the watch's shortcut cards", but it does not name the T-Rex.
+3. **Shortcut card.** The T-Rex 3 Pro row in the Zepp device list says SecondaryWidget "NO". Does a shortcut card (`AppWidget`) of a third-party app show on this watch? AmazHA says its card works "on the watch's shortcut cards", but it does not name the T-Rex. The docs have no list of watches for shortcut cards. Test on the watch before the build of the card.
 4. **Garage tap.** `menu.json` has only `cover.stop_cover`. Is a cover screen (up, stop, down) wanted, or is stop enough?
 
 ## Decisions

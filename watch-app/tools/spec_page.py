@@ -233,6 +233,8 @@ def screen_svg(s):
         return frame(body, s['name'])
     if kind == 'card':
         return frame(card_body(s), s['name'])
+    if kind == 'shortcut':
+        return frame(shortcut_body(s), s['name'])
     if kind == 'cover':
         return frame(cover_body(s), s['name'])
     body, y = head(s)
@@ -242,7 +244,36 @@ def screen_svg(s):
     return frame(body, s['name'])
 
 
+def shortcut_body(s):
+    """The shortcut card in the card list of the watch: 400 x 264, 4 tiles of 180 x 95.
+    "old": true draws the states in grey. No "tiles": the card with no cache."""
+    w, h = 400, 264
+    x0, y0 = CX - w / 2, CX - h / 2
+    out = ['<rect x="%.1f" y="%.1f" width="%d" height="%d" rx="40" fill="#0d0f11"/>' % (x0, y, w, h)
+           for y in (y0 - h - 12, y0 + h + 12)]  # the next cards of the list
+    out.append('<rect x="%.1f" y="%.1f" width="%d" height="%d" rx="40" fill="#16181b"/>' % (x0, y0, w, h))
+    if not s.get('tiles'):
+        out.append(row_icon('home-assistant' if 'home-assistant' in MDI else 'lightbulb', CX - 32, y0 + 44, 64, '#d6d9dc'))
+        out.append(text(CX, y0 + 158, s['empty'][0], 26, '#fff', 600, 'middle'))
+        out.append(text(CX, y0 + 194, s['empty'][1], 21, '#9aa0a6', 500, 'middle'))
+        return ''.join(out)
+    old = s.get('old')
+    out.append(text(x0 + 30, y0 + 36, 'HA Menu', 20, '#d6d9dc', 600))
+    out.append(text(x0 + w - 30, y0 + 36, s['age'], 20, '#fff' if old else '#9aa0a6', 700 if old else 500, 'end'))
+    for i, t in enumerate(s['tiles']):
+        tx, ty = x0 + 16 + (i % 2) * 188, y0 + 50 + (i // 2) * 103
+        tone = 'muted' if old else t['tone']
+        c = TONE[tone]
+        out.append('<rect x="%.1f" y="%.1f" width="180" height="95" rx="24" fill="%s"/>' % (
+            tx, ty, '#3d1a18' if tone == 'bad' else '#24272b'))
+        out.append(row_icon(t['icon'], tx + 14, ty + 12, 34, c if tone != 'muted' else '#d6d9dc'))
+        out.append(text(tx + 56, ty + 36, t.get('sub', ''), 19, c, 500))
+        out.append(text(tx + 14, ty + 77, t['name'], 21, '#fff', 600))
+    return ''.join(out)
+
+
 def card_body(s):
+    """The first drawing of the card. Only --compare with an old spec uses it."""
     out = [text(CX, 92, 'Skratky', 22, '#9aa0a6', 600, 'middle')]
     x0, y0, w, h = PAD + 58, 116, 2 * R - 116, 262
     out.append('<rect x="%.1f" y="%d" width="%d" height="%d" rx="30" fill="#141619"/>' % (x0, y0, w, h))

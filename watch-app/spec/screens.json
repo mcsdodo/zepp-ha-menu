@@ -169,18 +169,48 @@
     },
     {
       "id": "card",
-      "name": "Shortcut card (later)",
-      "kind": "card",
-      "status": "later",
+      "name": "Shortcut card",
+      "kind": "shortcut",
+      "status": "planned",
+      "age": "pred 2 min",
       "tiles": [
         {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
-        {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok"},
+        {"icon": "car", "name": "Auto", "sub": "odomknuté", "tone": "bad"},
         {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
-        {"icon": "television", "name": "TV", "sub": "ťukni", "tone": "muted"}
+        {"icon": "television", "name": "TV", "tone": "muted"}
       ],
       "text": [
-        "Later, if the watch shows third-party shortcut cards (open question 3). Swipe up on the face to see it.",
-        "4 tiles from the top of `menu.json`, with the cached state and its age. A tap opens the app on that item; it does not send the call, so a door cannot open by an accidental tap."
+        "Swipe up on the face to see it. The card shows the first 4 items of `menu.json`: icon, state and name. An open or unlocked item has a red tile.",
+        "A tap on a tile opens the app on that item. It never sends the call, so an accidental tap cannot open a door. A tap on a group opens the group screen. A tap on the title opens the home screen.",
+        "Sizes are assumed: 400 x 264 px. The watch gives the real width, margin and corner radius (`getAppWidgetSize()`)."
+      ]
+    },
+    {
+      "id": "card-old",
+      "name": "Shortcut card, old states",
+      "kind": "shortcut",
+      "status": "planned",
+      "old": true,
+      "age": "pred 3 h",
+      "tiles": [
+        {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
+        {"icon": "car", "name": "Auto", "sub": "odomknuté", "tone": "bad"},
+        {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
+        {"icon": "television", "name": "TV", "tone": "muted"}
+      ],
+      "text": [
+        "You will see this one most often. The card shows the states of the last time the app was open. It does not read HA.",
+        "When the states are 10 min old or more, they lose their color and the age turns white. So an old \"zamknuté\" never looks like a new one."
+      ]
+    },
+    {
+      "id": "card-empty",
+      "name": "Shortcut card, no data",
+      "kind": "shortcut",
+      "status": "planned",
+      "empty": ["Zatiaľ bez údajov", "Ťukni a otvor HA Menu"],
+      "text": [
+        "Before the first start of the app, or after a cache reset. A tap opens the app."
       ]
     },
     {
