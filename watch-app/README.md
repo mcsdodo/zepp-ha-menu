@@ -12,6 +12,7 @@ A Zepp OS mini app (`appType: app`). It shows the Home Assistant menu of the Gar
 | [spec/screens.json](./spec/screens.json) | The screen mockups of the spec: rows, states and texts of each screen. | Yes |
 | [tools/spec_page.py](./tools/spec_page.py) | Makes the specification page (the artefact, link in [CLAUDE.md](./CLAUDE.md)) from the two spec files. Draws each screen as a round 480 x 480 SVG. | Yes |
 | [research.md](./research.md) | The research: Zepp OS limits, the ready-made HA apps, the design ideas from AmazHA. | Yes |
+| [IDEA_POOL.md](./IDEA_POOL.md) | Parked ideas: not approved, not planned. | Yes |
 | [app/](./app/) | **The app**: the Zeus project (Device App, Side Service, Settings App). Layout, messages, timeouts, build, test and simulator steps: [app/README.md](./app/README.md). | Yes |
 | [tests/](./tests/) | Node tests, the local mock of HA, and the fake HA for the simulator (`sim_mock.mjs`). | Yes |
 | [tools/make_icons.py](./tools/make_icons.py) | Makes the icon PNGs of the app from the shapes of the spec page. | Yes |
