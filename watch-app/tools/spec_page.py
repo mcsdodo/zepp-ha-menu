@@ -463,8 +463,8 @@ def arch_html():
             link('Bluetooth', 'messaging') +
             node('Phone', 'Zepp App', ['Side Service: all HTTP', 'Settings App: address, token', 'token stays here']) +
             link('HTTPS', 'Bearer token') +
-            node('Home Assistant', 'homeassistant.example.com', ['<code>/local/ha-menu/menu.json</code>', '<code>/api/template</code>', '<code>/api/services/...</code>'], 'ha') +
-            '</div>')
+            node('Home Assistant', 'homeassistant.example.com', ['<code>/local/garmin/menu.json</code>', '<code>/api/template</code>', '<code>/api/services/...</code>'], 'ha') +
+            '</div><p class="also">The Garmin watch reads the same <code>menu.json</code> through its own app. One file, two watches.</p>')
 
 
 CSS = r"""
@@ -489,9 +489,6 @@ p { margin: 0; }
 strong, b { color: var(--fg); font-weight: 600; }
 a { color: var(--accent); }
 code { font-family: var(--mono); font-size: .86em; color: var(--fg); background: var(--panel); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
-pre { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.5; }
-td:first-child code { overflow-wrap: normal; }
-pre code { background: none; padding: 0; overflow-wrap: normal; }
 ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
 .status { font-size: .95rem; }
 nav.scroll { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
@@ -558,7 +555,7 @@ def build():
     marks = {'hero': hero_html(), 'screens': screens_html(), 'arch': arch_html()}
     for k in marks:
         src = src.replace('<!-- %s -->' % k, 'MARK%sMARK' % k.upper())
-    body = markdown.markdown(src, extensions=['tables', 'sane_lists', 'fenced_code'])
+    body = markdown.markdown(src, extensions=['tables', 'sane_lists'])
     for k, v in marks.items():
         body = body.replace('<p>MARK%sMARK</p>' % k.upper(), v)
     body = re.sub(r'<table>', '<div class="tbl"><table>', body).replace('</table>', '</table></div>')

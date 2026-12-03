@@ -2,13 +2,13 @@
 
 Status: draft, 2026-12-02. M1 to M3 run in the Zepp OS Simulator, with a fake HA (`tests/sim_mock.mjs`). The app is on the watch (installed through the bridge, 2026-12-02); the tests of M5 are open. Each use case, screen and milestone has a status: planned, later, built, verified (checked on the watch). This file and [screens.json](./screens.json) are the source of truth. [tools/spec_page.py](../tools/spec_page.py) makes the artifact page from them. Do not edit the page by hand.
 
-HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows a menu of Home Assistant (HA) items and sends their HA actions. The menu is one file, `homeassistant/www/ha-menu/menu.json` in `HOME_CONFIG_REPO`, in the format of this app ("Menu file").
+HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows the Home Assistant (HA) menu of the Garmin watch, and it sends the same HA actions. Both watches read one menu file: `homeassistant/www/garmin/menu.json` in `HOME_CONFIG_REPO` ([menu.json](../../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json)).
 
 <!-- hero -->
 
 ## Goal
 
-- One small menu file that is easy to edit. A change to `menu.json` changes the watch, with no new build.
+- One menu for two watches. A change to `menu.json` changes the Garmin watch and the Amazfit watch.
 - Each action is fast: open the app, tap once (or twice for a door), see the result.
 - The state is always visible with its age. The app never shows an old state as if it is new.
 - The look follows the watch face: black background, the accent color of the face (orange by default) for "on" and for focus.
@@ -19,110 +19,49 @@ Research and the reasons for this design: [research.md](../research.md).
 
 | Id | The operator wants to | Menu item | HA call | Status |
 |---|---|---|---|---|
-| UC1 | See if the garage door is open, closed or stopped | Garáž (`states`) | `POST /api/template` | built |
+| UC1 | See if the garage door is open, closed or stopped | Garáž (`template`) | `POST /api/template` | built |
 | UC2 | Stop the garage door while it moves | Garáž, tap | `cover.stop_cover` | planned |
-| UC3 | See if the car is locked, and lock or unlock it | Auto (`states`) | `script.car_lock_toggle` with `lock_entity_id` | built |
-| UC4 | Open the front door, with a confirm step, and see if the door is open or closed | Front door (`states` of the entrance magnet `binary_sensor.front_door_contact`, `confirm`) | `script.open_front_door` with `door_id: 1` | built |
-| UC5 | Turn off the TV | TV | `script.tv_mode` with `mode: Off` | planned |
-| UC6 | See and switch the 5 lights in the kids' room | Kids room (`items` with `toggle`) | `light.toggle` | built |
-| UC7 | Change the menu | edit `menu.json`, deploy with `scripts/ha-static.py` | `GET /local/ha-menu/menu.json` | planned |
+| UC3 | See if the car is locked, and lock or unlock it | Auto (`template`) | `script.car_lock_toggle` with `lock_entity_id` | built |
+| UC4 | Open the front door, with a confirm step, and see if the door is open or closed | Front door (`template` of the entrance magnet `binary_sensor.front_door_contact`, `confirm`) | `script.open_front_door` with `door_id: 1` | built |
+| UC5 | Turn off the TV | TV (`tap`) | `script.tv_mode` with `mode: Off` | planned |
+| UC6 | See and switch the 5 lights in the kids' room | Kids room (`group` of `toggle`) | `light.toggle` | built |
+| UC7 | Change the menu for both watches | edit `menu.json`, deploy with `scripts/ha-static.py` | `GET /local/garmin/menu.json` | planned |
 | UC8 | Use the app when the phone has no connection to HA | all | none: the cached state with its age, and the reason | planned |
-| UC9 | See if the PC runs, and put it to sleep, with a confirm step | PC (`states`, `confirm`) | `button.press` on `button.pc_sleep` | planned |
+| UC9 | See if the PC runs, and put it to sleep, with a confirm step | PC (`template`, `confirm`) | `button.press` on `button.pc_sleep` | planned |
 
 ## Menu file
 
-The file has the format of this app. It is not the GarminHomeAssistant format. The Garmin watch keeps its own file, `www/garmin/menu.json`, and this app does not read it.
+The app reads the GarminHomeAssistant format, the same file that the Garmin watch reads. It does not add fields to the file. Supported item types: the 4 types that `menu.json` uses now.
 
-```json
-{
-  "title": "Home",
-  "items": [
-    {
-      "name": "Garáž",
-      "icon": "garage",
-      "entity": "cover.garage_door",
-      "states": {
-        "open": { "text": "otvorená", "color": "bad", "mark": "lock-open" },
-        "closed": { "text": "zatvorená", "color": "ok", "mark": "lock" },
-        "*": { "mark": "pause" }
-      },
-      "action": "cover.stop_cover"
-    },
-    {
-      "name": "Auto",
-      "icon": "car",
-      "entity": "lock.car_lock",
-      "states": {
-        "locked": { "text": "zamknuté", "color": "ok", "mark": "lock" },
-        "*": { "text": "odomknuté", "color": "bad", "mark": "lock-open" }
-      },
-      "action": "script.car_lock_toggle",
-      "data": { "lock_entity_id": "lock.car_lock" }
-    },
-    {
-      "name": "Front door",
-      "icon": "door",
-      "entity": "binary_sensor.front_door_contact",
-      "states": { "on": { "text": "otvorené" }, "off": { "text": "zatvorené" } },
-      "action": "script.open_front_door",
-      "data": { "door_id": 1 },
-      "confirm": true
-    },
-    {
-      "name": "TV",
-      "icon": "television",
-      "action": "script.tv_mode",
-      "data": { "mode": "Off" }
-    },
-    {
-      "name": "PC",
-      "icon": "desktop-tower",
-      "entity": "button.pc_sleep",
-      "states": { "unavailable": { "text": "spí" }, "*": { "text": "beží" } },
-      "action": "button.press",
-      "confirm": true
-    },
-    {
-      "name": "Kids room",
-      "icon": "lightbulb",
-      "items": [
-        { "name": "fairy lights", "entity": "light.plug_3", "action": "toggle" },
-        { "name": "left door", "entity": "light.kids_room_door_left", "action": "toggle" },
-        { "name": "left wall", "entity": "light.kids_room_wall_left", "action": "toggle" },
-        { "name": "right door", "entity": "light.kids_room_door_right", "action": "toggle" },
-        { "name": "right wall", "entity": "light.kids_room_wall_right", "action": "toggle" }
-      ]
-    }
-  ]
-}
-```
+| Type | Row shows | Tap |
+|---|---|---|
+| `template` | `name`, and `content` rendered by HA as the state line | `tap_action` if it is present, else nothing |
+| `tap` | `name`, and the hint "ťukni" ("ťukni 2x" if `confirm` is set) | `tap_action` |
+| `toggle` | `name`, the state of `entity`, a toggle pill | `<domain>.toggle` on `entity` |
+| `group` | `name`, "N z M zapnuté" for its toggles, and `>` | opens the group screen with `title` and `items` |
 
-| Field | Meaning |
-|---|---|
-| `name` | The text of the row. The only field that each item must have. |
-| `icon` | An MDI name ("Row icons"). Optional. |
-| `entity` | The entity whose state the row shows. Optional. |
-| `states` | For each HA state: `text`, `color` (`ok`, `bad`, `on`, `muted`) and `mark` (the small icon `lock`, `lock-open`, `pause`). All three are optional. `*` is for all other states. With no `text`, the row shows the HA state. |
-| `action` | `toggle` (the row gets a toggle pill), or an HA action such as `cover.stop_cover`. With no `action`, a tap does nothing. |
-| `data` | The data of the action. With no `data`, the app sends `entity_id` with the `entity` of the item. |
-| `confirm` | `true`: the item needs a second tap. It works for each `action`, also for `toggle`. Any value other than `false` counts as `true`. |
-| `items` | The item is a group. The row shows "N z M zapnuté" for its toggles and `>`, and a tap opens the group screen. |
-
-- There is no `type` field. The other fields say what the row is.
-- A row with an `action` and no `entity` shows the hint "ťukni", or "ťukni 2x" with `confirm`.
-- An item with no `name` or with an `action` that is not valid shows as a grey row with "nepodporované". The app does not stop.
-- The second tap of a `confirm` row counts only 0.6 s or more after the first, so a fast double tap cannot open the door (decided 2026-12-02, see "Decisions").
-- The file has no templates and no emoji.
+- An item of an other type shows as a grey row with "nepodporované". The app does not stop.
+- `tap_action.confirm` turns on the second-tap confirm (screen "Confirm"). Its text is the question. The second tap counts only 0.6 s or more after the first, so a fast double tap cannot open the door (decided 2026-12-02, see "Decisions").
+- The `content` templates contain emoji (🔒 🔓 ⏸️ 💤 🖥️). The watch font may not draw them. The Side Service removes each emoji from the text and maps it to an icon and a color: 🔒 to a green lock, 🔓 to a red open lock, ⏸️ to a grey pause. Other emoji are removed.
+- A `template` row with `confirm` shows its state, not the hint "ťukni 2x". It still needs 2 taps.
 
 ### Row icons
 
-Each row has an icon from Material Design Icons (MDI), the icon set of HA. The watch draws it as a glyph of an icon font, in the color of the row state. The first source that gives an icon wins:
+Each row has an icon from Material Design Icons (MDI), the icon set of HA. The watch draws it as a glyph of an icon font, in the color of the row state. `menu.json` has no icon field, and the app does not add one. The Side Service chooses the icon of a row. The first source that gives an icon wins:
 
-1. The `icon` field of the item in `menu.json`, for example `garage`.
-2. The `icon` attribute of the `entity` in HA, for example `mdi:light-recessed`.
-3. `lightbulb` for a `toggle`, `circle-small` for all others.
+1. **HA.** The `icon` attribute of the `entity` of the item, for example `mdi:garage`. The operator sets it in HA (entity settings, Icon). An icon that is not in the font of the app counts as no icon. The template that reads the states also reads this attribute, so a changed icon shows at the next refresh.
+2. **Rules.** The rules of the app, from the entity and the service of the item:
 
-An icon that is not in the font of the app counts as no icon. The app does not guess an icon from the words in an entity name.
+| Rule | MDI icon |
+|---|---|
+| entity or service domain `cover` | `garage` |
+| entity domain `lock` | `car` |
+| entity `camera`, service domain `dahua`, or the word `door` | `door` |
+| entity or service domain `media_player`, or the word `tv` | `television` |
+| the word `pc` | `desktop-tower` |
+| entity or service domain `light` or `switch` | `lightbulb` |
+| `group` | the icon of its first child that is not `circle-small` |
+| all others | `circle-small` |
 
 - **The font.** MDI 7.4.47 (Apache-2.0), only the icons with the MDI tag "Home Automation" (659 icons), and `car` and `circle-small`: 661 icons, 97 KiB. [tools/make_icon_font.py](../tools/make_icon_font.py) makes it from the MDI packages, with `--pua`. An icon outside the font needs a new build.
 - **Code points U+E000 and up, not the MDI code points.** MDI puts its icons at U+F0001 and up. On the watch, the system emoji font has its own glyphs there, and it wins over the font of the app: the first install showed a handshake emoji for the garage and a wine glass for the car (found on the watch 2026-12-02). So the font tool moves the glyphs to U+E000 and up, with a format 4 table. The watch draws them right (checked on the watch 2026-12-02).
@@ -139,7 +78,7 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 
 A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a fast way into one item, with the last known state.
 
-- **Content.** The first 4 items of `menu.json`, in file order. To change the tiles, change the order in `menu.json`. An item with no state shows only its icon and its name. A group shows "2 z 5".
+- **Content.** The first 4 items of `menu.json`, in file order. To change the tiles, change the order in `menu.json`. This also changes the Garmin menu. An item with no state shows only its icon and its name. A group shows "2 z 5".
 - **Data.** The card reads only the `localStorage` cache of the app. It sends no message to the phone. The Zepp docs say that cards "cannot display some real-time data through Bluetooth connection". AmazHA says that its card switches a light "without opening the app". Not verified on this watch.
 - **Age.** The age of the states is always in the title line. At 10 min or more, the states are grey.
 - **Tap.** A tile opens the app with the list at that item and the focus ring on it. The app then reads the new states. SELECT or a tap on the row sends the call, with the confirm step if the item has one.
@@ -171,11 +110,11 @@ A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a f
 
 | Watch asks | Side Service does | Answer |
 |---|---|---|
-| `MENU` | `GET <menu address>`, then one `POST /api/template` for all states (below) | items with `name`, the kind of the row, `state`, `icon` (the MDI name), `glyph` (its code point in the font), `color`, `path` |
+| `MENU` | `GET <menu address>`, then one `POST /api/template` for all states (below) | items with `name`, `type`, `state`, `icon` (the MDI name), `glyph` (its code point in the font), `color`, `path` |
 | `CALL {path, rev, on}` | checks that `rev` is the revision of its own copy of the menu (else the error "Menu sa zmenilo" and no call), finds the item by `path`, `POST /api/services/<domain>/<service>` with `data`, then reads the state again. `on` (a toggle only) is the state that the watch shows. HA answers the POST before a light reports its new state, so the Side Service reads the state of a toggle again every 0.5 s until it is not `on`, for at most 3 s (found on the watch 2026-12-02: the light went on, but the row showed "nezmenené") | `{ok, item}` or `{error}` |
-| `STATES {rev}` | one `POST /api/template` | states, and `icon` and `glyph` of each item that has no `icon` in `menu.json` and whose entity has an `icon` attribute in the font |
+| `STATES {rev}` | one `POST /api/template` | states, and `icon` and `glyph` of each item whose entity has an `icon` attribute in the font |
 
-- **One request for all states.** The Side Service builds one template that renders a JSON object: the state and the `icon` attribute of each `entity`, keyed by item `path`. One HTTP call per refresh, not one per row. The Side Service then finds the text, the color and the mark in `states`.
+- **One request for all states.** The Side Service builds one template that renders a JSON object: the `content` of each `template` item and the state of each `toggle` entity, keyed by item `path`. One HTTP call per refresh, not one per row. Checked 2026-12-02 against the live HA: one call returned all 7 values of `menu.json` (`{"0": "🔒 zatvorená", "1": "🔒 zamknuté", "4/0": "off", ...}`). The template uses `{% set v %}<content>{% endset %}` for each item and collects the values in a `namespace` dict, then `tojson`. For each item with an `entity`, it also collects `state_attr(<entity>, 'icon')` under the key `<path>#icon` ("Row icons"). If the template fails, the rows get the icons of the rules.
 - **The watch sends no service names.** It sends only the `path` of the item (for example `4/2`). The Side Service takes the service and the data from `menu.json`. So a broken or old watch cache cannot call a wrong service.
 - **Menu revision.** The `MENU` answer has `rev`, a hash of `menu.json`. The watch sends it back with `CALL` and `STATES`. If `menu.json` changed and the items moved, the same `path` can name another item: the Side Service then refuses the call, the row shows "Menu sa zmenilo", and the watch gets the new menu.
 - The token must belong to an HA administrator, because `/api/template` needs it.
@@ -187,7 +126,7 @@ A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a f
 | HA address | `https://homeassistant.example.com` | Only on the home LAN now: public DNS has no record for this name (checked 2026-12-02). |
 | Second HA address | empty | Optional, for use away from home. Tried when the first address fails. |
 | Token | empty | A long-lived access token of an HA administrator. |
-| Menu address | `/local/ha-menu/menu.json` | Relative to the HA address. |
+| Menu address | `/local/garmin/menu.json` | Relative to the HA address. |
 | Test | button | Shows "OK, N položiek" or the error. |
 
 ## States and errors
@@ -220,7 +159,6 @@ The app does not vibrate: no buzz for a tap, a result or an error (decided by th
 | M4 Cache and errors | `localStorage` cache with its age, the strips, the timeouts. | planned |
 | M5 On the watch | Install through the bridge. Test the shortcut button, the keys (UP, DOWN, SELECT, SELECT held), the emoji in the font, and the time from tap to result. | planned |
 | Icons | Row icons from MDI: the icon font, the `icon` attribute of HA, the rules ("Row icons"). | verified |
-| Menu format | The format of "Menu file", in its own file. First the new file in HA, then the app. If the phone has a saved menu address, change it to the new one. | planned |
 | Card | The shortcut card ("Shortcut card"). First a test card on the watch. | planned |
 | Later, if wanted | A cover screen for the garage (up, stop, down). A tap area on the face that opens the app. | later |
 
