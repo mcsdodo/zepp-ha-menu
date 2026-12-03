@@ -53,9 +53,9 @@ function store() {
   return st
 }
 
-// The group path from the router params: a JSON string {"path": "4"}, or an
-// object. '' for the home screen.
-export function groupPathOf(params) {
+// A path from the router params, a JSON string or an object: {"path": "4"} for
+// a group screen, {"focus": "1"} from the shortcut card. '' if it is not there.
+export function groupPathOf(params, key) {
   if (!params) return ''
   let p = params
   if (typeof params === 'string') {
@@ -65,7 +65,8 @@ export function groupPathOf(params) {
       return ''
     }
   }
-  return p && typeof p.path === 'string' ? p.path : ''
+  const v = p ? p[key || 'path'] : ''
+  return typeof v === 'string' ? v : ''
 }
 
 function messageOf(e) {
@@ -83,6 +84,8 @@ export function listPage({ home }) {
       // state object between instances, so the page does not use it for this.
       this.life = { dead: false }
       this.groupPath = home ? '' : groupPathOf(params)
+      // The item that the shortcut card opened: the ring goes on its row.
+      this.focusPath = home ? groupPathOf(params, 'focus') : ''
       this.view = null
       this.nav = null
       this.screen = null
@@ -183,6 +186,7 @@ export function listPage({ home }) {
         this.nav = createKeyNav({
           getCount: () => (this.view ? this.view.rowCount() : 0),
           onFocus: (i) => {
+            this.focusPath = ''
             // A key move of the ring cancels a confirm (screens.json "confirm").
             this.actions.cancelConfirm()
             this.view.focus(i)
@@ -350,6 +354,12 @@ export function listPage({ home }) {
       if (this.view.setScreen(shown, now)) {
         // New rows: the ring goes away, the keys start again from no ring.
         this.nav.setIndex(-1)
+        const i = this.focusPath ? screen.rows.findIndex((r) => r.path === this.focusPath) : -1
+        if (i !== -1) {
+          this.nav.setIndex(i)
+          this.view.focus(i)
+          this.actions.setScroll(this.view.scrollY())
+        }
       }
       this.syncTicker()
     },
@@ -469,6 +479,7 @@ export function listPage({ home }) {
         if (this.life.dead) return
         const row = this.screen && this.screen.rows[i]
         if (!row || !this.actions) return
+        this.focusPath = ''
         const st = store()
         const blocked = !!st.menu && !!st.link.strip
         const r = this.actions.tap(row, source, blocked)

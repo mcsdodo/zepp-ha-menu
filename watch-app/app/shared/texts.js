@@ -28,6 +28,8 @@ export const TEXTS = {
   appName: 'HA Menu', // new in M4: the title before the first menu
   ageNow: 'pred chvíľou', // new in M4: an age under 1 min
   agePrefix: 'pred ', // spec: "pred 12 min"
+  cardEmpty: 'Zatiaľ bez údajov', // spec (screen "Shortcut card, no data")
+  cardEmptyHint: 'Ťukni a otvor HA Menu', // spec (the same screen)
   testRunning: 'Testujem...', // new in M4: Settings App, Test
   testOk: 'OK, ' // spec: "OK, N položiek"
 }

@@ -1,89 +1,129 @@
-import { createWidget, widget, align, prop, getAppWidgetSize, setAppWidgetSize } from '@zos/ui'
-import { px } from '@zos/utils'
+import { createWidget, deleteWidget, widget, align, text_style, getAppWidgetSize, setAppWidgetSize } from '@zos/ui'
+import { px, log as Logger } from '@zos/utils'
 import { push } from '@zos/router'
+import { LocalStorage } from '@zos/storage'
 
-import { readCache } from '../page/common/cache-store.js'
-import { ICON_FONT, glyphText, DEFAULT_GLYPH } from '../shared/assets.js'
-import { ROW_GLYPHS } from '../shared/mdi-glyphs.js'
-import { ageText } from '../shared/texts.js'
+import { loadCache } from '../shared/cache.js'
+import { cardOf } from '../shared/card-model.js'
+import { ICON_FONT, LOGO_GLYPH, glyphText } from '../shared/assets.js'
+import { TEXTS } from '../shared/texts.js'
 
-// TEST CARD (SPEC.md, "Shortcut card", "First step of the build"). It is not
-// the design. It shows what a shortcut card can do on this watch: the real
-// size, the app cache, the icon font, a tap on one part of the card. Each
-// check is in its own try, and its error shows on the card.
+// The shortcut card (SPEC.md, "Shortcut card"; screens.json "card",
+// "card-old", "card-empty"). It reads the cache of the app and sends nothing.
+//
+// Measured on the T-Rex 3 Pro (2026-12-03): w 400, h 264, margin 40,
+// radius 36. x counts from the screen edge (not from the card edge, as the
+// docs say), y from the top of the card. The system draws a grey card; the
+// card fills it with its own color.
 
+const logger = Logger.getLogger('ha-menu')
 const HOME_PAGE = 'page/home/index.page'
 const GROUP_PAGE = 'page/group/index.page'
-const CARD_H = 264
 
-function attempt(fn) {
+const CARD = { w: 400, h: 264, margin: 40, radius: 36 }
+const TILE = { x: 16, y: 50, w: 180, h: 95, gap: 8, radius: 24 }
+const C = {
+  card: 0x16181b, tile: 0x24272b, bad: 0x3d1a18, press: 0x3a3d42,
+  text: 0xffffff, title: 0xd6d9dc, muted: 0x9aa0a6
+}
+const TONES = { ok: 0x3ddc84, bad: 0xff5a52, on: 0xff9933, muted: 0x8d939a }
+
+function open(url, params) {
   try {
-    return fn()
+    push(params ? { url: url, params: JSON.stringify(params) } : { url: url })
   } catch (e) {
-    return 'ERR ' + (e && e.message ? e.message : e)
+    logger.log('card push: ' + (e && e.message))
   }
 }
 
-function line(y, text, color) {
-  return createWidget(widget.TEXT, {
-    x: px(24), y: px(y), w: px(340), h: px(30),
-    text_size: px(21), color: color, align_h: align.LEFT, align_v: align.CENTER_V, text: text
-  })
-}
-
-function sizeText() {
-  const s = getAppWidgetSize()
-  return 'w' + s.w + ' h' + s.h + ' m' + s.margin + ' r' + s.radius
-}
-
-function cacheText() {
-  const c = readCache()
-  if (!c) return 'cache: none'
-  return 'cache: ' + c.menu.items.length + ', ' + (c.at === null ? '?' : ageText(Date.now() - c.at))
-}
-
-// The path of the first group in the cache, to test params of push().
-function groupPath() {
-  const c = readCache()
-  const g = c && c.menu.items.filter((it) => it.type === 'group')[0]
-  return g ? g.path : ''
-}
-
-function button(x, text, onTap) {
-  createWidget(widget.BUTTON, {
-    x: px(x), y: px(176), w: px(164), h: px(68), radius: px(20),
-    normal_color: 0x24272b, press_color: 0x3a3d42, color: 0xffffff, text_size: px(22),
-    text: text, click_func: onTap
-  })
+function openTile(t) {
+  if (t.group) open(GROUP_PAGE, { path: t.path })
+  else open(HOME_PAGE, { focus: t.path })
 }
 
 AppWidget({
   build() {
-    this.resumes = 0
-    attempt(() => setAppWidgetSize({ h: px(CARD_H) }))
-    line(14, 'HA Menu test', 0xff9933)
-    line(46, attempt(sizeText), 0xffffff)
-    this.cacheLine = line(78, attempt(cacheText), 0xffffff)
-    this.resumeLine = line(110, 'resume: 0', 0x9aa0a6)
-    attempt(() =>
-      createWidget(widget.TEXT, {
-        x: px(290), y: px(96), w: px(60), h: px(60), text_size: px(48), color: 0x3ddc84,
-        font: ICON_FONT, text: glyphText(ROW_GLYPHS.garage || DEFAULT_GLYPH)
-      })
-    )
-    button(24, 'Domov', () => {
-      const r = attempt(() => push({ url: HOME_PAGE }))
-      if (typeof r === 'string') this.resumeLine.setProperty(prop.TEXT, r)
-    })
-    button(200, 'Skupina', () => {
-      const r = attempt(() => push({ url: GROUP_PAGE, params: JSON.stringify({ path: groupPath() }) }))
-      if (typeof r === 'string') this.resumeLine.setProperty(prop.TEXT, r)
-    })
+    this.widgets = []
+    this.drawn = ''
+    try {
+      setAppWidgetSize({ h: px(CARD.h) })
+    } catch (e) {
+      logger.log('card size: ' + (e && e.message))
+    }
+    this.draw()
   },
 
+  // The card comes into view again: the age, and a newer cache.
   onResume() {
-    this.resumes = (this.resumes || 0) + 1
-    if (this.resumeLine) this.resumeLine.setProperty(prop.TEXT, 'resume: ' + this.resumes)
-    if (this.cacheLine) this.cacheLine.setProperty(prop.TEXT, attempt(cacheText))
+    this.draw()
+  },
+
+  add(type, props, touch) {
+    const w = createWidget(type, props)
+    this.widgets.push(w)
+    // A text over a button must not take the tap.
+    if (!touch && w && w.setEnable) w.setEnable(false)
+    return w
+  },
+
+  text(x, y, w, h, size, color, text, more) {
+    this.add(widget.TEXT, Object.assign({
+      x: px(x), y: px(y), w: px(w), h: px(h), text_size: px(size), color: color,
+      align_h: align.LEFT, align_v: align.CENTER_V, text_style: text_style.ELLIPSIS, text: text
+    }, more || {}))
+  },
+
+  button(x, y, w, h, radius, color, press, onTap) {
+    this.add(widget.BUTTON, {
+      x: px(x), y: px(y), w: px(w), h: px(h), radius: px(radius),
+      normal_color: color, press_color: press, text: '', click_func: onTap
+    }, true)
+  },
+
+  draw() {
+    try {
+      // A new LocalStorage each time: the app writes the cache in another page.
+      const card = cardOf(loadCache(new LocalStorage()), Date.now())
+      const key = JSON.stringify(card)
+      if (this.widgets.length && key === this.drawn) return
+      this.drawn = key
+      for (const w of this.widgets) deleteWidget(w)
+      this.widgets = []
+      let size = null
+      try {
+        size = getAppWidgetSize()
+      } catch (e) {
+        // the measured sizes
+      }
+      const x0 = size && typeof size.margin === 'number' ? size.margin : CARD.margin
+      const radius = size && size.radius ? size.radius : CARD.radius
+      // The card itself is the button of the title and of the empty card.
+      this.button(x0, 0, CARD.w, CARD.h, radius, C.card, C.card, () => open(HOME_PAGE))
+      if (!card) this.drawEmpty(x0)
+      else this.drawTiles(x0, card)
+    } catch (e) {
+      logger.log('card draw: ' + (e && e.message))
+    }
+  },
+
+  drawEmpty(x0) {
+    const center = { align_h: align.CENTER_H }
+    this.text(x0, 40, CARD.w, 72, 64, C.title, glyphText(LOGO_GLYPH), Object.assign({ font: ICON_FONT }, center))
+    this.text(x0 + 16, 132, CARD.w - 32, 36, 26, C.text, TEXTS.cardEmpty, center)
+    this.text(x0 + 16, 172, CARD.w - 32, 30, 21, C.muted, TEXTS.cardEmptyHint, center)
+  },
+
+  drawTiles(x0, card) {
+    this.text(x0 + 30, 14, 160, 30, 20, C.title, TEXTS.appName)
+    this.text(x0 + 200, 14, 170, 30, 20, card.old ? C.text : C.muted, card.age, { align_h: align.RIGHT })
+    card.tiles.forEach((t, i) => {
+      const x = x0 + TILE.x + (i % 2) * (TILE.w + TILE.gap)
+      const y = TILE.y + Math.floor(i / 2) * (TILE.h + TILE.gap)
+      const tone = TONES[t.tone] || TONES.muted
+      this.button(x, y, TILE.w, TILE.h, TILE.radius, t.bad ? C.bad : C.tile, C.press, () => openTile(t))
+      this.text(x + 14, y + 12, 36, 36, 34, t.tone === 'muted' ? C.title : tone, glyphText(t.glyph), { font: ICON_FONT })
+      this.text(x + 56, y + 15, TILE.w - 64, 30, 19, tone, t.sub)
+      this.text(x + 14, y + 53, TILE.w - 22, 32, 21, C.text, t.name)
+    })
   }
 })
