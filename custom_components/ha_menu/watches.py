@@ -148,6 +148,10 @@ class Watches:
             async_dispatcher_send(self.hass, SIGNAL_WATCH, key)
         return key
 
+    async def async_flush(self) -> None:
+        """Write the records now (unload)."""
+        await self.store.store.async_save(self._data())
+
     @callback
     def async_forget(self, key: str) -> bool:
         """Remove one record (ha_menu/watches/forget, step 2)."""

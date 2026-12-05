@@ -3,10 +3,10 @@
 Setup order of an entry:
 1. hass.data[DOMAIN]["entry"] gets the runtime at once, so a view answers
    503 not_ready while the stores load.
-2. The stores load (menu, secrets, Watches records).
-3. Once per HA run (guard flag hass.data[DOMAIN]["registered"]): the phone
+2. Once per HA run (guard flag hass.data[DOMAIN]["registered"]): the phone
    views. aiohttp cannot remove a route, so an unload does not remove them:
    with no loaded entry each view answers 404 not_installed (DESIGN.md 4.1).
+3. The stores load (menu, secrets, Watches records).
 
 Hooks for step 2 (websocket commands, static path, panel): see
 _async_register_once() and the panel lines in setup and unload.
@@ -47,12 +47,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: HaMenuConfigEntry) -> bo
     await icons.async_load_names(hass)
     runtime = HaMenuRuntime(hass, entry)
     data[DATA_ENTRY] = runtime
+    # Register before the load, so a request in the load gets 503, not 404.
+    _async_register_once(hass)
     try:
         await runtime.async_load()
     except Exception:
         data[DATA_ENTRY] = None
         raise
-    _async_register_once(hass)
     # Step 2: register the panel here (DESIGN.md 11.1).
     entry.runtime_data = runtime
     return True
@@ -64,4 +65,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: HaMenuConfigEntry) -> b
     data = hass.data.get(DOMAIN)
     if data is not None and data.get(DATA_ENTRY) is entry.runtime_data:
         data[DATA_ENTRY] = None
+    await entry.runtime_data.async_unload()
     return True

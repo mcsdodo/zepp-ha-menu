@@ -69,3 +69,61 @@ async def test_options_default_when_entry_has_none(hass: HomeAssistant, states: 
     runtime = get_runtime(hass)
     assert runtime is not None
     assert runtime.options == {"allowed_users": [], "hold_s": 10, "toggle_wait_s": 2, "template_limit_s": 1}
+
+
+async def test_503_while_the_stores_load(
+    hass: HomeAssistant, states: None, hass_client: Any, hass_admin_user: Any
+) -> None:
+    """The views exist before the load: a request in the load gets 503, not 404."""
+    import asyncio
+
+    from custom_components.ha_menu.store import MenuStore
+
+    gate = asyncio.Event()
+    real_load = MenuStore.async_load
+
+    async def slow_load(self: MenuStore) -> None:
+        await gate.wait()
+        await real_load(self)
+
+    config_entry = MockConfigEntry(domain=DOMAIN, data={}, options={"allowed_users": [hass_admin_user.id]})
+    config_entry.add_to_hass(hass)
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, "http", {})
+    client = await hass_client()
+    with patch.object(MenuStore, "async_load", slow_load):
+        setup = hass.async_create_task(hass.config_entries.async_setup(config_entry.entry_id))
+        await asyncio.sleep(0.05)
+        resp = await client.get("/api/ha_menu/info")
+        assert resp.status == 503
+        assert (await resp.json())["code"] == "not_ready"
+        gate.set()
+        assert await setup
+    assert (await client.get("/api/ha_menu/info")).status == 200
+
+
+async def test_manifest_version_is_the_integration_version() -> None:
+    import json
+    from pathlib import Path
+
+    from custom_components.ha_menu.const import INTEGRATION_VERSION
+
+    manifest = json.loads((Path(__file__).parent.parent / "custom_components/ha_menu/manifest.json").read_text())
+    assert manifest["version"] == INTEGRATION_VERSION
+    assert manifest["integration_type"] == "service"
+    assert manifest["single_config_entry"] is True and manifest["config_flow"] is True
+    assert manifest["dependencies"] == ["http", "frontend", "panel_custom", "websocket_api"]
+    assert manifest["after_dependencies"] == ["recorder"]
+
+
+async def test_unload_writes_the_watches(
+    hass: HomeAssistant, entry: MockConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    from custom_components.ha_menu.watches import Headers
+
+    runtime = get_runtime(hass)
+    runtime.watches.async_record("u1", Headers(api=1, app="1.0.0", device_source=1, watch="0badc0de"), view="info")
+    assert "ha_menu.watches" not in hass_storage
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert "u1:0badc0de" in hass_storage["ha_menu.watches"]["data"]["watches"]

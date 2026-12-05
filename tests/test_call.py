@@ -635,3 +635,9 @@ async def test_real_services(hass: HomeAssistant, phone: Any, runtime: HaMenuRun
     status, answer = await post(phone, real("rac001"))
     assert status == 200, answer
     assert hass.states.get("input_number.level").state == "25.0"
+
+
+async def test_426_on_call(phone: Any, calls: HaMenuRuntime) -> None:
+    resp = await phone.post("/api/ha_menu/call", json=body("bed001"), headers={"X-HA-Menu-Api": "0"})
+    assert resp.status == 426
+    assert await resp.json() == {"message": "Update the HA Menu app", "code": "app_too_old", "api": 1, "api_min": 1}

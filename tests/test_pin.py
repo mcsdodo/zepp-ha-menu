@@ -109,3 +109,15 @@ async def test_pin_not_in_menu_or_answers(hass: HomeAssistant, runtime: HaMenuRu
     await runtime.pins.async_set("a9l1gg", "86420")
     text = json.dumps(hass_storage["ha_menu.menu"]) + await (await phone.get("/api/ha_menu/menu")).text()
     assert "86420" not in text
+
+
+async def test_save_forgets_pins_of_removed_items(
+    hass: HomeAssistant, runtime: HaMenuRuntime, example_menu: dict[str, Any]
+) -> None:
+    from .conftest import save_menu
+
+    await runtime.pins.async_set("a9l1gg", "1234")
+    await runtime.pins.async_set("gone01", "1234")
+    await save_menu(runtime, dict(example_menu, title="Again"))
+    assert runtime.pins.is_set("a9l1gg")
+    assert not runtime.pins.is_set("gone01")

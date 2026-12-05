@@ -110,6 +110,7 @@ BUDGET_MIN_MS: Final = 1000
 BUDGET_MAX_MS: Final = 6500
 BUDGET_DEFAULT_MS: Final = 6000
 DEADLINE_MARGIN_S: Final = 0.25
+TOGGLE_WAIT_MARGIN_S: Final = 0.05  # the toggle wait ends this long before the deadline
 GUARD_EXTRA_S: Final = 30.0
 REPLAY_LIFE_S: Final = 120.0
 BUSY_MIN_MS: Final = 500

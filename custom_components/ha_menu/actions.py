@@ -38,6 +38,7 @@ from .const import (
     RE_ID,
     RE_REQUEST_ID,
     REPLAY_LIFE_S,
+    TOGGLE_WAIT_MARGIN_S,
 )
 from .domains import (
     COVER_DOMAINS,
@@ -304,7 +305,12 @@ class CallManager:
 
     async def _toggle_wait(self, entity: str, sent_on: bool, until: float) -> None:
         """Step 13: wait until the on of the entity differs from sent_on."""
-        wait_s = min(float(self.runtime.options[CONF_TOGGLE_WAIT_S]), until - clock.monotonic())
+        # The wait ends TOGGLE_WAIT_MARGIN_S before the deadline, so the task is
+        # done before the handler stops waiting for it (no `pending` by timer order).
+        wait_s = min(
+            float(self.runtime.options[CONF_TOGGLE_WAIT_S]),
+            until - TOGGLE_WAIT_MARGIN_S - clock.monotonic(),
+        )
         if wait_s <= 0 or is_on(entity, self.hass.states.get(entity)) != sent_on:
             return
         changed = asyncio.Event()

@@ -51,6 +51,10 @@ class HaMenuRuntime:
         await self.watches.async_load()
         self.ready = True
 
+    async def async_unload(self) -> None:
+        """Write the Watches records now: a reload must not lose them."""
+        await self.watches.async_flush()
+
     def snapshot(self) -> Snapshot:
         """The phone records of the saved menu, from the 2 s cache."""
         return self.renderer.phone_snapshot(self.menu_store.menu, self.menu_store.rev)
@@ -75,6 +79,8 @@ class HaMenuRuntime:
             return {"ok": False, "errors": errors, "warnings": warnings}
         rev = await self.menu_store.async_save(menu, base_rev, user_id)
         self.async_saved()
+        # The PIN data of an item that is not in the menu now goes away.
+        await self.pins.async_forget(self.item_ids())
         return {"ok": True, "rev": rev, "warnings": warnings}
 
     @callback
