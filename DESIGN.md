@@ -1493,8 +1493,9 @@ The live template preview uses the core `render_template` subscription in both c
 - `ha-selector` passes for all 8 selectors of step 3. Values: `entity` gives the entity id (`"input_boolean.guest_mode"`); `template` gives the text on each key (the editor adds the closing brackets); `area` gives the area id (`"kitchen"`); `number` gives a number (`7`); `boolean` gives `true`; `select` gives the option; `text` gives the text. The `icon` selector gives `"mdi:<name>"`.
 - `action` gives a list of steps. A service step picked in the "Add action" dialog is `[{"action": "light.turn_on", "metadata": {}}]`. The mapping rule above (first element, keys `action`, `target`, `data`; drop `metadata`) fits this shape.
 - `ha-selector` is a controlled element: the page must set `value` again after each `value-changed`. Else the action editor stays empty after a pick.
-- The "Add action" dialog and the action editor show empty labels until the page calls `hass.loadFragmentTranslation("config")`. With that call, all labels show. So `load-ha-elements.js` makes this call.
-- `ha-entity-picker` gives the entity id. `ha-code-editor` (`mode: "jinja2"`) gives the text. `ha-icon-picker` gives `"mdi:<name>"` from the full MDI list, so the icon field stays the `<input list>` of `icons.json` (table above). `ha-switch` fires `change` with `checked`. `ha-button` fires `click`. `ha-dialog` opens with `open = true`, shows `headerTitle`, closes on Escape and fires `closed`. `ha-sortable` (with `handleSelector`) fires `item-moved` with `{oldIndex, newIndex}` after a drag.
+- The "Add action" dialog and the action editor show empty labels until the page calls `hass.loadFragmentTranslation("config")`. With that call, all labels show. So [load-ha-elements.js](./custom_components/ha_menu/frontend/load-ha-elements.js) makes this call.
+- `ha-entity-picker` gives the entity id. `ha-code-editor` (`mode: "jinja2"`) gives the text. `ha-icon-picker` gives `"mdi:<name>"` from the full MDI list, so the icon field stays the `<input list>` of [icons.json](./custom_components/ha_menu/frontend/icons.json) (table above). `ha-switch` fires `change` with `checked`. `ha-button` fires `click`. `ha-dialog` opens with `open = true`, shows `headerTitle`, closes on Escape and fires `closed`. `ha-sortable` (with `handleSelector`) fires `item-moved` with `{oldIndex, newIndex}` after a drag.
+- The HA elements need the lit contexts of the `home-assistant` element (texts, registries). A real panel is inside that tree. A test page that puts the panel on `document.body` breaks the area picker: it draws with height 0 and logs "Cannot read properties of undefined (reading 'localize')". In the tree of `home-assistant`, the area picker, the action editor and `ha-dialog` work (read, Playwright on the test HA).
 
 ### 11.3 Header
 
@@ -1548,9 +1549,15 @@ A table from `ha_menu/watches/list`: HA user, Watch (model name), App version (w
 | `frontend/model.js` | pure functions: new id, add, move, delete, type change, draft diff, tile slots. No DOM, no `hass`. |
 | `frontend/tabs/menu-tab.js`, `card-tab.js`, `watches-tab.js`, `settings-tab.js` | the tabs |
 | `frontend/components/item-list.js`, `item-editor.js`, `watch-preview.js`, `import-dialog.js`, `area-dialog.js`, `token-dialog.js` | the parts |
+| `frontend/components/template-field.js`, `pin-control.js`, `row-text.js` | a template field with its live preview; the PIN state and buttons; the state line and the tone of a row as the watch shows them (8.5) |
+| `frontend/store.js` | the saved menu, the draft, the selection, the preview, the save with `base_rev`, the events of `ha_menu/subscribe` |
+| `frontend/dom.js`, `frontend/styles.js` | small DOM helpers; the CSS with the HA theme variables |
 | `frontend/i18n.js`, `frontend/i18n/en.json`, `frontend/i18n/sk.json` | the panel texts |
 | `frontend/icons.json` | the font names (7.4) |
 | `ha-integration/tests_js/model.test.mjs` | `node --test` for `model.js` |
+| `ha-integration/tests_js/i18n.test.mjs` | each text key of the code is in both languages; no typographic characters in the panel files |
+
+Run: `node --test ha-integration/tests_js/*.test.mjs` (Node 24 does not take a folder name).
 
 The panel never computes `rev`, `arev` or records. The backend validates each save again.
 

@@ -57,13 +57,35 @@ class HaMenuPanel extends HTMLElement {
 
   connectedCallback() {
     window.addEventListener('beforeunload', this._beforeUnload)
-    if (this._started && !this._timer) this.startTimer()
+    if (this._started && this.store.saved) {
+      if (!this._timer) this.startTimer()
+      if (!this._unsub) this.subscribe()
+    }
   }
 
   disconnectedCallback() {
     window.removeEventListener('beforeunload', this._beforeUnload)
     this.stopTimer()
+    this.unsubscribe()
     if (this.store.dirty) keptDraft = { rev: this.store.saved.rev, draft: this.store.draft }
+  }
+
+  // ha_menu/subscribe while the panel is on the page (DESIGN.md 11.3).
+  async subscribe() {
+    const p = api.subscribe(this._hass, (ev) => this.store.onEvent(ev))
+    this._unsub = p
+    try {
+      await p
+    } catch (err) {
+      // The page works without the events; a save conflict still shows.
+      if (this._unsub === p) this._unsub = null
+    }
+  }
+
+  unsubscribe() {
+    const p = this._unsub
+    this._unsub = null
+    if (p) p.then((fn) => { if (typeof fn === 'function') fn() }).catch(() => {})
   }
 
   startTimer() {
@@ -99,13 +121,10 @@ class HaMenuPanel extends HTMLElement {
       this.store.setMessage('info', t('msg.keptDraft'))
     }
     keptDraft = null
-    try {
-      this._unsub = api.subscribe(this._hass, (ev) => this.store.onEvent(ev))
-      await this._unsub
-    } catch (err) {
-      // The page works without the events; a save conflict still shows.
+    if (this.isConnected) {
+      this.subscribe()
+      this.startTimer()
     }
-    this.startTimer()
   }
 
   showLoadError(err) {

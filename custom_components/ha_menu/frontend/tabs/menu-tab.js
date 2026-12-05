@@ -41,9 +41,11 @@ class MenuTab extends HTMLElement {
     return { groupId: f.parent ? f.parent.id : null, depth: f.depth }
   }
 
+  // A new item is an info item: it needs no field, so the draft stays valid
+  // and the preview goes on. The user then picks the type.
   addItem() {
     const s = this.store
-    const it = M.newItem('action', s.draft, t('list.newName'))
+    const it = M.newItem('info', s.draft, t('list.newName'))
     const target = this.openList()
     s.setDraft(M.addItem(s.draft, it, target.groupId), 'list')
     s.select(it.id)

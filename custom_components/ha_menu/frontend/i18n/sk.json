@@ -331,7 +331,7 @@
   "w.templateError": "chyba šablóny",
   "w.unsupported": "nepodporované",
   "watch.aria": "Náhľad obrazovky hodiniek",
-  "watch.chipCut": "{n} čipy sa nezmestia na riadok hodiniek. Hodinky ich neukážu.",
+  "watch.chipCut": "Čipy, ktoré sa nezmestia na riadok hodiniek: {n}. Hodinky ich neukážu.",
   "watch.chipError": "Šablóna čipu zlyhala. Hodinky ten čip neukážu.",
   "watch.hiddenNote": "Položka v editore je skrytá: hodinky ju neukážu.",
   "watch.invalid": "Koncept má chyby. Náhľad ukazuje posledný dobrý stav.",

@@ -331,7 +331,7 @@
   "w.templateError": "template error",
   "w.unsupported": "not supported",
   "watch.aria": "Preview of the watch screen",
-  "watch.chipCut": "{n} chips do not fit on the line of the watch. The watch does not show them.",
+  "watch.chipCut": "Chips that do not fit on the line of the watch: {n}. The watch does not show them.",
   "watch.chipError": "A chip template failed. The watch does not show that chip.",
   "watch.hiddenNote": "The item in the editor is hidden: the watch does not show it.",
   "watch.invalid": "The draft has errors. The preview shows the last good state.",
