@@ -145,7 +145,10 @@ export class Store {
         this.saveErrors = []
         this.saveWarnings = res.warnings || []
         this.emit('errors')
-        this.setSaved({ menu, rev: res.rev, saved_at: Math.floor(Date.now() / 1000), saved_by: null }, false)
+        // The editor stays open during the save. An edit made while the save
+        // ran stays in the draft (it is then a new unsaved change).
+        const editedMeanwhile = !sameMenu(this.draft, menu)
+        this.setSaved({ menu, rev: res.rev, saved_at: Math.floor(Date.now() / 1000), saved_by: null }, editedMeanwhile)
         this.setMessage(null)
         this.loadPins()
         return true

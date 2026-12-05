@@ -109,6 +109,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--hm-accent)
 
 /* item list */
 .list { display: flex; flex-direction: column; gap: 2px; }
+.iwrap { display: flex; flex-direction: column; gap: 2px; }
 .irow { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 4px 6px; border-radius: 12px; border: 1px solid transparent; cursor: pointer; }
 .irow:hover { background: var(--hm-field); }
 .irow.sel { border-color: var(--hm-accent); background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.1); }

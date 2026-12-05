@@ -48,15 +48,18 @@ class ItemList extends HTMLElement {
     const buildList = (list, parentId) => {
       const box = h('div', { class: 'list' })
       list.forEach((it, i) => {
-        box.appendChild(this.row(it, i, list.length, records, menu, errIds))
+        // One wrapper for each item: the row and, for an open group, the box
+        // of its children. The wrappers are the only children of the list,
+        // so the drag indexes (SortableJS counts all children) are item
+        // indexes, and a group moves with its children.
+        const wrap = h('div', { class: 'iwrap' }, this.row(it, i, list.length, records, menu, errIds))
         if (it.type === 'group' && this.expanded.has(it.id)) {
           const kids = buildList(it.items || [], it.id)
-          box.appendChild(h('div', { class: 'children' }, kids))
+          wrap.appendChild(h('div', { class: 'children' }, kids))
         }
+        box.appendChild(wrap)
       })
-      // Only the item rows move (not the boxes of the children), so the
-      // indexes of the drag are item indexes.
-      const wrapped = sortable(box, '.handle', (oldI, newI) => this.onDrag(list, parentId, oldI, newI), '.irow')
+      const wrapped = sortable(box, '.handle', (oldI, newI) => this.onDrag(list, parentId, oldI, newI), '.iwrap')
       const out = h('div', null, wrapped)
       if (list.length >= warnAt) out.appendChild(h('div', { class: 'list-warn' }, t('list.manyRows', { n: list.length, max: limits.items_per_list || 40 })))
       if (!list.length && parentId) out.appendChild(h('div', { class: 'muted small', style: { padding: '6px 10px' } }, t('list.emptyGroup')))
@@ -70,7 +73,30 @@ class ItemList extends HTMLElement {
       button(t('list.add'), () => this.actions.addItem(), { variant: 'primary' }),
       button(t('list.addArea'), () => this.actions.addFromArea()))
     const body = menu.items.length ? buildList(menu.items, null) : h('div', { class: 'empty' }, t('list.empty'))
+    const focus = this.focusKey()
     fill(this, h('section', { class: 'card', 'aria-label': t('list.title') }, head, body, foot))
+    this.restoreFocus(focus)
+  }
+
+  // The list draws itself again on each draft, preview and select event. The
+  // focused row or row button is then a new element: these two functions
+  // put the keyboard focus back on the same control of the same item.
+  focusKey() {
+    const root = this.getRootNode()
+    const el = root && root.activeElement
+    if (!el || !this.contains(el)) return null
+    const row = el.closest('.irow')
+    if (!row) return null
+    return { id: row.dataset.id, ctl: el === row ? 'row' : (el.dataset.ctl || 'row') }
+  }
+
+  restoreFocus(key) {
+    if (!key) return
+    const row = Array.from(this.querySelectorAll('.irow')).find((r) => r.dataset.id === key.id)
+    if (!row) return
+    let el = key.ctl === 'row' ? row : row.querySelector('[data-ctl="' + key.ctl + '"]')
+    if (!el || el.disabled) el = row
+    el.focus({ preventScroll: true })
   }
 
   onDrag(list, parentId, oldI, newI) {
@@ -92,12 +118,12 @@ class ItemList extends HTMLElement {
     if (line.none) sub = it.entity || ''
     if (rec && rec.visible === false) sub = t('list.notShownNow')
     const tone = TONE_COLORS[line.tone] || TONE_COLORS.muted
-    const up = h('button', { class: 'icon-btn', type: 'button', title: t('list.up'), 'aria-label': t('list.up'), disabled: i === 0,
+    const up = h('button', { class: 'icon-btn', type: 'button', dataset: { ctl: 'up' }, title: t('list.up'), 'aria-label': t('list.up'), disabled: i === 0,
       onclick: (ev) => { ev.stopPropagation(); this.store.setDraft(M.moveBy(this.store.draft, it.id, -1), 'list') } }, svgIcon(PATHS.up, 16))
-    const down = h('button', { class: 'icon-btn', type: 'button', title: t('list.down'), 'aria-label': t('list.down'), disabled: i === n - 1,
+    const down = h('button', { class: 'icon-btn', type: 'button', dataset: { ctl: 'down' }, title: t('list.down'), 'aria-label': t('list.down'), disabled: i === n - 1,
       onclick: (ev) => { ev.stopPropagation(); this.store.setDraft(M.moveBy(this.store.draft, it.id, 1), 'list') } }, svgIcon(PATHS.down, 16))
     const exp = it.type === 'group'
-      ? h('button', { class: 'icon-btn', type: 'button', 'aria-expanded': this.expanded.has(it.id) ? 'true' : 'false',
+      ? h('button', { class: 'icon-btn', type: 'button', dataset: { ctl: 'exp' }, 'aria-expanded': this.expanded.has(it.id) ? 'true' : 'false',
         title: t('list.openGroup'), 'aria-label': t('list.openGroup'),
         onclick: (ev) => { ev.stopPropagation(); if (this.expanded.has(it.id)) this.expanded.delete(it.id); else this.expanded.add(it.id); this.render() } },
       svgIcon(this.expanded.has(it.id) ? PATHS.down : PATHS.right, 16))
@@ -109,7 +135,12 @@ class ItemList extends HTMLElement {
     return h('div', {
       class: cls, role: 'button', tabindex: '0', 'aria-label': it.name || t('type.' + it.type), dataset: { id: it.id },
       onclick: () => s.select(it.id),
-      onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); s.select(it.id) } },
+      onkeydown: (ev) => {
+        // Enter and Space on a button of the row (up, down, open) go to
+        // that button, not to the row.
+        if (ev.target !== ev.currentTarget) return
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); s.select(it.id) }
+      },
     },
     h('span', { class: 'handle', title: t('list.drag') }, svgIcon(PATHS.drag, 18)),
     exp,

@@ -397,8 +397,9 @@ export function iconField(opts) {
 // ---- sortable list ----
 // Wraps a container whose children are rows. With ha-sortable the user drags
 // a row by its handle (handleSelector). Only the children that match
-// draggableSelector move, and the indexes count only them.
-// onMove(oldIndex, newIndex).
+// draggableSelector move. The indexes of item-moved (SortableJS oldIndex and
+// newIndex) count all element children of the container, so the container
+// must hold only draggable children. onMove(oldIndex, newIndex).
 
 export function sortable(container, handleSelector, onMove, draggableSelector) {
   if (!has('ha-sortable')) return container
