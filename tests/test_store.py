@@ -104,3 +104,33 @@ async def test_migration_hook(hass: HomeAssistant, hass_storage: dict[str, Any])
 async def test_secrets_store_is_private(hass: HomeAssistant) -> None:
     runtime = await setup_entry(hass)
     assert runtime.secrets.store._io._private is True
+
+
+async def test_two_saves_with_one_base_rev(hass: HomeAssistant, example_menu: dict[str, Any]) -> None:
+    """The write yields to the executor: the second save must still get a conflict."""
+    import asyncio
+    from unittest.mock import patch
+
+    runtime = await setup_entry(hass)
+    store = runtime.menu_store.store
+    write = store._async_write_data
+
+    async def slow_write(data: Any) -> None:
+        await asyncio.sleep(0.01)
+        await write(data)
+
+    base = runtime.menu_store.rev
+    menu_a = copy.deepcopy(example_menu)
+    menu_a["title"] = "Tab A"
+    menu_b = copy.deepcopy(example_menu)
+    menu_b["title"] = "Tab B"
+    with patch.object(store, "_async_write_data", slow_write):
+        results = await asyncio.gather(
+            runtime.async_save_menu(menu_a, base, None),
+            runtime.async_save_menu(menu_b, base, None),
+            return_exceptions=True,
+        )
+    assert isinstance(results[0], dict) and results[0]["ok"] is True
+    assert isinstance(results[1], ConflictError)
+    assert runtime.menu_store.menu["title"] == "Tab A"
+    assert runtime.menu_store.rev == results[0]["rev"]

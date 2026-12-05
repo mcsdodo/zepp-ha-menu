@@ -19,7 +19,7 @@ GOOD = Headers(api=1, app="1.0.0", device_source=10551555, watch="9f03a1c2")
 
 async def test_record_fields(hass: HomeAssistant, runtime: HaMenuRuntime) -> None:
     with patch("custom_components.ha_menu.clock.wall", return_value=1_800_000_000):
-        key = runtime.watches.async_record("u1", GOOD, view="menu", rev_seen="abc")
+        key = runtime.watches.async_record("u1", GOOD, view="menu", rev_seen="abcabcabcabc")
     assert key == "u1:9f03a1c2"
     assert runtime.watches.records[key] == {
         "user_id": "u1",
@@ -27,7 +27,7 @@ async def test_record_fields(hass: HomeAssistant, runtime: HaMenuRuntime) -> Non
         "model": "T-Rex 3 Pro 48mm",
         "app": "1.0.0",
         "api": 1,
-        "rev_seen": "abc",
+        "rev_seen": "abcabcabcabc",
         "first_seen": 1_800_000_000,
         "last_seen": 1_800_000_000,
         "last_call": None,
@@ -41,7 +41,7 @@ async def test_record_fields(hass: HomeAssistant, runtime: HaMenuRuntime) -> Non
     assert record["last_call"] == 1_800_000_100
     assert record["last_error"] == {"code": "busy", "at": 1_800_000_100}
     assert record["counts"] == {"calls": 1, "errors": 1}
-    assert record["rev_seen"] == "abc"
+    assert record["rev_seen"] == "abcabcabcabc"
 
 
 async def test_20_limit_and_90_days(hass: HomeAssistant, runtime: HaMenuRuntime) -> None:
@@ -113,3 +113,22 @@ def test_parse_headers_and_model() -> None:
     assert parse_headers({"X-HA-Menu-App": "x" * 25}).app == ""
     assert model_name(10551552) == model_name(10551553) == "T-Rex 3 Pro 48mm"
     assert model_name(42) == "Zepp OS watch 42"
+
+
+async def test_event_times_do_not_grow(hass: HomeAssistant, runtime: HaMenuRuntime) -> None:
+    """A key that leaves the records also leaves the table of event times."""
+    for i in range(500):
+        runtime.watches.async_record("u1", Headers(api=1, app="", device_source=None, watch=f"{i:08x}"), view="info")
+    assert len(runtime.watches.records) == 20
+    assert set(runtime.watches._last_event) == set(runtime.watches.records)
+    key = next(iter(runtime.watches.records))
+    assert runtime.watches.async_forget(key)
+    assert key not in runtime.watches._last_event
+
+
+async def test_rev_seen_only_a_rev(hass: HomeAssistant, runtime: HaMenuRuntime) -> None:
+    key = runtime.watches.async_record("u1", GOOD, view="states", rev_seen="0123456789ab")
+    assert runtime.watches.records[key]["rev_seen"] == "0123456789ab"
+    for bad in ("x" * 4000, "0123456789AB", "0123456789ab\n", "0123456789a"):
+        runtime.watches.async_record("u1", GOOD, view="states", rev_seen=bad)
+        assert runtime.watches.records[key]["rev_seen"] == "0123456789ab"

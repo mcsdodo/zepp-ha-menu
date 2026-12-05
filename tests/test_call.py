@@ -331,8 +331,11 @@ async def test_action_data_templates_context_and_event(
 async def test_422_template_error_and_no_service(phone: Any, calls: HaMenuRuntime, services: ServiceLog) -> None:
     status, answer = await post(phone, body("badtp1"))
     assert (status, answer["code"]) == (422, "template_error")
+    # The phone gets no template text and no action name (DESIGN.md 4.1: message is for logs).
+    assert answer == {"code": "template_error", "message": "Template error"}
     status, answer = await post(phone, body("nosvc1"))
     assert (status, answer["code"]) == (422, "no_service")
+    assert answer == {"code": "no_service", "message": "No such action"}
     assert services.calls == []
     assert calls.calls.guard == {} and calls.calls.replay == {}
 

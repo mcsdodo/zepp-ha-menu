@@ -255,3 +255,28 @@ def test_rev_and_arev(example_menu: dict[str, Any]) -> None:
     alarm = example_menu["items"][6]
     assert item_arev(dict(alarm, pin={"mode": "code", "field": "code", "x": 1})) == item_arev(alarm)
     assert item_arev(dict(alarm, tap={"action": "alarm_control_panel.alarm_arm_away"})) != item_arev(alarm)
+
+
+@pytest.mark.parametrize(
+    ("name", "good"),
+    [
+        ("RE_ID", "abc123"),
+        ("RE_ENTITY", "light.x"),
+        ("RE_ACTION", "light.turn_on"),
+        ("RE_REQUEST_ID", "abcd1234"),
+        ("RE_PIN", "1234"),
+        ("RE_PIN_FIELD", "code"),
+        ("RE_HEADER_INT", "1"),
+        ("RE_HEADER_WATCH", "9f03a1c2"),
+        ("RE_HEADER_APP", "1.0.0"),
+        ("RE_REV", "0123456789ab"),
+        ("RE_AREV", "0123abcd"),
+    ],
+)
+def test_format_check_refuses_a_final_newline(name: str, good: str) -> None:
+    """`$` also matches before a final newline: the checks must not."""
+    from custom_components.ha_menu import actions, const
+
+    pattern = getattr(const, name, None) or getattr(actions, name)
+    assert pattern.match(good)
+    assert not pattern.match(good + "\n")

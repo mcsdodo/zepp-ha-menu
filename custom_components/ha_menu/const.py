@@ -89,21 +89,23 @@ LIMITS: Final = {
 STATES_TEXT_MAX: Final = 32  # states[key].text
 TAP_DEPTH_MAX: Final = 3
 
-RE_ID: Final = re.compile(r"^[a-z0-9]{6}$")
-RE_ENTITY: Final = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
-RE_ACTION: Final = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
-RE_REQUEST_ID: Final = re.compile(r"^[A-Za-z0-9_-]{8,48}$")
-RE_PIN: Final = re.compile(r"^[0-9]{4,8}$")
-RE_PIN_FIELD: Final = re.compile(r"^[a-z0-9_]{1,32}$")
+# The format checks end with \Z, not $: $ also matches before a final newline.
+RE_ID: Final = re.compile(r"^[a-z0-9]{6}\Z")
+RE_ENTITY: Final = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+\Z")
+RE_ACTION: Final = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+\Z")
+RE_REQUEST_ID: Final = re.compile(r"^[A-Za-z0-9_-]{8,48}\Z")
+RE_PIN: Final = re.compile(r"^[0-9]{4,8}\Z")
+RE_PIN_FIELD: Final = re.compile(r"^[a-z0-9_]{1,32}\Z")
+RE_REV: Final = re.compile(r"^[0-9a-f]{12}\Z")  # the menu rev (DESIGN.md 6.8)
 
 # Request headers (DESIGN.md 4.1) and their format checks.
 HEADER_API: Final = "X-HA-Menu-Api"
 HEADER_APP: Final = "X-HA-Menu-App"
 HEADER_DEVICE: Final = "X-HA-Menu-Device"
 HEADER_WATCH: Final = "X-HA-Menu-Watch"
-RE_HEADER_INT: Final = re.compile(r"^[0-9]{1,10}$")
-RE_HEADER_WATCH: Final = re.compile(r"^[0-9a-f]{8}$")
-RE_HEADER_APP: Final = re.compile(r"^[0-9A-Za-z.+-]{1,24}$")
+RE_HEADER_INT: Final = re.compile(r"^[0-9]{1,10}\Z")
+RE_HEADER_WATCH: Final = re.compile(r"^[0-9a-f]{8}\Z")
+RE_HEADER_APP: Final = re.compile(r"^[0-9A-Za-z.+-]{1,24}\Z")
 
 # Call times (DESIGN.md 4.2, 4.6).
 BUDGET_MIN_MS: Final = 1000

@@ -63,7 +63,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 Answer = tuple[int, dict[str, Any]]
-RE_AREV = re.compile(r"^[0-9a-f]{8}$")
+RE_AREV = re.compile(r"^[0-9a-f]{8}\Z")
 _REFUSED = object()
 
 
@@ -262,9 +262,21 @@ class CallManager:
         button: Any,
         code: str | None,
         renderer: Renderer | None = None,
+        admin: bool = False,
     ) -> Resolved | Answer:
-        """Step 11: the service of the item (DESIGN.md 6.6) and its data."""
+        """Step 11: the service of the item (DESIGN.md 6.6) and its data.
+
+        A refusal of step 11 gives the phone a fixed message (DESIGN.md 4.1:
+        message is for logs). The template error text and the action name go
+        to the log. admin True (ha_menu/test_call): the message has them.
+        """
         renderer = renderer or self.runtime.renderer
+
+        def refused(code_: str, phone_text: str, text: str) -> Answer:
+            if admin:
+                return error(422, code_, text)
+            _LOGGER.warning("Call of item %s: %s", item.get("id"), text)
+            return error(422, code_, phone_text)
         itype = item["type"]
         entity = item.get("entity", "")
         state: State | None = self.hass.states.get(entity) if entity else None
@@ -278,13 +290,13 @@ class CallManager:
                 target = renderer.render_value(tap["target"], variables) if "target" in tap else None
                 data = renderer.render_value(tap.get("data") or {}, variables)
             except TemplateError as exc:
-                return error(422, "template_error", _detail(exc))
+                return refused("template_error", "Template error", _detail(exc))
             except Exception as exc:  # noqa: BLE001
-                return error(422, "template_error", _detail(exc))
+                return refused("template_error", "Template error", _detail(exc))
             if not isinstance(data, dict):
-                return error(422, "template_error", "data is not an object")
+                return refused("template_error", "Template error", "data is not an object")
             if target is not None and not isinstance(target, dict):
-                return error(422, "template_error", "target is not an object")
+                return refused("template_error", "Template error", "target is not an object")
             action = tap.get("action", "")
         elif itype == "toggle":
             sent_on = on if on is not None else is_on(entity, state)
@@ -303,7 +315,7 @@ class CallManager:
             data = {**data, pin.get("field", "code"): code}
         domain, _, service = action.partition(".")
         if not self.hass.services.has_service(domain, service):
-            return error(422, "no_service", f"The action {action} does not exist")
+            return refused("no_service", "No such action", f"The action {action} does not exist")
         return Resolved(domain, service, data, target, sent_on)
 
     async def _toggle_wait(self, entity: str, sent_on: bool, until: float) -> None:
@@ -581,7 +593,7 @@ class CallManager:
         code = pin if pin_cfg.get("mode") == "code" and isinstance(pin, str) else None
         resolved = self.resolve(
             item, user_id=user_id, user_name=user_name, on=None, value=value, option=option, button=button,
-            code=code, renderer=renderer,
+            code=code, renderer=renderer, admin=True,
         )
         if not isinstance(resolved, Resolved):
             return resolved, False, 0.0

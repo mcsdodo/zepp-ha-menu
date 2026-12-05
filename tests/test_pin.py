@@ -121,3 +121,42 @@ async def test_save_forgets_pins_of_removed_items(
     await save_menu(runtime, dict(example_menu, title="Again"))
     assert runtime.pins.is_set("a9l1gg")
     assert not runtime.pins.is_set("gone01")
+
+
+async def test_two_checks_of_one_item_at_once(hass: HomeAssistant, runtime: HaMenuRuntime) -> None:
+    """A cover open and stop run at once (2 guard keys): no sixth guess."""
+    import asyncio
+
+    from custom_components.ha_menu import clock
+    from custom_components.ha_menu.actions import CallRequest
+    from custom_components.ha_menu.schema import item_arev
+
+    hass.states.async_set("cover.g", "closed", {"supported_features": 15})
+    item = {"id": "cov009", "type": "cover", "name": "G", "entity": "cover.g", "pin": {"mode": "check"}}
+    menu = {"version": 1, "title": "Home", "chips": [], "card": {"tiles": [], "title": ""}, "items": [item]}
+    assert (await runtime.async_save_menu(menu, runtime.menu_store.rev, None))["ok"]
+    await runtime.pins.async_set("cov009", "1234")
+    for _ in range(4):
+        await runtime.pins.async_wrong("cov009")
+
+    def request(request_id: str, button: str) -> CallRequest:
+        return CallRequest(
+            user_id="u", user_name="u", item_id="cov009", arev=item_arev(item), request_id=request_id,
+            budget_ms=6000, received=clock.monotonic(), pin="9999", button=button,
+        )
+
+    answers = await asyncio.gather(
+        runtime.calls.async_call(request("aaaaaaaa1", "open")),
+        runtime.calls.async_call(request("aaaaaaaa2", "stop")),
+    )
+    assert [(status, body["code"]) for status, body in answers] == [(423, "pin_locked"), (423, "pin_locked")]
+    lock = runtime.secrets.data["locks"]["cov009"]
+    assert lock["fails"] == 0 and lock["locked_until"] is not None
+
+
+async def test_forget_drops_the_item_lock(hass: HomeAssistant, runtime: HaMenuRuntime) -> None:
+    await runtime.pins.async_set("pin777", "1234")
+    assert (await runtime.pins.async_check("pin777", "1234")).status == "ok"
+    assert "pin777" in runtime.pins._mutex
+    await runtime.pins.async_forget(set())
+    assert "pin777" not in runtime.pins._mutex

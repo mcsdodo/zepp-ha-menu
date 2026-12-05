@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import logging
 from typing import Any
@@ -59,6 +60,9 @@ class MenuStore:
         self.saved_at: int | None = None
         self.saved_by: str | None = None
         self.load_errors: list[Issue] = []
+        # One save at a time: the write yields to the executor, and a second
+        # save with the same base_rev must then get ConflictError.
+        self._save_lock = asyncio.Lock()
 
     async def async_load(self) -> None:
         """Load and validate. A menu that fails: keep the file, serve an empty menu."""
@@ -95,18 +99,19 @@ class MenuStore:
         The caller (ha_menu/menu/save, step 2) validates first. Raises
         ConflictError when base_rev is not the current rev.
         """
-        if base_rev != self.rev:
-            raise ConflictError(self.rev)
-        menu = copy.deepcopy(menu)
-        rev = menu_rev(menu)
-        saved_at = int(clock.wall())
-        await self.store.async_save({"menu": menu, "rev": rev, "saved_at": saved_at, "saved_by": user_id})
-        self.menu = menu
-        self.rev = rev
-        self.saved_at = saved_at
-        self.saved_by = user_id
-        self.load_errors = []
-        return rev
+        async with self._save_lock:
+            if base_rev != self.rev:
+                raise ConflictError(self.rev)
+            menu = copy.deepcopy(menu)
+            rev = menu_rev(menu)
+            saved_at = int(clock.wall())
+            await self.store.async_save({"menu": menu, "rev": rev, "saved_at": saved_at, "saved_by": user_id})
+            self.menu = menu
+            self.rev = rev
+            self.saved_at = saved_at
+            self.saved_by = user_id
+            self.load_errors = []
+            return rev
 
 
 class SecretsStore:

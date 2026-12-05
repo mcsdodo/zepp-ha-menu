@@ -22,6 +22,7 @@ from .const import (
     RE_HEADER_APP,
     RE_HEADER_INT,
     RE_HEADER_WATCH,
+    RE_REV,
     SIGNAL_WATCH,
     T_REX_3_PRO_48,
     WATCH_EVENT_MIN_S,
@@ -98,9 +99,11 @@ class Watches:
         now = clock.wall()
         for key in [k for k, r in self.records.items() if now - r.get("last_seen", 0) > WATCHES_MAX_AGE_S]:
             self.records.pop(key)
+            self._last_event.pop(key, None)
         while len(self.records) > WATCHES_MAX:
             oldest = min(self.records, key=lambda k: self.records[k].get("last_seen", 0))
             self.records.pop(oldest)
+            self._last_event.pop(oldest, None)
 
     @callback
     def async_record(
@@ -131,7 +134,8 @@ class Watches:
         record["app"] = headers.app
         record["api"] = headers.api
         record["last_seen"] = now
-        if rev_seen is not None:
+        # Only a rev: the rev param of states is any text the phone sends.
+        if rev_seen is not None and RE_REV.match(rev_seen):
             record["rev_seen"] = rev_seen
         if view == "call":
             record["last_call"] = now
@@ -143,7 +147,7 @@ class Watches:
         self._save()
         last = self._last_event.get(key)
         mono = clock.monotonic()
-        if last is None or mono - last >= WATCH_EVENT_MIN_S:
+        if key in self.records and (last is None or mono - last >= WATCH_EVENT_MIN_S):
             self._last_event[key] = mono
             async_dispatcher_send(self.hass, SIGNAL_WATCH, key)
         return key
@@ -155,6 +159,7 @@ class Watches:
     @callback
     def async_forget(self, key: str) -> bool:
         """Remove one record (ha_menu/watches/forget, step 2)."""
+        self._last_event.pop(key, None)
         if self.records.pop(key, None) is None:
             return False
         self._save()

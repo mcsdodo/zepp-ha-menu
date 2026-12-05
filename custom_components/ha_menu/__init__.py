@@ -11,18 +11,32 @@ Setup order of an entry:
 The panel (DESIGN.md 11.1) is added after the load and removed on unload.
 The static path of the panel files is registered once per HA run, with the
 other parts of step 2.
+
+A removal of the entry (DESIGN.md 9.4) removes the "HA Menu" token of the
+watch user and the 3 stores. The watch user stays.
 """
 
 from __future__ import annotations
 
 import logging
 
+from homeassistant.auth.models import TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from . import http_api, icons, panel, websocket_api
-from .const import DATA_ENTRY, DATA_REGISTERED, DOMAIN
+from .const import (
+    CONF_WATCH_USER_ID,
+    DATA_ENTRY,
+    DATA_REGISTERED,
+    DOMAIN,
+    NAME,
+    STORE_MENU,
+    STORE_SECRETS,
+    STORE_WATCHES,
+)
 from .runtime import HaMenuRuntime
+from .store import make_store
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,3 +85,19 @@ async def async_unload_entry(hass: HomeAssistant, entry: HaMenuConfigEntry) -> b
         data[DATA_ENTRY] = None
     await entry.runtime_data.async_unload()
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: HaMenuConfigEntry) -> None:
+    """Remove the access of the phone and the stored data (DESIGN.md 9.4).
+
+    HA unloads the entry first, so this reads only entry.data. The watch
+    user stays: the admin deletes it in HA if it has no other use.
+    """
+    user_id = entry.data.get(CONF_WATCH_USER_ID)
+    user = await hass.auth.async_get_user(user_id) if isinstance(user_id, str) else None
+    if user is not None:
+        for token in list(user.refresh_tokens.values()):
+            if token.token_type == TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN and token.client_name == NAME:
+                hass.auth.async_remove_refresh_token(token)
+    for key in (STORE_MENU, STORE_SECRETS, STORE_WATCHES):
+        await make_store(hass, key, private=key == STORE_SECRETS).async_remove()

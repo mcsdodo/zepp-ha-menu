@@ -357,7 +357,7 @@ Other types add their own field: `"value": 60` (`level`), `"option": "light_spee
 8. **In-flight guard.** The guard key is the item id; a cover call with `button: "stop"` uses the key `<item id>:stop`, so a running `open` or `close` does not block `stop`. If the key is in the guard (any user, another `request_id`), and its entry is younger than its maximum life: 429 `busy` with `{"retry_after_ms": <time until that call's deadline, at least 500>}`. Else take the key now, before any `await`. In the same synchronous block as the check, put a placeholder entry (a new `asyncio.Future`, the start time, and the maximum life `budget_ms + 30 s`) into the guard dict, and put the replay key of step 4 into the replay table with the same future. So a retry with the same `request_id` waits at step 4 and does not run twice. A refusal in steps 9 to 11 removes both entries before it answers. An entry older than its maximum life does not refuse a call: the new call replaces it, and the integration logs a warning with the item id ("call of <id> still runs after <n> s").
 9. **Confirm.** Render `confirm.when` now (section 6.4), with the truth rule of 7.2 step 2. If the item needs a confirm now and `confirmed` is not `true`: 428 `confirm_required` with `{"confirm": "<text>"}`. A `when` that fails to render counts as true (safe side).
 10. **PIN** (section 6.5). Mode `check`: no PIN set: 412 `pin_not_set`. Locked: 423 `pin_locked` with `{"retry_after_s": n}`. No `pin` or a wrong one: 406 `pin_wrong` with `{"tries_left": n}`. The PBKDF2 hash runs in an executor (`await hass.async_add_executor_job(...)`), so the guard of step 8 must be taken before this step. The fifth wrong PIN in a row locks the item for 300 s. Mode `code`: locked: 423 as above; no `pin`: 406 `pin_wrong`; else the code goes into the action data (step 12).
-11. **Resolve the action.** Section 6.6 gives the service of each type. Render the string values of `tap.target` and `tap.data` (section 7.2). A render error: 422 `template_error`. `hass.services.has_service(domain, service)` false: 422 `no_service`.
+11. **Resolve the action.** Section 6.6 gives the service of each type. Render the string values of `tap.target` and `tap.data` (section 7.2). A render error: 422 `template_error`. `hass.services.has_service(domain, service)` false: 422 `no_service`. The phone gets a fixed `message` ("Template error", "No such action"): the error text and the action name go to the HA log, not to the phone. `ha_menu/test_call` (admin) gets them in `detail`.
 12. **Run.** Start the call as a task: `hass.services.async_call(domain, service, data, blocking=True, context=Context(user_id=<phone user id>), target=target)`, inside `asyncio.shield`, as the core REST view does (summary, `ha-integration.md` 5.1: the core service view shields the call "so a dropped connection does not cancel it"). Put the task in the replay table, and into the guard entry of step 8, at once. Wait for the task until `deadline = received + budget_ms - 250 ms`.
     - The task raised `ServiceValidationError`, `HomeAssistantError` or `Unauthorized`: 502 `action_failed` with `{"detail": "<HA text, max 80 characters>"}`. One exception: the next bullet.
     - PIN mode `code`, and the exception is a wrong-code error: 406 `pin_wrong` with `tries_left`, not 502. It counts for the lockout. A wrong-code error is a `HomeAssistantError` (or subclass) whose `translation_key` is `invalid_code` (any `translation_domain`; read, `ha/components/manual/alarm_control_panel.py` lines 433 to 436: the manual alarm, raises `ServiceValidationError(translation_domain="manual", translation_key="invalid_code")`; the demo alarm is a `ManualAlarm`, read, `ha/components/demo/alarm_control_panel.py` line 6), or whose `translation_domain` is `alarm_control_panel` or `lock` and whose `translation_key` starts with `code` or is `add_default_code` (read: `ha/components/alarm_control_panel/entity.py` line 99 `code_arm_required`, `ha/components/lock/entity.py` line 75 `add_default_code`). Any other failure is 502 `action_failed` and does not count. An integration that reports a wrong code with another exception gives 502 (inferred: the lockout then does not apply to it).
@@ -620,7 +620,7 @@ The template field preview uses the core command `render_template` with `report_
 
 - **Mode `check`.** The admin sets the PIN on the panel (`ha_menu/pin/set`). The integration stores `{"salt": <16 bytes hex>, "hash": <hex>, "algo": "pbkdf2_sha256", "iter": 100000}` in `ha_menu.secrets`, from `hashlib.pbkdf2_hmac("sha256", pin, salt, 100000)`. The hash runs in an executor with `await hass.async_add_executor_job(...)`, for the check and for `pin/set`, so it does not block the event loop. The check uses `hmac.compare_digest`. The PIN is never in the menu, the export, the diagnostics or a log.
 - **Mode `code`** (alarm panel, lock). Only on an `action` item, or a `toggle` item of domain `lock` (6.4). The integration does not store or check a code. The entered digits go into the service data under `field` (default `code`): for example `alarm_control_panel.alarm_disarm` with `{"code": "1234"}`. HA checks the code. Only a wrong-code error (4.6 step 12) counts as a wrong PIN. Another failure (for example an unavailable alarm) is 502 `action_failed` and does not count.
-- **Lockout.** 5 wrong PINs in a row (any user) lock the item for 300 s. A good PIN sets the count to 0. The count and the lock end are in `ha_menu.secrets`, so a restart keeps them. The panel shows a lock and an "Unlock" button (`ha_menu/pin/unlock`).
+- **Lockout.** 5 wrong PINs in a row (any user) lock the item for 300 s. A good PIN sets the count to 0. One check of an item runs at a time (an `asyncio.Lock` per item id around the lock check, the hash and the count), so 2 calls at once (a cover `open` and `stop` have 2 guard keys) cannot give a sixth guess. The count and the lock end are in `ha_menu.secrets`, so a restart keeps them. The panel shows a lock and an "Unlock" button (`ha_menu/pin/unlock`).
 - **Record.** The record has `pin: true` (the watch shows the PIN pad before the call) and, when locked, `pin_locked: <seconds left>`.
 - A wrong PIN in mode `check` is refused before step 12, so it is not in the replay table (4.6). In mode `code` the call reached step 12 and its answer (also a 406 for a wrong code) is stored. So the watch makes a new `request_id` for each PIN entry.
 - Export keeps `pin.mode`, not the PIN. After an import, a `check` item answers 412 `pin_not_set` until the admin sets a PIN. The panel shows a warning on that item.
@@ -1377,6 +1377,14 @@ Notes:
 - `local_only=False`, because HA refuses a local-only user from a remote address (read, `ha/components/http/auth_util.py` lines 15 to 43: "User cannot authenticate remotely"). The second address can be remote.
 - "Make a new token" replaces the old one (step 3), so the old phone stops at once (401). To stop all phones, the admin deletes the user in HA, Settings, People, Users.
 
+### 9.4 Remove the entry
+
+`async_remove_entry(hass, entry)` in `__init__.py`. HA unloads the entry first, so it reads only `entry.data`, not the runtime.
+
+1. The user of `entry.data["watch_user_id"]`, if HA still has it: remove each refresh token with `token_type == TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN` and `client_name == "HA Menu"` (`hass.auth.async_remove_refresh_token`). The phone then gets 401. Other tokens of that user stay.
+2. The user stays. Reason: the admin can have given it other uses, and `created_user` is not stored. The README tells the admin to delete it in HA, Settings, People, Users.
+3. Remove the 3 stores (6.1) with `Store.async_remove()`: `ha_menu.menu`, `ha_menu.secrets`, `ha_menu.watches`. This also stops a delayed write. A new entry starts with an empty menu. The README tells the admin to export the menu first.
+
 ---
 
 ## 10. GarminHomeAssistant `menu.json` converter
@@ -1567,10 +1575,10 @@ The panel never computes `rev`, `arev` or records. The backend validates each sa
 
 - **Key:** the string `"<phone user id>:<watch key>"`, for example `"9b2c...e1:9f03a1c2"`. A request with no valid `X-HA-Menu-Watch` (the format check of 4.1) uses the watch key `unknown`. The `watch` event, `ha_menu/watches/list` (field `key`) and `ha_menu/watches/forget` use this string.
 - Header values that fail the format check of 4.1 are stored as unknown: `device_source` and `api` `null`, `app` `""`.
-- **Record:** `user_id`, `device_source` (integer), `model` (a name from a table of the integration: `10551552`, `10551553`, `10551555` give "T-Rex 3 Pro 48mm"; else "Zepp OS watch <number>"), `app`, `api`, `rev_seen` (the `rev` of the last `menu` or the `rev` param of the last `states`), `first_seen`, `last_seen`, `last_call` (Unix seconds), `last_error` (`{code, at}`, the HA Menu error code of the last refused request, or `null`), `counts` (`calls`, `errors`).
+- **Record:** `user_id`, `device_source` (integer), `model` (a name from a table of the integration: `10551552`, `10551553`, `10551555` give "T-Rex 3 Pro 48mm"; else "Zepp OS watch <number>"), `app`, `api`, `rev_seen` (the `rev` of the last `menu` or the `rev` param of the last `states`; a `rev` param that is not 12 hex characters does not change it), `first_seen`, `last_seen`, `last_call` (Unix seconds), `last_error` (`{code, at}`, the HA Menu error code of the last refused request, or `null`), `counts` (`calls`, `errors`).
 - The user name is read from `hass.auth` when the list is read. It is not stored.
 - **Not recorded:** the IP address, the HA address, the token, the uuid of the watch, item names, PIN digits.
-- **Store:** in memory, and in `ha_menu.watches` with `Store.async_delay_save` (60 s). Max 20 records; the oldest `last_seen` goes first. A record with no request for 90 days is removed.
+- **Store:** in memory, and in `ha_menu.watches` with `Store.async_delay_save` (60 s). Max 20 records; the oldest `last_seen` goes first. A record with no request for 90 days is removed. A removed record also leaves the table of the last event times (the 10 s limit below), so that table has no more than 20 keys.
 - The panel gets a `watch` event on `ha_menu/subscribe` when a record changes (at most once each 10 s for each key).
 
 ---
@@ -1635,7 +1643,7 @@ Inside one API version, both sides change only by addition and ignore unknown fi
 ha-integration/
   DESIGN.md  README.md  CLAUDE.md  hacs.json  pyproject.toml
   custom_components/ha_menu/
-    __init__.py         setup and unload of the entry: store, panel; views, websocket and static path once per HA run (4.1)
+    __init__.py         setup and unload of the entry: store, panel; views, websocket and static path once per HA run (4.1); removal (9.4)
     manifest.json
     const.py            DOMAIN, versions, option names and defaults, limits
     config_flow.py      one entry; options flow: allowed users (SelectSelector, 9.2), hold, toggle wait, template limit; no reload
@@ -1656,7 +1664,7 @@ ha-integration/
     diagnostics.py      section 13
     panel.py            section 11.1
     translations/en.json  translations/sk.json
-    brand/icon.png  brand/icon@2x.png  brand/dark_icon.png  brand/dark_icon@2x.png
+    brand/icon.png  brand/icon@2x.png
     frontend/           section 11.9
   tests/                pytest
   tests_js/             node --test for frontend/model.js
@@ -1669,25 +1677,26 @@ ha-integration/
 {
   "domain": "ha_menu",
   "name": "HA Menu",
-  "version": "1.0.0",
-  "documentation": "https://github.com/OWNER/ha-menu",
-  "issue_tracker": "https://github.com/OWNER/ha-menu/issues",
+  "after_dependencies": ["recorder"],
   "codeowners": [],
   "config_flow": true,
-  "single_config_entry": true,
+  "dependencies": ["http", "frontend", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/OWNER/ha-menu",
   "integration_type": "service",
   "iot_class": "calculated",
-  "dependencies": ["http", "frontend", "panel_custom", "websocket_api"],
-  "after_dependencies": ["recorder"],
-  "requirements": []
+  "issue_tracker": "https://github.com/OWNER/ha-menu/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
 }
 ```
 
 - `integration_type` `service` (critique N9; the choice is inferred: one service, no devices). `iot_class` `calculated` (inferred: the integration reads HA states only). `single_config_entry` (summary, `ha-integration.md` 4.3). `after_dependencies` waits for the recorder when it is configured (read, `research/src/devdocs/creating_integration_manifest.md` line 105). `OWNER` is not decided (the public repository).
+- Key order: `domain`, `name`, then the other keys in alphabetical order. hassfest refuses another order, also for a custom integration (summary of `script/hassfest/manifest.py`, `sort_manifest`, from the code review; hassfest was not run here).
 - `hacs.json`: `{"name": "HA Menu", "homeassistant": "2026.11.0", "render_readme": true}` (summary, `ha-integration.md` 6.4).
 - `translations/en.json` and `sk.json`: the config flow (one step "user" with the text "Add HA Menu. Then open HA Menu in the sidebar."), the options flow (4 fields), the abort `single_instance_allowed`.
 - Config flow: `async_step_user` shows the text and creates the entry with `data: {}` and `options: {"allowed_users": [], "hold_s": 10, "toggle_wait_s": 2, "template_limit_s": 1}`. The options flow is a plain `OptionsFlow` (not `OptionsFlowWithReload`), and the entry has no update listener that reloads (5.2, "Options writes do not reload the entry").
-- `brand/`: images made from the app icon. Not decided: the final icon art.
+- `brand/`: images made from the app icon. Not decided: the final icon art. No dark images: the HA `brands` view serves `icon.png` and `icon@2x.png` for `dark_icon.png` and `dark_icon@2x.png` (read, `ha/components/brands/const.py`, `IMAGE_FALLBACKS`).
 
 ### 15.2 Backend tests (pytest)
 
@@ -1696,21 +1705,21 @@ Run: `cd ha-integration && ~/.cache/ha-integration/venv/bin/python -m pytest tes
 | File | Covers |
 |---|---|
 | `tests/conftest.py` | an autouse fixture that requests `enable_custom_integrations` (read: `pytest_homeassistant/plugins.py` line 1599; without it the test HA does not load a custom integration, inferred); an entry with options, the example menu of 6.10 saved, demo-like states set with `hass.states.async_set`, a non-admin user with a token, an admin |
-| `tests/test_init.py` | setup and unload; views, commands and panel registered once; the static path guard; unload removes the panel; after an unload `GET /api/ha_menu/info` gives 404 `not_installed`; unload, then setup again: the views answer with the new entry data |
+| `tests/test_init.py` | setup and unload; views, commands and panel registered once; the static path guard; unload removes the panel; after an unload `GET /api/ha_menu/info` gives 404 `not_installed`; unload, then setup again: the views answer with the new entry data; the manifest key order; removal of the entry (9.4): the "HA Menu" token stops, another token of the user works, the user stays, the 3 stores are gone and no delayed write brings one back |
 | `tests/test_config_flow.py` | one entry only; the options flow |
-| `tests/test_store.py` | save, load, the empty start, validate on load, a broken file, the migration hook |
-| `tests/test_schema.py` | every rule and limit of 6.4 and 6.7, every error code, `rev` and `arev` (a name change keeps `arev`) |
+| `tests/test_store.py` | save, load, the empty start, validate on load, a broken file, the migration hook; 2 saves with one `base_rev` and a slow write: one saves, one gets the conflict |
+| `tests/test_schema.py` | every rule and limit of 6.4 and 6.7, every error code, `rev` and `arev` (a name change keeps `arev`); each format check refuses a value with a final newline |
 | `tests/test_render.py` | the order of 7.2, the truth rule (one rule for `visible` and `confirm.when`; a `when` that gives `locked` needs a confirm), the group `count` and its color from the toggle children, the `visible: false` record with `icon`, the `states` map with `"*"`, `color` precedence, the domain defaults, the icon order of 7.4, one bad template breaks one item, `hidden` and `visible`, the 2 s cache and its clear on save, the default state lines of 7.1 |
 | `tests/test_emoji.py` | the port of the `splitEmoji` tests of the watch app |
 | `tests/test_http.py` | each view: 200 shapes equal the examples of sections 4 and 7 (keys and types), 401 with no token, 403 `not_allowed` with an empty list, `info` with `allowed: false`, 409 `stale_menu`, 426, 503 `not_ready`, the headers recorded in the Watches data, a bad header value stored as unknown |
-| `tests/test_call.py` | each status and `code` of 4.6; a field of another type is ignored; a refusal is not in the replay table; replay of a done call and of a running call; a retry after a `pending` answer gets the final answer; a retry with the same `request_id` and another `id` gets 400; the in-flight guard; 2 concurrent calls of one PIN item with different `request_id`s: one runs, one gets 429; the guard ends after its maximum life (with a log warning); a cover `stop` while `open` runs; the confirm `when` at call time; PIN mode `code`: `invalid_code` gives 406 and counts, another failure gives 502 and does not count; mode `code` on a cover is `not_allowed_here`; `value == max` off the step grid; the toggle service from `on`; the toggle wait with a state change and with none; the budget `pending` answer with a slow service; the shield (the task goes on after the answer); data templates with `parse_result` (`door_id: 1` stays a number); the context user id; the event `ha_menu_action` |
+| `tests/test_call.py` | each status and `code` of 4.6; a field of another type is ignored; a refusal is not in the replay table; replay of a done call and of a running call; a retry after a `pending` answer gets the final answer; a retry with the same `request_id` and another `id` gets 400; the in-flight guard; 2 concurrent calls of one PIN item with different `request_id`s: one runs, one gets 429; the guard ends after its maximum life (with a log warning); a cover `stop` while `open` runs; the confirm `when` at call time; PIN mode `code`: `invalid_code` gives 406 and counts, another failure gives 502 and does not count; mode `code` on a cover is `not_allowed_here`; `value == max` off the step grid; the toggle service from `on`; the toggle wait with a state change and with none; the budget `pending` answer with a slow service; the shield (the task goes on after the answer); data templates with `parse_result` (`door_id: 1` stays a number); the context user id; the event `ha_menu_action`; `template_error` and `no_service` give the phone a fixed `message` |
 | `tests/test_domains.py` | the toggle, level, select and cover tables; range and step checks |
-| `tests/test_pin.py` | set, check, wrong, lockout after 5, unlock, restart keeps the lock, mode `code` puts the digits into the data, PIN not in export or diagnostics |
+| `tests/test_pin.py` | set, check, wrong, lockout after 5, unlock, restart keeps the lock, mode `code` puts the digits into the data, PIN not in export or diagnostics; a cover `open` and `stop` with a wrong PIN at once after 4 wrong PINs: both get 423 |
 | `tests/test_history.py` | uses the `recorder_mock` fixture (read: `pytest_homeassistant/plugins.py` line 2072); the 24 bars, carry forward, `null` before the first state, the cache, 422 `no_history` without the recorder and for an item with no history, 410 for an unknown item |
 | `tests/test_websocket.py` | each command of section 5; admin only (a non-admin gets `unauthorized`); `save` conflict; `preview` of a draft (`ok: true`, hidden items with `hidden: true`); `info` shape of 5.2; options writes do not reload the entry; `watches/forget` with the key string; `test_call`; `import` diff; `export` shape; `area/suggest` |
 | `tests/test_token.py` | the user is created once, not admin, in `system-users`, not local only; a second press replaces the token (the old one gets 401 on `/api/ha_menu/info`, the new one 200); the user is added to the allowed users; no owner: error |
 | `tests/test_converter.py` | each rule of 10.1 with a generic fixture `tests/fixtures/garmin_menu.json` (generic entity ids), the emoji items render as the watch rendered them, the icon rule with and without an entity `icon` attribute |
-| `tests/test_watches.py` | the record, the 20 limit, the 90 day removal, no IP and no token stored |
+| `tests/test_watches.py` | the record, the 20 limit, the 90 day removal, no IP and no token stored; the table of event times has only the keys of the records; `rev_seen` stores only a rev |
 | `tests/test_diagnostics.py` | the content of 13; a check that no entity id, name, template or token of the fixture is in the JSON text |
 | `tests/private/test_operator_import.py` | 10.3 (remove before the public release) |
 
@@ -1773,3 +1782,4 @@ These are not decided. They do not block the build of release 1 on the test HA.
 10. The fix of the test HA port, the owner of the restarts, and the record of the operator's approval of the spec proposal: orchestrator decisions before the parallel start (15.4, 14.2 step 0).
 11. The 200-item limit: to confirm in the simulator (6.7).
 12. The return value of `checkSystemApp` on the watch: to confirm in the simulator (8.5).
+13. The Watches records (12) also keep requests of users who are not in the allowed users, and `info` requests. Such a user can push the real watches out of the 20 records. To keep or to limit: not decided. The records help the admin find a watch that gets 403.

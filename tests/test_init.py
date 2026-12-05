@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.ha_menu import http_api
 from custom_components.ha_menu.const import DATA_ENTRY, DATA_REGISTERED, DOMAIN
@@ -115,6 +117,9 @@ async def test_manifest_version_is_the_integration_version() -> None:
     assert manifest["single_config_entry"] is True and manifest["config_flow"] is True
     assert manifest["dependencies"] == ["http", "frontend", "panel_custom", "websocket_api"]
     assert manifest["after_dependencies"] == ["recorder"]
+    # The key order of hassfest: domain, name, then alphabetical order.
+    keys = list(manifest)
+    assert keys[:2] == ["domain", "name"] and keys[2:] == sorted(keys[2:])
 
 
 async def test_unload_writes_the_watches(
@@ -213,3 +218,54 @@ async def test_failed_setup_removes_the_panel(hass: HomeAssistant, states: None)
         assert not await hass.config_entries.async_setup(config_entry.entry_id)
     assert "ha-menu" not in hass.data.get(DATA_PANELS, {})
     assert hass.data[DOMAIN][DATA_ENTRY] is None
+
+
+async def test_remove_entry_removes_the_token_and_the_stores(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    hass_owner_user: Any,
+    hass_ws_client: Any,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Remove the entry: the token of HA Menu stops, the 3 stores go (DESIGN.md 9.4)."""
+    from homeassistant.auth.models import TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN
+
+    from custom_components.ha_menu.const import CONF_WATCH_USER_ID
+
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "ha_menu/token/create"})
+    msg = await ws.receive_json()
+    assert msg["success"], msg
+    token = msg["result"]["token"]
+    user = await hass.auth.async_get_user(msg["result"]["user_id"])
+    assert user is not None and entry.data[CONF_WATCH_USER_ID] == user.id
+    other = await hass.auth.async_create_refresh_token(
+        user, client_name="Other app", token_type=TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN
+    )
+    other_token = hass.auth.async_create_access_token(other)
+    await get_runtime(hass).pins.async_set("lit001", "1234")
+    get_runtime(hass).watches.async_record("u1", http_api.parse_headers({}), view="info")
+    await hass.async_block_till_done()
+    for key in ("ha_menu.menu", "ha_menu.secrets"):
+        assert key in hass_storage
+
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.auth.async_validate_access_token(token) is None
+    assert hass.auth.async_validate_access_token(other_token) is not None
+    assert await hass.auth.async_get_user(user.id) is not None  # the user stays
+    for key in ("ha_menu.menu", "ha_menu.secrets", "ha_menu.watches"):
+        assert key not in hass_storage
+    # No delayed write brings a store back.
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=120))
+    await hass.async_block_till_done()
+    for key in ("ha_menu.menu", "ha_menu.secrets", "ha_menu.watches"):
+        assert key not in hass_storage
+
+
+async def test_remove_entry_with_no_watch_user(
+    hass: HomeAssistant, entry: MockConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "ha_menu.menu" not in hass_storage

@@ -225,6 +225,12 @@ async def test_test_call(
     # An invalid draft.
     res = await result(ws, "ha_menu/test_call", item={"id": "zzzzz5", "type": "action", "name": "x"})
     assert res["ok"] is False and res["code"] == "invalid"
+    # A template error: the admin gets the text of the error.
+    bad = {"id": "zzzzz6", "type": "action", "name": "x", "tap": {"action": "test.echo", "data": {"x": "{{ 1 / 0 }}"}}}
+    res = await result(ws, "ha_menu/test_call", item=bad)
+    assert res["ok"] is False and res["code"] == "template_error" and "division by zero" in res["detail"]
+    res = await result(ws, "ha_menu/test_call", item={"id": "zzzzz7", "type": "action", "name": "x", "tap": {"action": "nothing.here"}})
+    assert res == {"ok": False, "code": "no_service", "detail": "The action nothing.here does not exist"}
     # A failed action.
     services.fail = ValueError("boom")
     res = await result(ws, "ha_menu/test_call", item=item)

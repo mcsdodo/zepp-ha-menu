@@ -156,11 +156,15 @@ async def test_headers_recorded(phone: Any, runtime: HaMenuRuntime, phone_user: 
     assert record["api"] == 1
     assert record["rev_seen"] == runtime.menu_store.rev
     assert record["counts"] == {"calls": 0, "errors": 0}
+    await phone.get("/api/ha_menu/states?rev=0123456789ab", headers=HEADERS)
+    record = runtime.watches.records[key]
+    assert record["rev_seen"] == "0123456789ab"
+    # A rev param that is not a rev is not stored.
     await phone.get("/api/ha_menu/states?rev=old", headers=HEADERS)
     record = runtime.watches.records[key]
-    assert record["rev_seen"] == "old"
+    assert record["rev_seen"] == "0123456789ab"
     assert record["last_error"]["code"] == "stale_menu"
-    assert record["counts"]["errors"] == 1
+    assert record["counts"]["errors"] == 2
 
 
 async def test_bad_header_values_stored_as_unknown(phone: Any, runtime: HaMenuRuntime, phone_user: Any) -> None:

@@ -21,3 +21,13 @@ What it does (the full list is in [DESIGN.md](./DESIGN.md), section 1):
 | [design/project/](./design/project/) | The source of the design artefact: [canvas.json](./design/project/canvas.json) (the board index) and one `*.dc.html` file for each board. DESIGN.md section 16 lists where it differs from the boards. |
 | `custom_components/ha_menu/` | The integration (planned). DESIGN.md section 15.1. |
 | `tests/`, `tests_js/` | The tests (planned). DESIGN.md sections 15.2 and 15.3. |
+
+## Remove HA Menu
+
+When you delete the HA Menu entry in HA, Settings, Devices and services:
+
+- The "HA Menu" token of the watch user stops. The phone gets 401.
+- HA Menu deletes its stored data: the menu, the PINs and the Watches records. Export the menu first if you want to keep it.
+- The watch user (default name "Watch") stays. If it has no other use, delete it in HA, Settings, People, Users.
+
+DESIGN.md section 9.4 has the details.

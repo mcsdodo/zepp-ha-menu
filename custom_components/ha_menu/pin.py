@@ -7,6 +7,7 @@ the private store ha_menu.secrets, saved at once, so a restart keeps them.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import secrets as pysecrets
@@ -54,6 +55,9 @@ class PinManager:
     def __init__(self, hass: HomeAssistant, store: SecretsStore) -> None:
         self.hass = hass
         self.store = store
+        # One check at a time per item: the hash yields to the executor, so 2
+        # checks at once (cover open and stop) could both pass the lock check.
+        self._mutex: dict[str, asyncio.Lock] = {}
 
     @property
     def _pins(self) -> dict[str, Any]:
@@ -113,25 +117,32 @@ class PinManager:
             for item_id in [i for i in table if i not in keep_ids]:
                 table.pop(item_id)
                 changed = True
+        for item_id in [i for i in self._mutex if i not in keep_ids]:
+            self._mutex.pop(item_id)
         if changed:
             await self.store.async_save()
 
     async def async_check(self, item_id: str, pin: Any) -> PinResult:
         """Mode check (DESIGN.md 4.6 step 10)."""
-        record = self._pins.get(item_id)
-        if record is None:
+        if item_id not in self._pins:
             return PinResult("not_set")
-        left = self.locked_left(item_id)
-        if left:
-            return PinResult("locked", retry_after_s=left)
-        if not isinstance(pin, str) or not RE_PIN.match(pin):
-            # No PIN, or not 4 to 8 digits: not a try, nothing is counted.
-            return PinResult("wrong", tries_left=self.tries_left(item_id))
-        good = await self.hass.async_add_executor_job(_verify, pin, record)
-        if good:
-            await self.async_good(item_id)
-            return PinResult("ok")
-        return await self.async_wrong(item_id)
+        mutex = self._mutex.setdefault(item_id, asyncio.Lock())
+        async with mutex:
+            # Read again after the wait: the check before may have changed it.
+            record = self._pins.get(item_id)
+            if record is None:
+                return PinResult("not_set")
+            left = self.locked_left(item_id)
+            if left:
+                return PinResult("locked", retry_after_s=left)
+            if not isinstance(pin, str) or not RE_PIN.match(pin):
+                # No PIN, or not 4 to 8 digits: not a try, nothing is counted.
+                return PinResult("wrong", tries_left=self.tries_left(item_id))
+            good = await self.hass.async_add_executor_job(_verify, pin, record)
+            if good:
+                await self.async_good(item_id)
+                return PinResult("ok")
+            return await self.async_wrong(item_id)
 
     def check_code_mode(self, item_id: str, pin: Any) -> PinResult:
         """Mode code before the call: locked, or no digits."""
