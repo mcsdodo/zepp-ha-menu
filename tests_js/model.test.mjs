@@ -1,0 +1,250 @@
+// node --test for frontend/model.js (DESIGN.md 11.9, 15.3).
+// Run: node --test ha-integration/tests_js/
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import * as M from '../custom_components/ha_menu/frontend/model.js'
+
+// A part of the example menu of DESIGN.md 6.10.
+function example() {
+  return {
+    version: 1,
+    title: 'Home',
+    chips: [{ id: 'c1a2b3', icon: 'mdi:lightbulb-group', text: '{{ 1 }} on', color: '' }],
+    card: { tiles: ['k3f9aa', 'm2x1bb', 'q8w2cc'], title: '' },
+    items: [
+      { id: 'k3f9aa', type: 'cover', name: 'Garage', entity: 'cover.garage_door', buttons: ['open', 'stop', 'close'] },
+      { id: 'm2x1bb', type: 'toggle', name: 'Front door', entity: 'lock.front_door', confirm: { text: 'Unlock?' }, pin: { mode: 'code', field: 'code' }, exit: true },
+      { id: 'q8w2cc', type: 'action', name: 'Goodnight', tap: { action: 'script.goodnight', data: { mode: 'away' } }, confirm: {} },
+      {
+        id: 'g5h7hh', type: 'group', name: 'Kitchen', title: 'Kitchen', items: [
+          { id: 'a1z9ii', type: 'toggle', name: 'Ceiling', entity: 'light.kitchen_lights' },
+          { id: 'a2z9jj', type: 'group', name: 'Sub', items: [] },
+        ],
+      },
+      { id: 'h0d3nn', type: 'toggle', name: 'Guest mode', entity: 'input_boolean.guest_mode', hidden: true },
+    ],
+  }
+}
+
+function seq(...vals) {
+  let i = 0
+  return () => vals[i++ % vals.length]
+}
+
+test('newId: 6 characters a-z0-9, not used in items or chips', () => {
+  const m = example()
+  for (let i = 0; i < 50; i++) assert.match(M.newId(m), M.ID_RE)
+  // rand 0 gives 'aaaaaa'; a menu that has it gets the next one.
+  const used = new Set(['aaaaaa'])
+  const id = M.newId(used, seq(0, 0, 0, 0, 0, 0, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99))
+  assert.equal(id, '999999')
+  assert.ok(M.allIds(m).has('c1a2b3'))
+  assert.ok(M.allIds(m).has('a1z9ii'))
+})
+
+test('newItem: each type gets the fields it needs', () => {
+  const m = example()
+  assert.deepEqual(M.newItem('action', m, 'X').tap, { action: '' })
+  assert.deepEqual(M.newItem('group', m).items, [])
+  assert.deepEqual(M.newItem('app', m).app, { target: 'music' })
+  assert.deepEqual(M.newItem('cover', m).buttons, ['open', 'stop', 'close'])
+  assert.equal(M.newItem('info', m).tap, undefined)
+})
+
+test('find and walk: all levels, depth and parent', () => {
+  const m = example()
+  const f = M.find(m, 'a1z9ii')
+  assert.equal(f.parent.id, 'g5h7hh')
+  assert.equal(f.depth, 2)
+  assert.equal(f.index, 0)
+  assert.equal(M.find(m, 'nope'), null)
+  assert.equal(M.countItems(m), 7)
+})
+
+test('addItem: home list, group, index; input not changed', () => {
+  const m = example()
+  const it = M.newItem('info', m, 'New')
+  const a = M.addItem(m, it)
+  assert.equal(a.items.at(-1).name, 'New')
+  assert.equal(m.items.length, 5)
+  const b = M.addItem(m, it, 'g5h7hh', 0)
+  assert.equal(b.items[3].items[0].name, 'New')
+  assert.throws(() => M.addItem(m, it, 'k3f9aa'))
+})
+
+test('removeItem: removes children and their tile ids', () => {
+  let m = example()
+  m.card.tiles = ['a1z9ii', 'k3f9aa']
+  m = M.removeItem(m, 'g5h7hh')
+  assert.equal(M.find(m, 'a1z9ii'), null)
+  assert.deepEqual(m.card.tiles, ['k3f9aa'])
+})
+
+test('setHidden: a hidden item and the children of a hidden group leave card.tiles', () => {
+  let m = example()
+  m.card.tiles = ['a1z9ii', 'm2x1bb']
+  m = M.setHidden(m, 'g5h7hh', true)
+  assert.equal(M.find(m, 'g5h7hh').item.hidden, true)
+  assert.deepEqual(m.card.tiles, ['m2x1bb'])
+  assert.equal(M.isHiddenPath(m, 'a1z9ii'), true)
+  m = M.setHidden(m, 'g5h7hh', false)
+  assert.equal('hidden' in M.find(m, 'g5h7hh').item, false)
+})
+
+test('moveItem: into a group, out of a group, order', () => {
+  const m = example()
+  let r = M.moveItem(m, 'q8w2cc', 'g5h7hh', 1)
+  assert.equal(r.error, null)
+  assert.deepEqual(r.menu.items[2].items.map((i) => i.id), ['a1z9ii', 'q8w2cc', 'a2z9jj'])
+  r = M.moveItem(r.menu, 'a1z9ii', null, 0)
+  assert.equal(r.menu.items[0].id, 'a1z9ii')
+  assert.equal(M.moveBy(m, 'k3f9aa', 1).items[1].id, 'k3f9aa')
+  assert.equal(M.moveBy(m, 'k3f9aa', -1), m)
+})
+
+test('moveItem: refuses a move into itself and more than 3 list levels', () => {
+  const m = example()
+  assert.equal(M.moveItem(m, 'g5h7hh', 'a2z9jj', 0).error, 'into_itself')
+  // a group with a group child has 2 levels; in a group of level 2 it gives 4.
+  const m2 = M.addItem(m, { id: 'zz0001', type: 'group', name: 'G', items: [] })
+  assert.equal(M.moveItem(m2, 'g5h7hh', 'zz0001', 0).error, 'too_deep')
+  assert.equal(M.moveItem(m2, 'a1z9ii', 'a2z9jj', 0).error, null)
+  assert.equal(M.moveItem(m2, 'zz0001', 'a2z9jj', 0).error, 'too_deep')
+  const targets = M.moveTargets(m2, 'g5h7hh').map((t) => t.id)
+  assert.deepEqual(targets, [])
+  assert.deepEqual(M.moveTargets(m2, 'k3f9aa').map((t) => t.id), ['g5h7hh', 'a2z9jj', 'zz0001'])
+})
+
+test('changeType: keeps allowed fields, drops the rest, adds defaults', () => {
+  const m = example()
+  const door = M.find(m, 'm2x1bb').item
+  const r = M.changeType(door, 'info')
+  assert.deepEqual(r.dropped.sort(), ['confirm', 'exit', 'pin'])
+  assert.equal(r.item.entity, 'lock.front_door')
+  assert.equal(r.item.type, 'info')
+  const a = M.changeType(door, 'action')
+  assert.deepEqual(a.item.tap, { action: '' })
+  assert.deepEqual(a.item.pin, { mode: 'code', field: 'code' })
+  // mode code is not allowed on a cover: it becomes check
+  assert.deepEqual(M.changeType(door, 'cover').item.pin, { mode: 'check' })
+  const g = M.changeType(M.find(m, 'g5h7hh').item, 'app')
+  assert.deepEqual(g.item.app, { target: 'music' })
+  assert.ok(g.dropped.includes('items'))
+  assert.deepEqual(Object.keys(a.item).slice(0, 3), ['id', 'type', 'name'])
+})
+
+test('updateItem: patch object and function; undefined removes', () => {
+  const m = example()
+  let r = M.updateItem(m, 'k3f9aa', { name: 'Garáž', buttons: undefined })
+  assert.equal(M.find(r, 'k3f9aa').item.name, 'Garáž')
+  assert.equal('buttons' in M.find(r, 'k3f9aa').item, false)
+  r = M.updateItem(m, 'k3f9aa', (it) => M.changeType(it, 'toggle').item)
+  assert.equal(M.find(r, 'k3f9aa').item.type, 'toggle')
+  assert.equal(M.find(m, 'k3f9aa').item.type, 'cover')
+})
+
+test('pinCodeAllowed: action, or toggle of domain lock', () => {
+  assert.equal(M.pinCodeAllowed({ type: 'action' }), true)
+  assert.equal(M.pinCodeAllowed({ type: 'toggle', entity: 'lock.x' }), true)
+  assert.equal(M.pinCodeAllowed({ type: 'toggle', entity: 'light.x' }), false)
+  assert.equal(M.pinCodeAllowed({ type: 'cover', entity: 'lock.x' }), false)
+})
+
+test('tile slots: set, move, clear, no holes', () => {
+  let m = example()
+  assert.deepEqual(M.tileSlots(m), ['k3f9aa', 'm2x1bb', 'q8w2cc'])
+  m = M.setTile(m, 0, 'q8w2cc')
+  assert.deepEqual(m.card.tiles, ['q8w2cc', 'm2x1bb'])
+  m = M.setTile(m, 1, null)
+  assert.deepEqual(m.card.tiles, ['q8w2cc'])
+  m = M.setTile(m, 2, 'a1z9ii')
+  assert.deepEqual(m.card.tiles, ['q8w2cc', 'a1z9ii'])
+  assert.equal(M.tileOf(m, 'a1z9ii'), 1)
+  assert.equal(M.tileOf(m, 'k3f9aa'), -1)
+})
+
+test('tileChoices: all levels, no hidden, with the group path', () => {
+  const m = example()
+  const c = M.tileChoices(m)
+  assert.ok(!c.find((x) => x.id === 'h0d3nn'))
+  assert.deepEqual(c.find((x) => x.id === 'a1z9ii').path, ['Kitchen'])
+  m.items[3].hidden = true
+  assert.ok(!M.tileChoices(m).find((x) => x.id === 'a1z9ii'))
+})
+
+test('cardTiles: card.tiles, else the first 3 top-level items', () => {
+  const m = example()
+  assert.deepEqual(M.cardTiles(m), ['k3f9aa', 'm2x1bb', 'q8w2cc'])
+  m.card.tiles = []
+  assert.deepEqual(M.cardTiles(m), ['k3f9aa', 'm2x1bb', 'q8w2cc'])
+})
+
+test('draftDiff and sameMenu', () => {
+  const a = example()
+  assert.equal(M.sameMenu(a, example()), true)
+  // key order does not count
+  const b = example()
+  b.items[0] = { name: 'Garage', id: 'k3f9aa', buttons: ['open', 'stop', 'close'], entity: 'cover.garage_door', type: 'cover' }
+  assert.equal(M.sameMenu(a, b), true)
+  let c = M.updateItem(a, 'a1z9ii', { name: 'X' })
+  c = M.removeItem(c, 'h0d3nn')
+  c = M.addItem(c, { id: 'new001', type: 'info', name: 'N' })
+  const d = M.draftDiff(a, c)
+  assert.deepEqual(d, { added: ['new001'], changed: ['a1z9ii'], removed: ['h0d3nn'] })
+  assert.equal(M.sameMenu(a, c), false)
+})
+
+test('itemIdOfPath: backend error paths to item ids', () => {
+  const m = example()
+  assert.equal(M.itemIdOfPath(m, 'items[3].items[0].name'), 'a1z9ii')
+  assert.equal(M.itemIdOfPath(m, 'items[1].confirm.text'), 'm2x1bb')
+  assert.equal(M.itemIdOfPath(m, 'chips[0].text'), null)
+  assert.equal(M.itemIdOfPath(m, 'card.tiles[0]'), null)
+  assert.equal(M.itemIdOfPath(m, 'items[9]'), null)
+})
+
+test('longLists: lists at the warning limit', () => {
+  const m = example()
+  assert.deepEqual(M.longLists(m, 5), [null])
+  assert.deepEqual(M.longLists(m, 2), [null, 'g5h7hh'])
+  assert.deepEqual(M.longLists(m, 30), [])
+})
+
+test('action field: tap to selector value and back (DESIGN.md 11.2)', () => {
+  const tap = { action: 'light.turn_on', target: { entity_id: 'light.kitchen_lights' }, data: { brightness_pct: 50 } }
+  assert.deepEqual(M.actionValueFromTap(tap), [tap])
+  assert.deepEqual(M.actionValueFromTap({ action: '' }), [])
+  // the spike shape: metadata is dropped
+  assert.deepEqual(M.tapFromActionValue([{ action: 'light.turn_on', metadata: {} }]), { tap: { action: 'light.turn_on' } })
+  assert.deepEqual(M.tapFromActionValue([Object.assign({ metadata: {}, enabled: true }, tap)]), { tap })
+  assert.deepEqual(M.tapFromActionValue([]), { tap: { action: '' } })
+  assert.deepEqual(M.tapFromActionValue([{ delay: 5 }]), { error: 'one_action' })
+  assert.deepEqual(M.tapFromActionValue([tap, tap]), { error: 'one_action' })
+})
+
+test('truthy: the truth rule of DESIGN.md 7.2 step 2', () => {
+  for (const v of ['False', ' 0 ', 'no', 'OFF', 'None', '', null]) assert.equal(M.truthy(v), false, String(v))
+  for (const v of ['True', 'locked', 'unknown', '1', 'yes']) assert.equal(M.truthy(v), true, v)
+  assert.equal(M.isTemplate('a {{ b }}'), true)
+  assert.equal(M.isTemplate('{% if x %}'), true)
+  assert.equal(M.isTemplate('mdi:door'), false)
+})
+
+test('chipsThatFit: the cut at the first chip that does not fit', () => {
+  assert.equal(M.chipsThatFit(['5 on', 'disarmed']), 2)
+  assert.equal(M.chipsThatFit(['5 on', 'disarmed', '21.5 °C']), 3)
+  // 3 long texts of 12 characters: 2 fit, the third does not
+  assert.equal(M.chipsThatFit(['abcdefghijkl', 'abcdefghijkl', 'abcdefghijkl']), 2)
+  // an empty text takes no room
+  assert.equal(M.chipsThatFit(['', 'abcdefghijkl', 'abcdefghijkl']), 3)
+  // the watch shows 12 characters at most
+  assert.equal(M.chipWidth('abcdefghijklmnop'), M.chipWidth('abcdefghijkl'))
+})
+
+test('normalize: fills the top-level fields', () => {
+  const m = M.normalize({ items: [{ id: 'aaaaaa', type: 'info', name: 'x' }] })
+  assert.deepEqual(m.card, { tiles: [], title: '' })
+  assert.deepEqual(m.chips, [])
+  assert.equal(m.title, 'Home')
+  assert.deepEqual(M.normalize(null), M.emptyMenu())
+})

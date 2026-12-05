@@ -1,0 +1,215 @@
+// The state of the panel: the saved menu, the draft, the selection, the
+// preview of HA. The tabs and the parts listen to its events:
+// 'hass', 'info', 'saved', 'draft' {source}, 'select', 'preview', 'pins',
+// 'message', 'errors', 'tab'.
+
+import * as api from './api.js'
+import { clone, normalize, sameMenu, find, itemIdOfPath } from './model.js'
+import { debounce } from './dom.js'
+
+export class Store {
+  constructor() {
+    this.hass = null
+    this.info = null
+    this.saved = null // {menu, rev, saved_at, saved_by, load_errors}
+    this.draft = null
+    this.selectedId = null
+    this.preview = null // the last ha_menu/preview answer
+    this.previewError = ''
+    this.saveErrors = [] // [{path, code, message, itemId}]
+    this.saveWarnings = []
+    this.pins = {} // ha_menu/pin/status items
+    this.message = null // {kind: 'conflict'|'info'|'error', text}
+    this.busy = false
+    this.listeners = new Map()
+    this.previewSoon = debounce(() => this.runPreview(), 1000)
+    this._previewSeq = 0
+    this._ownRevs = new Set()
+  }
+
+  on(ev, fn) {
+    if (!this.listeners.has(ev)) this.listeners.set(ev, new Set())
+    this.listeners.get(ev).add(fn)
+    return () => this.listeners.get(ev).delete(fn)
+  }
+
+  emit(ev, detail) {
+    for (const fn of Array.from(this.listeners.get(ev) || [])) {
+      try { fn(detail) } catch (e) { console.error('ha-menu:', ev, e) }
+    }
+  }
+
+  get limits() {
+    return (this.info && this.info.limits) || {}
+  }
+
+  get dirty() {
+    return !!(this.saved && this.draft && !sameMenu(this.saved.menu, this.draft))
+  }
+
+  setHass(hass) {
+    this.hass = hass
+    this.emit('hass', hass)
+  }
+
+  setInfo(info) {
+    this.info = info
+    this.emit('info', info)
+  }
+
+  // A menu from menu/get (or after a save): it is the saved menu and the draft.
+  setSaved(res, keepDraft = false) {
+    this.saved = {
+      menu: normalize(res.menu),
+      rev: res.rev,
+      saved_at: res.saved_at,
+      saved_by: res.saved_by,
+      load_errors: res.load_errors || [],
+    }
+    if (!keepDraft || !this.draft) this.draft = clone(this.saved.menu)
+    if (this.selectedId && !find(this.draft, this.selectedId)) this.selectedId = null
+    this.emit('saved', this.saved)
+    this.emit('draft', { source: 'load' })
+    this.previewSoon()
+  }
+
+  // source: who made the change; a part does not draw itself again for its
+  // own change.
+  setDraft(menu, source = '') {
+    this.draft = menu
+    this.emit('draft', { source })
+    this.previewSoon()
+  }
+
+  update(fn, source = '') {
+    this.setDraft(fn(this.draft), source)
+  }
+
+  select(id) {
+    if (this.selectedId === id) return
+    this.selectedId = id
+    this.emit('select', id)
+  }
+
+  setMessage(kind, text, action) {
+    this.message = kind ? { kind, text, action } : null
+    this.emit('message', this.message)
+  }
+
+  async load() {
+    const hass = this.hass
+    const [info, menu] = await Promise.all([api.info(hass), api.menuGet(hass)])
+    this.setInfo(info)
+    this.setSaved(menu)
+    this.loadPins()
+  }
+
+  async reload() {
+    const menu = await api.menuGet(this.hass)
+    this.saveErrors = []
+    this.emit('errors')
+    this.setSaved(menu)
+    this.loadPins()
+  }
+
+  discard() {
+    this.draft = clone(this.saved.menu)
+    this.saveErrors = []
+    this.emit('errors')
+    if (this.selectedId && !find(this.draft, this.selectedId)) this.selectedId = null
+    this.emit('draft', { source: 'load' })
+    this.emit('select', this.selectedId)
+    this.previewSoon()
+  }
+
+  async loadPins() {
+    try {
+      const res = await api.pinStatus(this.hass)
+      this.pins = (res && res.items) || {}
+    } catch (e) {
+      this.pins = {}
+    }
+    this.emit('pins', this.pins)
+  }
+
+  // Saves the draft with base_rev (DESIGN.md 11.3). Returns true on success.
+  async save() {
+    if (!this.saved || this.busy) return false
+    this.busy = true
+    this.emit('busy', true)
+    const menu = clone(this.draft)
+    try {
+      const res = await api.menuSave(this.hass, menu, this.saved.rev)
+      if (res && res.ok) {
+        this._ownRevs.add(res.rev)
+        this.saveErrors = []
+        this.saveWarnings = res.warnings || []
+        this.emit('errors')
+        this.setSaved({ menu, rev: res.rev, saved_at: Math.floor(Date.now() / 1000), saved_by: null }, false)
+        this.setMessage(null)
+        this.loadPins()
+        return true
+      }
+      this.saveErrors = ((res && res.errors) || []).map((e) => Object.assign({}, e, { itemId: itemIdOfPath(menu, e.path) }))
+      this.saveWarnings = (res && res.warnings) || []
+      this.emit('errors')
+      return false
+    } catch (err) {
+      if (err && err.code === 'conflict') this.setMessage('conflict')
+      else this.setMessage('error', api.errorText(err))
+      return false
+    } finally {
+      this.busy = false
+      this.emit('busy', false)
+    }
+  }
+
+  // An event of ha_menu/subscribe.
+  onEvent(ev) {
+    if (!ev) return
+    if (ev.event === 'saved') {
+      if (this._ownRevs.has(ev.rev) || (this.saved && ev.rev === this.saved.rev)) return
+      // Our own save can send the event before its answer: check again after it.
+      if (this.busy) {
+        const off = this.on('busy', (b) => {
+          if (b) return
+          off()
+          this.onEvent(ev)
+        })
+        return
+      }
+      this.setMessage('conflict')
+    } else if (ev.event === 'watch') {
+      this.emit('watch', ev.key)
+    }
+  }
+
+  async runPreview() {
+    if (!this.hass || !this.draft) return
+    const seq = ++this._previewSeq
+    try {
+      const res = await api.preview(this.hass, this.draft)
+      if (seq !== this._previewSeq) return
+      if (res && res.ok) {
+        this.preview = res
+        this.previewError = ''
+        this.previewInvalid = []
+      } else {
+        this.previewInvalid = ((res && res.errors) || []).map((e) => Object.assign({}, e, { itemId: itemIdOfPath(this.draft, e.path) }))
+        this.previewError = 'invalid'
+      }
+    } catch (err) {
+      if (seq !== this._previewSeq) return
+      this.previewError = api.errorText(err)
+    }
+    this.emit('preview', this.preview)
+  }
+
+  record(id) {
+    return (this.preview && this.preview.records && this.preview.records[id]) || null
+  }
+
+  errorsOf(id) {
+    return this.saveErrors.filter((e) => e.itemId === id)
+  }
+}
