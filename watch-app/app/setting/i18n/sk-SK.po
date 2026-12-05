@@ -1,0 +1,151 @@
+# HA Menu Settings App texts, Slovak. ha-integration/DESIGN.md 8.9.
+
+msgid "sectionHa"
+msgstr "Home Assistant"
+
+msgid "sectionOptions"
+msgstr "Možnosti"
+
+msgid "sectionSupport"
+msgstr "Podpora"
+
+msgid "haAddress"
+msgstr "HA adresa"
+
+msgid "secondAddress"
+msgstr "Druhá adresa"
+
+msgid "secondAddressHint"
+msgstr "nepovinné"
+
+msgid "token"
+msgstr "Token"
+
+msgid "tokenEmpty"
+msgstr "Dlhodobý token používateľa HA"
+
+msgid "tokenHidden"
+msgstr "... (skrytý)"
+
+msgid "tokenBadChars"
+msgstr "Token nie je úplný alebo má zlý znak. Skopíruj ho znova."
+
+msgid "demoMode"
+msgstr "Demo režim"
+
+msgid "haptics"
+msgstr "Vibrovať pri výsledku"
+
+msgid "screenOn"
+msgstr "Displej ostane zapnutý"
+
+msgid "resetCache"
+msgstr "Vymazať cache"
+
+msgid "resetCacheHint"
+msgstr "Hodinky vymažú cache pri ďalšom čítaní."
+
+msgid "test"
+msgstr "Test"
+
+msgid "testRunning"
+msgstr "Testujem..."
+
+msgid "testAddressLine"
+msgstr "Adresa {n}: {text}"
+
+msgid "testAddressOk"
+msgstr "OK, HA Menu {version}, používateľ {user}"
+
+msgid "testUserNotAllowed"
+msgstr "Používateľ {user} nemá prístup do HA Menu"
+
+msgid "testUpdateIntegration"
+msgstr "Aktualizuj integráciu HA Menu"
+
+msgid "testUpdateApp"
+msgstr "Aktualizuj aplikáciu HA Menu"
+
+msgid "testOkOne"
+msgstr "OK, {n} položka"
+
+msgid "testOkFew"
+msgstr "OK, {n} položky"
+
+msgid "testOkMany"
+msgstr "OK, {n} položiek"
+
+msgid "supportText"
+msgstr "Text pre podporu"
+
+msgid "supportTextHint"
+msgstr "Skopíruj ho ručne. Nemá adresu, token ani mená."
+
+msgid "phoneUnavailable"
+msgstr "Telefón nedostupný"
+
+msgid "haUnavailable"
+msgstr "HA nedostupný"
+
+msgid "badToken"
+msgstr "Zlý token"
+
+msgid "notAllowed"
+msgstr "Používateľ nemá prístup"
+
+msgid "noIntegration"
+msgstr "Nainštaluj HA Menu v HA"
+
+msgid "updateApp"
+msgstr "Aktualizuj aplikáciu"
+
+msgid "updateIntegration"
+msgstr "Aktualizuj HA Menu v HA"
+
+msgid "badAddress"
+msgstr "Zlá adresa"
+
+msgid "noAnswer"
+msgstr "Bez odpovede"
+
+msgid "httpError"
+msgstr "Chyba: HTTP {code}"
+
+msgid "badAnswer"
+msgstr "Chybná odpoveď"
+
+msgid "stillRunning"
+msgstr "ešte beží"
+
+msgid "badItem"
+msgstr "Chybná položka"
+
+msgid "badValue"
+msgstr "Chybná hodnota"
+
+msgid "actionFailed"
+msgstr "Akcia zlyhala"
+
+msgid "menuChanged"
+msgstr "Menu sa zmenilo"
+
+msgid "error"
+msgstr "Chyba"
+
+msgid "notSetUp"
+msgstr "Nie je nastavené"
+
+msgid "pinWrong"
+msgstr "Zlý PIN, ostáva {n}"
+
+msgid "pinWrongNoCount"
+msgstr "Zlý PIN"
+
+msgid "pinLocked"
+msgstr "Zamknuté na {n} min"
+
+msgid "pinNotSet"
+msgstr "Nastav PIN v HA"
+
+msgid "historyNone"
+msgstr "Bez histórie"

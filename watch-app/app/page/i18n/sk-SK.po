@@ -1,0 +1,226 @@
+# HA Menu watch texts (pages and card), Slovak. ha-integration/DESIGN.md 8.9.
+
+msgid "appName"
+msgstr "HA Menu"
+
+msgid "loading"
+msgstr "Načítavam..."
+
+msgid "unsupported"
+msgstr "nepodporované"
+
+msgid "phoneUnavailable"
+msgstr "Telefón nedostupný"
+
+msgid "haUnavailable"
+msgstr "HA nedostupný"
+
+msgid "badToken"
+msgstr "Zlý token"
+
+msgid "notAllowed"
+msgstr "Používateľ nemá prístup"
+
+msgid "noIntegration"
+msgstr "Nainštaluj HA Menu v HA"
+
+msgid "updateApp"
+msgstr "Aktualizuj aplikáciu"
+
+msgid "updateIntegration"
+msgstr "Aktualizuj HA Menu v HA"
+
+msgid "badAddress"
+msgstr "Zlá adresa"
+
+msgid "noAnswer"
+msgstr "Bez odpovede"
+
+msgid "httpError"
+msgstr "Chyba: HTTP {code}"
+
+msgid "badAnswer"
+msgstr "Chybná odpoveď"
+
+msgid "stillRunning"
+msgstr "ešte beží"
+
+msgid "badItem"
+msgstr "Chybná položka"
+
+msgid "badValue"
+msgstr "Chybná hodnota"
+
+msgid "actionFailed"
+msgstr "Akcia zlyhala"
+
+msgid "menuChanged"
+msgstr "Menu sa zmenilo"
+
+msgid "error"
+msgstr "Chyba"
+
+msgid "notSetUp"
+msgstr "Nie je nastavené"
+
+msgid "pinWrong"
+msgstr "Zlý PIN, ostáva {n}"
+
+msgid "pinWrongNoCount"
+msgstr "Zlý PIN"
+
+msgid "pinLocked"
+msgstr "Zamknuté na {n} min"
+
+msgid "pinNotSet"
+msgstr "Nastav PIN v HA"
+
+msgid "historyNone"
+msgstr "Bez histórie"
+
+msgid "tapHint"
+msgstr "ťukni"
+
+msgid "tapHintConfirm"
+msgstr "ťukni 2x"
+
+msgid "stateOn"
+msgstr "zapnuté"
+
+msgid "stateOff"
+msgstr "vypnuté"
+
+msgid "stateUnavailable"
+msgstr "nedostupné"
+
+msgid "stateUnknown"
+msgstr "neznáme"
+
+msgid "stateLocked"
+msgstr "zamknuté"
+
+msgid "stateUnlocked"
+msgstr "odomknuté"
+
+msgid "stateOpen"
+msgstr "otvorené"
+
+msgid "stateClosed"
+msgstr "zatvorené"
+
+msgid "stateOpening"
+msgstr "otvára sa"
+
+msgid "stateClosing"
+msgstr "zatvára sa"
+
+msgid "stateJammed"
+msgstr "zaseknuté"
+
+msgid "stateLocking"
+msgstr "zamyká sa"
+
+msgid "stateUnlocking"
+msgstr "odomyká sa"
+
+msgid "tapAgain"
+msgstr "Ťukni znova"
+
+msgid "tapMore"
+msgstr "Ťukni ešte {n}x"
+
+msgid "sending"
+msgstr "posielam..."
+
+msgid "done"
+msgstr "hotovo"
+
+msgid "sent"
+msgstr "odoslané"
+
+msgid "unchanged"
+msgstr "nezmenené"
+
+msgid "templateError"
+msgstr "chyba šablóny"
+
+msgid "groupCountOn"
+msgstr "{on} z {all} zapnuté"
+
+msgid "groupCount"
+msgstr "{on} z {all}"
+
+msgid "emptyMenu"
+msgstr "Menu je prázdne"
+
+msgid "ageNow"
+msgstr "pred chvíľou"
+
+msgid "ageMin"
+msgstr "pred {n} min"
+
+msgid "ageHour"
+msgstr "pred {n} h"
+
+msgid "ageDay"
+msgstr "pred {n} d"
+
+msgid "cardEmpty"
+msgstr "Zatiaľ bez údajov"
+
+msgid "cardEmptyHint"
+msgstr "Ťukni a otvor HA Menu"
+
+msgid "cardMore"
+msgstr "Ďalšie"
+
+msgid "restartWatch"
+msgstr "Reštartuj hodinky"
+
+msgid "retry"
+msgstr "Skúsiť znova"
+
+msgid "demo"
+msgstr "Demo: nič sa neposiela"
+
+msgid "cardDemo"
+msgstr "Demo"
+
+msgid "notSetUpHint"
+msgstr "Aplikácia Zepp: hodinky, HA Menu, Nastavenia. Zadaj adresu HA a token."
+
+msgid "tryDemo"
+msgstr "Vyskúšať demo"
+
+msgid "pinTitle"
+msgstr "Zadaj PIN"
+
+msgid "pinOk"
+msgstr "OK"
+
+msgid "levelUnknown"
+msgstr "--"
+
+msgid "historySpan"
+msgstr "posledných 6 h"
+
+msgid "historyMin"
+msgstr "min {v}"
+
+msgid "historyMax"
+msgstr "max {v}"
+
+msgid "locked"
+msgstr "zamknuté"
+
+msgid "notAvailable"
+msgstr "na týchto hodinkách nie je"
+
+msgid "open"
+msgstr "Otvoriť"
+
+msgid "stop"
+msgstr "Stop"
+
+msgid "close"
+msgstr "Zatvoriť"

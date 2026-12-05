@@ -4,20 +4,23 @@ import { createRequestHandler } from '../shared/side-handler.js'
 import { toPlainError } from '../shared/errors.js'
 import { createTestRunner } from '../shared/settings-test.js'
 
-// Side Service: all HTTP calls to Home Assistant. The logic is in
+// Side Service: all HTTP calls to the HA Menu integration. The logic is in
 // shared/side-handler.js, so Node tests can run it with a mock fetch.
 // Do not log settings values: the token is one of them.
 
 AppSideService(
   BaseSideService({
     onInit() {
+      const getItem = (key) => settingsLib.getItem(key)
+      const setItem = (key, value) => settingsLib.setItem(key, value)
       this.handler = createRequestHandler({
-        getItem: (key) => settingsLib.getItem(key),
+        getItem: getItem,
+        setItem: setItem,
         fetch: (opts) => this.fetch(opts)
       })
       this.tester = createTestRunner({
-        getItem: (key) => settingsLib.getItem(key),
-        setItem: (key, value) => settingsLib.setItem(key, value),
+        getItem: getItem,
+        setItem: setItem,
         run: () => this.handler.test()
       })
     },

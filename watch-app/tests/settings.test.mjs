@@ -1,55 +1,85 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { readSettings, SETTINGS_DEFAULTS, SETTINGS_KEYS } from '../app/shared/settings.js'
+import {
+  readSettings,
+  settingsError,
+  phoneBlock,
+  addressWrites,
+  tokenLooksValid,
+  tokenPlaceholder,
+  tokenFromInput,
+  SETTINGS_DEFAULTS,
+  SETTINGS_KEYS
+} from '../app/shared/settings.js'
+import { TEST_TOKEN } from './fixtures/answers.mjs'
 
-const from = (obj) => (key) => obj[key]
+const get = (obj) => (k) => obj[k]
 
-test('defaults come from the SPEC table "Settings (phone)"', () => {
-  assert.deepEqual(SETTINGS_DEFAULTS, {
-    haUrl: 'https://homeassistant.example.com',
-    haUrl2: '',
-    token: '',
-    menuPath: '/local/garmin/menu.json'
+test('defaults: no address, no token, all options off (E2: no private default)', () => {
+  const s = readSettings(() => null)
+  assert.deepEqual(s, { haUrl: '', haUrl2: '', token: '', demo: false, haptics: false, screenOn: false, reset: '' })
+  assert.equal(SETTINGS_DEFAULTS.haUrl, '')
+  assert.ok(!('menuPath' in SETTINGS_KEYS))
+})
+
+test('readSettings trims and reads the flags', () => {
+  const s = readSettings(get({ haUrl: ' https://a ', token: ' x.y.z ', demo: '1', haptics: 'true', screenOn: '0', resetCache: 'r1' }))
+  assert.equal(s.haUrl, 'https://a')
+  assert.equal(s.token, 'x.y.z')
+  assert.equal(s.demo, true)
+  assert.equal(s.haptics, true)
+  assert.equal(s.screenOn, false)
+  assert.equal(s.reset, 'r1')
+})
+
+test('readSettings: a getItem that throws counts as no value', () => {
+  const s = readSettings(() => {
+    throw new Error('x')
+  })
+  assert.equal(s.haUrl, '')
+})
+
+test('settingsError: NOT_SET_UP, BAD_ADDRESS, BAD_TOKEN, or null', () => {
+  const base = { haUrl: 'https://ha.example', haUrl2: '', token: TEST_TOKEN }
+  assert.equal(settingsError(base), null)
+  assert.equal(settingsError({ ...base, haUrl: '' }), 'NOT_SET_UP')
+  assert.equal(settingsError({ ...base, token: '' }), 'NOT_SET_UP')
+  assert.equal(settingsError({ ...base, haUrl: 'ha.example' }), 'BAD_ADDRESS')
+  assert.equal(settingsError({ ...base, haUrl2: 'https://x/y' }), 'BAD_ADDRESS', 'a bad second address too')
+  assert.equal(settingsError({ ...base, haUrl: '', haUrl2: 'https://b.example' }), null, 'the second address alone is enough')
+  assert.equal(settingsError({ ...base, token: 'abc' }), 'BAD_TOKEN')
+})
+
+test('token character check: a JWT with 3 parts', () => {
+  assert.equal(tokenLooksValid(TEST_TOKEN), true)
+  assert.equal(tokenLooksValid('a.b'), false)
+  assert.equal(tokenLooksValid('a.b.c.d'), false)
+  assert.equal(tokenLooksValid('a.b.c d'), false)
+  assert.equal(tokenLooksValid('a.b.c' + String.fromCharCode(0x2026)), false)
+  assert.equal(tokenLooksValid('a.b.'), false)
+})
+
+test('phoneBlock', () => {
+  assert.deepEqual(phoneBlock({ demo: true, haptics: false, screenOn: true, reset: 'r' }), {
+    demo: true,
+    haptics: false,
+    screen_on: true,
+    reset: 'r'
   })
 })
 
-test('nothing stored gives the defaults', () => {
-  assert.deepEqual(readSettings(from({})), SETTINGS_DEFAULTS)
-  assert.deepEqual(readSettings(() => null), SETTINGS_DEFAULTS)
+test('a new non-empty first address turns the demo off (critique I2)', () => {
+  assert.deepEqual(addressWrites('haUrl', '', 'https://a'), [['haUrl', 'https://a'], ['demo', '0']])
+  assert.deepEqual(addressWrites('haUrl', 'https://a', ' https://a '), [['haUrl', 'https://a']])
+  assert.deepEqual(addressWrites('haUrl', 'https://a', ''), [['haUrl', '']])
+  assert.deepEqual(addressWrites('haUrl2', '', 'https://b'), [['haUrl2', 'https://b'], ['demo', '0']])
 })
 
-test('stored values are trimmed', () => {
-  const s = readSettings(
-    from({
-      [SETTINGS_KEYS.haUrl]: ' http://10.0.0.5:8123 ',
-      [SETTINGS_KEYS.haUrl2]: ' https://ha.example ',
-      [SETTINGS_KEYS.token]: ' abc ',
-      [SETTINGS_KEYS.menuPath]: '/m.json'
-    })
-  )
-  assert.deepEqual(s, { haUrl: 'http://10.0.0.5:8123', haUrl2: 'https://ha.example', token: 'abc', menuPath: '/m.json' })
-})
-
-test('an empty HA address or menu address falls back to the default', () => {
-  const s = readSettings(from({ haUrl: '  ', menuPath: '', token: '', haUrl2: '' }))
-  assert.equal(s.haUrl, SETTINGS_DEFAULTS.haUrl)
-  assert.equal(s.menuPath, SETTINGS_DEFAULTS.menuPath)
-  assert.equal(s.token, '')
-  assert.equal(s.haUrl2, '')
-})
-
-test('review F7: the token field never shows the token; an empty or placeholder text keeps it', async () => {
-  const { tokenPlaceholder, tokenFromInput, TOKEN_HIDDEN } = await import('../app/shared/settings.js')
-  const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.secret-part'
-  assert.equal(tokenPlaceholder(token, 'empty'), 'eyJhbGciOi... (skrytý)')
-  assert.ok(!tokenPlaceholder(token, 'empty').includes('secret'))
-  assert.equal(tokenPlaceholder('', 'empty'), 'empty')
-  assert.equal(tokenPlaceholder(undefined, 'empty'), 'empty')
-  assert.equal(tokenPlaceholder('  ', 'empty'), 'empty')
-  assert.equal(tokenFromInput(''), null, 'the field starts empty: no change')
-  assert.equal(tokenFromInput('   '), null)
-  assert.equal(tokenFromInput(undefined), null)
-  assert.equal(tokenFromInput('eyJhbGciOi' + TOKEN_HIDDEN), null, 'the placeholder text is not a token')
-  assert.equal(tokenFromInput(' new-token '), 'new-token')
+test('the token is never shown, and the placeholder is not a token', () => {
+  assert.equal(tokenPlaceholder('', 'none', '... (hidden)'), 'none')
+  assert.equal(tokenPlaceholder(TEST_TOKEN, 'none', '... (hidden)'), TEST_TOKEN.slice(0, 10) + '... (hidden)')
+  assert.equal(tokenFromInput(''), null)
+  assert.equal(tokenFromInput(TEST_TOKEN.slice(0, 10) + '... (skrytý)'), null)
+  assert.equal(tokenFromInput(' ' + TEST_TOKEN + ' '), TEST_TOKEN)
 })

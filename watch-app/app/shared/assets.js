@@ -5,10 +5,9 @@
 //
 // The row icon (SPEC.md, "Row icons") is a circle image with a glyph of the
 // MDI font over it, in the color of the icon tone. The watch gets the code
-// point from the Side Service. It imports only ROW_GLYPHS of mdi-glyphs.js,
-// not the full MDI_GLYPHS.
-
-import { ROW_GLYPHS } from './mdi-glyphs.js'
+// point (glyph) from the Side Service. It imports no table of mdi-glyphs.js:
+// the code points it needs are literals here, and
+// tests/assets.test.mjs checks them against mdi-glyphs.js.
 
 // 'confirm': the icon of a confirm row (black on the accent fill).
 export const ICON_TONES = ['plain', 'ok', 'bad', 'on', 'confirm']
@@ -22,20 +21,13 @@ export function iconBgSrc(tone) {
   return tone === 'confirm' ? 'icons/icon-bg-confirm.png' : 'icons/icon-bg.png'
 }
 
-// The code points of the icons of the rules (shared/icons.js), and of the
-// icon names that a menu of an older app version can have in the watch cache
-// (names with no glyph): 'tv', 'bulb', 'dot'.
-export const CACHED_GLYPHS = Object.assign({}, ROW_GLYPHS, {
-  tv: ROW_GLYPHS.television,
-  bulb: ROW_GLYPHS.lightbulb,
-  dot: ROW_GLYPHS['circle-small']
-})
-export const DEFAULT_GLYPH = CACHED_GLYPHS['circle-small']
+// The glyph 'circle-small': the icon of an item whose icon name has no glyph.
+export const DEFAULT_GLYPH = 0xe074
 
-// The code point of a watch item: its glyph, else the glyph of its icon name.
-export function glyphFor(glyph, icon) {
+// The code point of a watch item or chip: its glyph, else DEFAULT_GLYPH.
+export function glyphFor(glyph) {
   if (typeof glyph === 'number' && glyph > 0 && glyph <= 0x10ffff) return glyph
-  return Object.prototype.hasOwnProperty.call(CACHED_GLYPHS, icon) ? CACHED_GLYPHS[icon] : DEFAULT_GLYPH
+  return DEFAULT_GLYPH
 }
 
 // The text of a code point for a TEXT widget. Above U+FFFF: a surrogate pair,

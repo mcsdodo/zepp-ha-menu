@@ -1,0 +1,151 @@
+# HA Menu Settings App texts, English. ha-integration/DESIGN.md 8.9.
+
+msgid "sectionHa"
+msgstr "Home Assistant"
+
+msgid "sectionOptions"
+msgstr "Options"
+
+msgid "sectionSupport"
+msgstr "Support"
+
+msgid "haAddress"
+msgstr "HA address"
+
+msgid "secondAddress"
+msgstr "Second address"
+
+msgid "secondAddressHint"
+msgstr "optional"
+
+msgid "token"
+msgstr "Token"
+
+msgid "tokenEmpty"
+msgstr "Long-lived token of the HA user"
+
+msgid "tokenHidden"
+msgstr "... (hidden)"
+
+msgid "tokenBadChars"
+msgstr "The token is not complete or has a wrong character. Copy it again."
+
+msgid "demoMode"
+msgstr "Demo mode"
+
+msgid "haptics"
+msgstr "Buzz on the result"
+
+msgid "screenOn"
+msgstr "Screen stays on"
+
+msgid "resetCache"
+msgstr "Reset cache"
+
+msgid "resetCacheHint"
+msgstr "The watch clears its cache at its next read."
+
+msgid "test"
+msgstr "Test"
+
+msgid "testRunning"
+msgstr "Testing..."
+
+msgid "testAddressLine"
+msgstr "Address {n}: {text}"
+
+msgid "testAddressOk"
+msgstr "OK, HA Menu {version}, user {user}"
+
+msgid "testUserNotAllowed"
+msgstr "User {user} is not allowed in HA Menu"
+
+msgid "testUpdateIntegration"
+msgstr "Update the HA Menu integration"
+
+msgid "testUpdateApp"
+msgstr "Update the HA Menu app"
+
+msgid "testOkOne"
+msgstr "OK, {n} item"
+
+msgid "testOkFew"
+msgstr "OK, {n} items"
+
+msgid "testOkMany"
+msgstr "OK, {n} items"
+
+msgid "supportText"
+msgstr "Support text"
+
+msgid "supportTextHint"
+msgstr "Copy it by hand. It has no address, no token and no names."
+
+msgid "phoneUnavailable"
+msgstr "Phone unreachable"
+
+msgid "haUnavailable"
+msgstr "HA unreachable"
+
+msgid "badToken"
+msgstr "Check the token"
+
+msgid "notAllowed"
+msgstr "User not allowed"
+
+msgid "noIntegration"
+msgstr "Install HA Menu in HA"
+
+msgid "updateApp"
+msgstr "Update the app"
+
+msgid "updateIntegration"
+msgstr "Update HA Menu in HA"
+
+msgid "badAddress"
+msgstr "Wrong address"
+
+msgid "noAnswer"
+msgstr "No answer"
+
+msgid "httpError"
+msgstr "Error: HTTP {code}"
+
+msgid "badAnswer"
+msgstr "Bad answer"
+
+msgid "stillRunning"
+msgstr "still running"
+
+msgid "badItem"
+msgstr "Bad item"
+
+msgid "badValue"
+msgstr "Bad value"
+
+msgid "actionFailed"
+msgstr "Action failed"
+
+msgid "menuChanged"
+msgstr "Menu changed"
+
+msgid "error"
+msgstr "Error"
+
+msgid "notSetUp"
+msgstr "Not set up"
+
+msgid "pinWrong"
+msgstr "Wrong PIN, {n} left"
+
+msgid "pinWrongNoCount"
+msgstr "Wrong PIN"
+
+msgid "pinLocked"
+msgstr "Locked for {n} min"
+
+msgid "pinNotSet"
+msgstr "Set the PIN in HA"
+
+msgid "historyNone"
+msgstr "No history"

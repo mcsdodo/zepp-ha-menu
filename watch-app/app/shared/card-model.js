@@ -1,67 +1,131 @@
-// The content of the shortcut card (SPEC.md, "Shortcut card"), from the watch
-// cache. The card cannot read HA, so the states are as old as the last answer
-// that the app got. No @zos imports here.
+// The content of the shortcut card (SPEC.md, "Shortcut card";
+// ha-integration/DESIGN.md 8.7), from the watch cache. The card cannot read
+// HA, so the states are as old as the last answer that the app got.
+// No @zos imports here, and no import of the full MDI_GLYPHS table.
 //
-// cardOf(cache, now): null when there is no cache, else { age, old, tiles }
-//   age:   "pred 3 h", '' when the states have no time
-//   old:   the states are OLD_MS or older (or have no time): no colors
-//   tile:  { path, group, name, sub, tone, bad, glyph, act }
-//   act:   'call' (a tap opens the action screen, which sends the call),
-//          'open' (a group), 'none' (a tap opens the app on the item) or
-//          'home' (the tile "Ďalšie": a tap opens the home screen)
-// The tiles: the first CARD_ITEMS items of the menu, then the tile "Ďalšie"
-// (SPEC.md, "Shortcut card").
+// cardOf(cache, now, t, build): null when there is no cache, else
+//   { title, age, old, restart, demo, tiles }
+//   title:   card.title of the menu, else "HA Menu"
+//   age:     "3 h ago", '' when the states have no time
+//   old:     the states are OLD_MS or older (or have no time): no colors
+//   restart: the cache comes from another build of the app ("Restart the watch")
+//   demo:    the menu is the demo (the line "Demo")
+//   tile:    { id, type, name, sub, tone, bad, grey, glyph, act, page }
+//     act:   'call' (action, toggle: the action screen sends the call),
+//            'pin' (an item with a PIN: the PIN screen), 'group' (open the
+//            group screen), 'screen' (cover, level, select, info with
+//            history: the screen of the item), 'app' (open a watch app),
+//            'open' (open the app on the item: info with no history, or a
+//            grey tile), 'home' (the tile "More": the home screen)
+//     page:  { url, params } of 'open' and 'group' (list-model.js itemPageOf)
+// The tiles: the ids of card.tiles, looked up at all levels (an id that is
+// not in the cache is skipped); an empty card.tiles gives the first
+// CARD_ITEMS items of the menu. Then the tile "More".
 
-import { rowFor, ROW_KINDS } from './list-model.js'
-import { ageText, TEXTS } from './texts.js'
+import { rowFor, ROW_KINDS, findItem, itemPageOf, groupCount, GROUP_PAGE, HOME_PAGE } from './list-model.js'
+import { ageText, groupTileText } from './texts.js'
 import { LOGO_GLYPH } from './assets.js'
+import { APP_BUILD } from './ctx.js'
 
 export const OLD_MS = 10 * 60 * 1000
 export const CARD_ITEMS = 3
 
-// The state line of a tile. The hint "ťukni" of a tap item does not show:
-// the tile is too small for it. A group shows only "2 z 5".
-function subOf(item, row) {
-  if (item.type === 'tap') return ''
-  if (row.kind === ROW_KINDS.group) return row.sub.replace(' ' + TEXTS.toggleOn, '')
-  return row.sub
+// The items of the tiles.
+export function tileItems(menu) {
+  if (!menu || !Array.isArray(menu.items)) return []
+  const ids = menu.card && Array.isArray(menu.card.tiles) ? menu.card.tiles : []
+  if (ids.length === 0) return menu.items.slice(0, CARD_ITEMS)
+  const out = []
+  for (const id of ids.slice(0, CARD_ITEMS)) {
+    const it = findItem(menu, id)
+    if (it) out.push(it)
+  }
+  return out
 }
 
-function tileOf(item, old) {
-  const row = rowFor(item)
-  const sub = subOf(item, row)
-  const tone = old || !sub ? 'muted' : row.tone
+function actOf(item, row) {
+  if (item.visible === false) return 'open'
+  switch (item.type) {
+    case 'action':
+    case 'toggle':
+      return row.pin ? 'pin' : 'call'
+    case 'group':
+      return 'group'
+    case 'cover':
+    case 'level':
+    case 'select':
+      return 'screen'
+    case 'info':
+      return item.history === true ? 'screen' : 'open'
+    case 'app':
+      return 'app'
+    default:
+      return 'open'
+  }
+}
+
+function tileOf(menu, item, old, t) {
+  const row = rowFor(item, t)
+  const grey = item.visible === false
+  let sub = row.sub
+  // The hint "tap" of an action does not show: the tile is too small for it.
+  if (item.type === 'action' && !(typeof item.state === 'string' && item.state)) sub = ''
+  if (row.kind === ROW_KINDS.group) {
+    const c = groupCount(item)
+    sub = typeof item.state === 'string' && item.state ? item.state : c.all > 0 ? groupTileText(c.on, c.all, t) : ''
+  }
+  if (grey) sub = ''
+  const tone = old || grey || !sub ? 'muted' : row.tone
+  const act = actOf(item, row)
+  let page = null
+  if (act === 'open') page = itemPageOf(menu, item.id)
+  else if (act === 'group') page = { url: GROUP_PAGE, params: JSON.stringify({ id: item.id }) }
   return {
-    path: row.path,
-    group: row.kind === ROW_KINDS.group,
+    id: item.id,
+    type: item.type,
     name: row.name,
     sub: sub,
     tone: tone,
     bad: tone === 'bad',
+    grey: grey,
     glyph: row.glyph,
-    act: row.action
+    act: act,
+    page: page
   }
 }
 
 // The tile that opens the app. It has no state, so it is grey.
-const MORE_TILE = {
-  path: '',
-  group: false,
-  name: TEXTS.cardMore,
-  sub: TEXTS.appName,
-  tone: 'muted',
-  bad: false,
-  glyph: LOGO_GLYPH,
-  act: 'home'
+function moreTile(t) {
+  return {
+    id: '',
+    type: '',
+    name: t('cardMore'),
+    sub: t('appName'),
+    tone: 'muted',
+    bad: false,
+    grey: false,
+    glyph: LOGO_GLYPH,
+    act: 'home',
+    page: { url: HOME_PAGE, params: '' }
+  }
 }
 
-export function cardOf(cache, now) {
-  if (!cache || !cache.menu || !cache.menu.items.length) return null
-  const age = cache.at === null ? null : now - cache.at
+// build: the app version code of the card (default: ctx.js APP_BUILD).
+export function cardOf(cache, now, t, build) {
+  if (!cache || !cache.menu || !Array.isArray(cache.menu.items) || !cache.menu.items.length) return null
+  const menu = cache.menu
+  const age = typeof cache.at === 'number' ? now - cache.at : null
   const old = age === null || age >= OLD_MS
+  const own = typeof build === 'number' ? build : APP_BUILD
+  const title = menu.card && typeof menu.card.title === 'string' && menu.card.title ? menu.card.title : t('appName')
   return {
-    age: age === null ? '' : ageText(age),
+    title: title,
+    age: age === null ? '' : ageText(age, t),
     old: old,
-    tiles: cache.menu.items.slice(0, CARD_ITEMS).map((it) => tileOf(it, old)).concat([MORE_TILE])
+    restart: cache.build !== own,
+    demo: !!(menu.phone && menu.phone.demo === true),
+    tiles: tileItems(menu)
+      .map((it) => tileOf(menu, it, old, t))
+      .concat([moreTile(t)])
   }
 }

@@ -5,13 +5,12 @@ import { createListView, showFatal } from './list-view.js'
 import { bindKeys } from './keys.js'
 import { readCache, writeCache, phoneConnected } from './cache-store.js'
 import { createKeyNav } from '../../shared/key-nav.js'
-import { buildScreen, applyStates, screenShape, carryStates } from '../../shared/list-model.js'
+import { buildScreen, applyStates, screenShape } from '../../shared/list-model.js'
 import { createRowActions, displayRow, BLOCKED_ANSWER } from '../../shared/row-actions.js'
 import { createReader } from '../../shared/reader.js'
 import {
   initialLink,
   afterGood,
-  afterMenuNoStates,
   afterError,
   afterBle,
   afterCall,
@@ -411,8 +410,8 @@ export function listPage({ home }) {
           delete menu.error
           if (error) {
             // The rows came, the states not: keep the old states, with their age.
-            st.menu = carryStates(menu, st.menu)
-            st.link = afterMenuNoStates(st.link, error, phoneConnected())
+            st.menu = menu
+            st.link = afterError(st.link, error, phoneConnected())
           } else {
             st.menu = menu
             st.link = afterGood(st.link, now, true)

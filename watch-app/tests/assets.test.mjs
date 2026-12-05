@@ -13,14 +13,11 @@ import {
   ICON_FONT,
   LEADS,
   RIGHTS,
-  CACHED_GLYPHS,
   DEFAULT_GLYPH,
   glyphFor,
   glyphText
 } from '../app/shared/assets.js'
-import { ROW_ICONS } from '../app/shared/icons.js'
 import { MDI_GLYPHS } from '../app/shared/mdi-glyphs.js'
-import { EMOJI_LEADS } from '../app/shared/emoji.js'
 
 const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app', 'assets', 'default.r')
 
@@ -43,8 +40,8 @@ test('image paths', () => {
   assert.equal(rightSrc('chev'), 'icons/chev.png')
 })
 
-test('each lead of emoji.js has an image', () => {
-  for (const cp of Object.keys(EMOJI_LEADS)) assert.ok(LEADS.includes(EMOJI_LEADS[cp].lead))
+test('each mark of DESIGN.md 6.4 has an image', () => {
+  for (const mark of ['lock', 'lock-open', 'pause']) assert.ok(LEADS.includes(mark), mark)
 })
 
 test('the images are PNG files', () => {
@@ -110,7 +107,7 @@ test('the font has a glyph for each code point of mdi-glyphs.js (tools/make_icon
   const names = Object.keys(MDI_GLYPHS)
   assert.ok(names.length > 600, 'the "Home Automation" icons')
   for (const name of names) assert.ok(cps.has(MDI_GLYPHS[name]), name)
-  for (const name of ROW_ICONS) assert.ok(cps.has(MDI_GLYPHS[name]), name)
+  for (const name of ['circle-small', 'home-assistant', 'car']) assert.ok(cps.has(MDI_GLYPHS[name]), name)
 })
 
 // The offset of each table of a TrueType font, by tag.
@@ -151,21 +148,33 @@ test('each icon glyph has no left bearing and an advance of its ink width (tools
   assert.ok(checked > 600, 'the icon glyphs')
 })
 
-test('the watch table CACHED_GLYPHS matches mdi-glyphs.js', () => {
-  const OLD = { tv: 'television', bulb: 'lightbulb', dot: 'circle-small' }
-  for (const name of Object.keys(CACHED_GLYPHS)) {
-    assert.equal(CACHED_GLYPHS[name], MDI_GLYPHS[OLD[name] || name], name)
-  }
-  for (const name of ROW_ICONS) assert.equal(CACHED_GLYPHS[name], MDI_GLYPHS[name], name)
+test('the code points of assets.js are the ones of mdi-glyphs.js', () => {
   assert.equal(DEFAULT_GLYPH, MDI_GLYPHS['circle-small'])
 })
 
-test('glyphFor: the glyph of the item, else the glyph of an old icon name, else circle-small', () => {
-  assert.equal(glyphFor(0xf06da, 'garage'), 0xf06da)
-  assert.equal(glyphFor(undefined, 'tv'), MDI_GLYPHS.television, 'a menu of an older version in the cache')
-  assert.equal(glyphFor(null, 'nothing'), DEFAULT_GLYPH)
-  assert.equal(glyphFor('0xf06da', 'garage'), MDI_GLYPHS.garage, 'only a number counts')
-  assert.equal(glyphFor(0x110000, 'garage'), MDI_GLYPHS.garage)
+test('glyphFor: the glyph of the item, else circle-small', () => {
+  assert.equal(glyphFor(0xe0da), 0xe0da)
+  assert.equal(glyphFor(undefined), DEFAULT_GLYPH)
+  assert.equal(glyphFor('0xe0da'), DEFAULT_GLYPH, 'only a number counts')
+  assert.equal(glyphFor(0x110000), DEFAULT_GLYPH)
+  assert.equal(glyphFor(0), DEFAULT_GLYPH)
+})
+
+test('no watch module imports the full MDI_GLYPHS table, demo.js or the HA client', async () => {
+  const { readdirSync } = await import('node:fs')
+  const shared = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app', 'shared')
+  // the files that only the Side Service and the Settings App use
+  const phone = ['icons.js', 'demo.js', 'ha-client.js', 'side-handler.js', 'settings.js', 'settings-test.js', 'support.js', 'url.js', 'mdi-glyphs.js', 'errors.js']
+  const watch = readdirSync(shared).filter((f) => f.endsWith('.js') && !phone.includes(f))
+  const bad = []
+  for (const f of watch) {
+    const text = readFileSync(path.join(shared, f), 'utf8')
+    for (const m of text.matchAll(/from '\.\/([a-z-]+\.js)'/g)) {
+      if (['icons.js', 'demo.js', 'ha-client.js', 'side-handler.js', 'mdi-glyphs.js'].includes(m[1])) bad.push(f + ' imports ' + m[1])
+    }
+    if (/^import .*'@zos\//m.test(text)) bad.push(f + ' imports @zos')
+  }
+  assert.deepEqual(bad, [])
 })
 
 test('glyphText: a surrogate pair above U+FFFF', () => {

@@ -1,247 +1,208 @@
+// shared/card-action.js: the action screen of a card tile (DESIGN.md 8.7).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { fakeTimers, flush } from './fake_clock.mjs'
 import {
   createCardAction,
+  findItem,
   CARD_TAPS,
   CARD_TAPS_CONFIRM,
   CARD_DONE_MS,
   CARD_ERROR_MS,
-  findItem,
-  tapMoreText
+  RETRY_MS,
+  CARD_PHASES
 } from '../app/shared/card-action.js'
-import { CONFIRM_MS, CONFIRM_GAP_MS } from '../app/shared/row-actions.js'
+import { CONFIRM_MS, CONFIRM_GAP_MS, EXIT_MS } from '../app/shared/row-actions.js'
 import { CALL_TIMEOUT_MS } from '../app/shared/messages.js'
+import { fakeTimers, deferred, flush } from './fake_clock.mjs'
+import { tEn, tSk } from './po.mjs'
+import * as fx from './fixtures/answers.mjs'
 
-// A send that the test answers by hand.
-function manualSend() {
-  const calls = []
-  const send = () =>
-    new Promise((resolve, reject) => {
-      calls.push({ resolve, reject })
-    })
-  return { send, calls }
-}
-
-function make(confirm, send) {
+function setup(opts = {}) {
   const timers = fakeTimers()
   const exits = []
-  let changes = 0
-  const a = createCardAction({
-    timers,
-    confirm,
-    send,
-    onChange: () => {
-      changes += 1
-    },
-    onExit: (why) => exits.push(why)
-  })
-  return { a, timers, exits, changes: () => changes }
+  const sent = []
+  let n = 0
+  const buzz = []
+  const a = createCardAction(
+    Object.assign(
+      {
+        timers,
+        t: tEn,
+        confirm: '',
+        newRequestId: () => 'card-' + ++n,
+        send: (params) => {
+          const d = deferred()
+          sent.push({ params, d })
+          return d.promise
+        },
+        buzz: (k) => buzz.push(k),
+        onChange: () => {},
+        onExit: (why) => exits.push(why)
+      },
+      opts
+    )
+  )
+  return { timers, a, exits, sent, buzz }
 }
 
 test('the card needs one tap more than the app: 2 taps, 3 with a confirm', () => {
   assert.equal(CARD_TAPS, 2)
   assert.equal(CARD_TAPS_CONFIRM, 3)
-  assert.equal(tapMoreText(2), 'Ťukni ešte 2x')
-  assert.equal(tapMoreText(1), 'Ťukni ešte 1x')
 })
 
-// The tile tap was tap 1: one more tap, 0.6 s or more later, sends.
-function startPlain(a, timers) {
-  a.start()
-  timers.advance(CONFIRM_GAP_MS)
-  a.tap()
-}
-
-test('no confirm: 2 taps, the tile tap and 1 on the screen', () => {
-  const m = manualSend()
-  const { a, timers, exits } = make('', m.send)
-  a.start()
-  assert.equal(a.view().phase, 'confirm')
-  assert.equal(a.view().left, 1)
-  assert.equal(a.view().text, 'Ťukni ešte 1x')
-  assert.equal(m.calls.length, 0)
-  timers.advance(CONFIRM_GAP_MS - 1)
-  a.tap()
-  assert.equal(m.calls.length, 0)
-  timers.advance(1)
-  a.tap()
-  assert.equal(a.view().phase, 'sending')
-  assert.equal(m.calls.length, 1)
-  assert.deepEqual(exits, [])
+test('no confirm: the tile tap and 1 tap on the screen send, with no confirmed', () => {
+  const s = setup()
+  s.a.start()
+  assert.equal(s.a.view().text, 'Tap 1x more')
+  s.a.tap()
+  assert.equal(s.sent.length, 0, 'a tap under 0.6 s after the tile tap is ignored')
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
+  assert.deepEqual(s.sent[0].params, { request_id: 'card-1' })
+  assert.equal(s.a.view().phase, CARD_PHASES.sending)
 })
 
-test('no confirm: the end of the 3 s exits with no call', () => {
-  const m = manualSend()
-  const { a, timers, exits } = make('', m.send)
-  a.start()
-  timers.advance(CONFIRM_MS)
-  assert.deepEqual(exits, ['cancel'])
-  assert.equal(m.calls.length, 0)
+test('confirm: 2 taps left, the third sends confirmed: true (Slovak text)', () => {
+  const s = setup({ confirm: 'Unlock?', t: tSk })
+  s.a.start()
+  assert.equal(s.a.view().text, 'Ťukni ešte 2x')
+  assert.equal(s.a.view().confirm, 'Unlock?')
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
+  assert.deepEqual(s.sent[0].params, { request_id: 'card-1', confirmed: true })
 })
 
-test('the answer: done for 1.5 s, then exit', async () => {
-  const m = manualSend()
-  const { a, timers, exits } = make('', m.send)
-  startPlain(a, timers)
-  assert.equal(a.view().phase, 'sending')
-  assert.equal(m.calls.length, 1)
-  m.calls[0].resolve({ ok: true, item: { state: 'zamknuté', color: 'ok' } })
+test('the end of the 3 s exits with no call', () => {
+  const s = setup()
+  s.a.start()
+  s.timers.advance(CONFIRM_MS)
+  assert.deepEqual(s.exits, ['cancel'])
+})
+
+test('the answer: done for 1.5 s with a buzz, then exit; pending shows "sent"', async () => {
+  const s = setup()
+  s.a.start()
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
+  s.sent[0].d.resolve({ ok: true, pending: true, item: { on: false } })
   await flush()
-  assert.equal(a.view().phase, 'done')
-  assert.deepEqual(a.view().item, { state: 'zamknuté', color: 'ok' })
-  timers.advance(CARD_DONE_MS - 1)
-  assert.deepEqual(exits, [])
-  timers.advance(1)
-  assert.deepEqual(exits, ['done'])
+  assert.equal(s.a.view().phase, 'done')
+  assert.equal(s.a.view().text, 'sent')
+  assert.deepEqual(s.buzz, ['ok'])
+  s.timers.advance(CARD_DONE_MS)
+  assert.deepEqual(s.exits, ['done'])
 })
 
-test('confirm: opens with 2 taps left, the third tap sends', async () => {
-  const m = manualSend()
-  const { a, timers } = make('Open the front door?', m.send)
-  a.start()
-  assert.equal(a.view().phase, 'confirm')
-  assert.equal(a.view().left, 2)
-  assert.equal(a.view().text, 'Ťukni ešte 2x')
-  timers.advance(CONFIRM_GAP_MS)
-  a.tap()
-  assert.equal(a.view().left, 1)
-  assert.equal(a.view().text, 'Ťukni ešte 1x')
-  assert.equal(m.calls.length, 0)
-  timers.advance(CONFIRM_GAP_MS)
-  a.tap()
-  assert.equal(a.view().phase, 'sending')
-  assert.equal(m.calls.length, 1)
-})
-
-test('confirm: a tap less than 0.6 s after the one before is ignored', () => {
-  const m = manualSend()
-  const { a, timers } = make('Sleep the PC?', m.send)
-  a.start()
-  // the tile tap was at start: a fast second tap does not count
-  timers.advance(CONFIRM_GAP_MS - 1)
-  a.tap()
-  assert.equal(a.view().left, 2)
-  timers.advance(1)
-  a.tap()
-  assert.equal(a.view().left, 1)
-  // a fast third tap does not count either
-  timers.advance(100)
-  a.tap()
-  assert.equal(a.view().left, 1)
-  assert.equal(a.view().phase, 'confirm')
-  assert.equal(m.calls.length, 0)
-})
-
-test('confirm: the end of the 3 s exits with no call', () => {
-  const m = manualSend()
-  const { a, timers, exits } = make('Sleep the PC?', m.send)
-  a.start()
-  timers.advance(CONFIRM_MS - 1)
-  assert.deepEqual(exits, [])
-  timers.advance(1)
-  assert.deepEqual(exits, ['cancel'])
-  assert.equal(m.calls.length, 0)
-})
-
-test('confirm: each tap that counts starts the 3 s again', () => {
-  const m = manualSend()
-  const { a, timers, exits } = make('Sleep the PC?', m.send)
-  a.start()
-  timers.advance(2000)
-  a.tap()
-  timers.advance(CONFIRM_MS - 1)
-  assert.deepEqual(exits, [])
-  assert.equal(a.view().ringLeft, 1)
-  timers.advance(1)
-  assert.deepEqual(exits, ['cancel'])
-})
-
-test('an error shows for 3 s, then exit', async () => {
-  const m = manualSend()
-  const { a, timers, exits } = make('', m.send)
-  startPlain(a, timers)
-  m.calls[0].reject({ code: 'NETWORK', message: 'x' })
+test('an item with exit: after a good result, exit home after EXIT_MS', async () => {
+  const s = setup({ exit: true })
+  s.a.start()
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
+  s.sent[0].d.resolve({ ok: true, item: {} })
   await flush()
-  assert.equal(a.view().phase, 'error')
-  assert.equal(a.view().error, 'HA nedostupný')
-  timers.advance(CARD_ERROR_MS - 1)
-  assert.deepEqual(exits, [])
-  timers.advance(1)
-  assert.deepEqual(exits, ['error'])
+  s.timers.advance(EXIT_MS)
+  assert.deepEqual(s.exits, ['home'])
 })
 
-test('an answer with ok false is an error', async () => {
-  const m = manualSend()
-  const { a, timers } = make('', m.send)
-  startPlain(a, timers)
-  m.calls[0].resolve({ ok: false })
+test('428 on the card: the confirm state, one more tap, confirmed: true', async () => {
+  const s = setup()
+  s.a.start()
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
+  s.sent[0].d.reject({ code: 'CONFIRM', confirm: 'Unlock?' })
   await flush()
-  assert.equal(a.view().phase, 'error')
+  const v = s.a.view()
+  assert.equal(v.phase, 'confirm')
+  assert.equal(v.left, 1)
+  assert.equal(v.confirm, 'Unlock?')
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
+  assert.equal(s.sent[1].params.confirmed, true)
 })
 
-test('no answer in 8 s: "Bez odpovede", a late answer changes nothing', async () => {
-  const m = manualSend()
-  const { a, timers, exits } = make('', m.send)
-  startPlain(a, timers)
-  timers.advance(CALL_TIMEOUT_MS)
-  assert.equal(a.view().phase, 'error')
-  assert.equal(a.view().error, 'Bez odpovede')
-  m.calls[0].resolve({ ok: true, item: null })
+test('an error shows for 3 s, then exit; ACTION_FAILED has no Retry', async () => {
+  const s = setup()
+  s.a.start()
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
+  s.sent[0].d.reject({ code: 'ACTION_FAILED' })
   await flush()
-  assert.equal(a.view().phase, 'error')
-  timers.advance(CARD_ERROR_MS)
-  assert.deepEqual(exits, ['error'])
+  assert.equal(s.a.view().text, 'Action failed')
+  assert.equal(s.a.view().retry, false)
+  assert.equal(s.a.retry(), false)
+  s.timers.advance(CARD_ERROR_MS)
+  assert.deepEqual(s.exits, ['error'])
 })
 
-test('taps while sending or on the result do nothing', async () => {
-  const m = manualSend()
-  const { a, timers } = make('', m.send)
-  startPlain(a, timers)
-  timers.advance(1000)
-  a.tap()
-  assert.equal(m.calls.length, 1)
-  m.calls[0].resolve({ ok: true, item: null })
+test('no answer in 8 s: "No answer" with Retry for 5 s; Retry sends the same request_id', async () => {
+  const s = setup()
+  s.a.start()
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
+  s.timers.advance(CALL_TIMEOUT_MS)
+  const v = s.a.view()
+  assert.equal(v.text, 'No answer')
+  assert.equal(v.retry, true)
+  s.timers.advance(RETRY_MS - 1)
+  assert.deepEqual(s.exits, [])
+  assert.equal(s.a.retry(), true)
+  assert.equal(s.sent[1].params.request_id, 'card-1')
+  // a late answer of the first call changes nothing
+  s.sent[0].d.resolve({ ok: true, item: {} })
   await flush()
-  timers.advance(700)
-  a.tap()
-  assert.equal(a.view().phase, 'done')
-  assert.equal(m.calls.length, 1)
+  assert.equal(s.a.view().phase, 'sending')
+  s.sent[1].d.resolve({ ok: true, item: {} })
+  await flush()
+  assert.equal(s.a.view().phase, 'done')
 })
 
-test('after destroy: no exit, no change, no timer', async () => {
-  const m = manualSend()
-  const { a, timers, exits, changes } = make('', m.send)
-  startPlain(a, timers)
-  const before = changes()
-  a.destroy()
-  m.calls[0].resolve({ ok: true, item: null })
+test('Retry also for NETWORK, BUSY and the zml codes', async () => {
+  for (const err of [{ code: 'NETWORK' }, { code: 'BUSY' }, { code: 2 }]) {
+    const s = setup()
+    s.a.start()
+    s.timers.advance(CONFIRM_GAP_MS)
+    s.a.tap()
+    s.sent[0].d.reject(err)
+    await flush()
+    assert.equal(s.a.view().retry, true, String(err.code))
+    s.timers.advance(RETRY_MS)
+    assert.deepEqual(s.exits, ['error'])
+  }
+})
+
+test('taps while sending do nothing; after destroy no exit', async () => {
+  const s = setup()
+  s.a.start()
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
+  assert.equal(s.sent.length, 1)
+  s.a.destroy()
+  s.sent[0].d.resolve({ ok: true })
   await flush()
-  timers.advance(CALL_TIMEOUT_MS + CARD_ERROR_MS)
-  assert.deepEqual(exits, [])
-  assert.equal(changes(), before)
-  assert.equal(timers.pending(), 0)
+  s.timers.advance(10000)
+  assert.deepEqual(s.exits, [])
 })
 
 test('a send that throws at once is an error, not a crash', async () => {
-  const { a, timers } = make('', () => {
-    throw new Error('boom')
+  const s = setup({
+    send: () => {
+      throw new Error('x')
+    }
   })
-  startPlain(a, timers)
+  s.a.start()
+  s.timers.advance(CONFIRM_GAP_MS)
+  s.a.tap()
   await flush()
-  assert.equal(a.view().phase, 'error')
+  assert.equal(s.a.view().phase, 'error')
+  assert.equal(s.a.view().text, 'Error')
 })
 
-test('findItem finds an item by path, also in a group', () => {
-  const menu = {
-    items: [
-      { path: '0', name: 'a' },
-      { path: '1', name: 'g', items: [{ path: '1/0', name: 'b' }] }
-    ]
-  }
-  assert.equal(findItem(menu, '0').name, 'a')
-  assert.equal(findItem(menu, '1/0').name, 'b')
-  assert.equal(findItem(menu, '9'), null)
-  assert.equal(findItem(null, '0'), null)
+test('findItem finds an item by id, also in a group', () => {
+  assert.equal(findItem(fx.menu(), 'a1z9ii').name, 'Ceiling')
+  assert.equal(findItem(fx.menu(), 'nope00'), null)
 })

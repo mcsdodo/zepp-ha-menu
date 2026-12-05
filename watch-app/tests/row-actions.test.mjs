@@ -1,3 +1,6 @@
+// shared/row-actions.js: the confirm, the call, the results, the hold, and
+// the rules of DESIGN.md 8.5 (428, 429, pending, unchanged, exit, PIN,
+// request_id, retry). Fake clock, no @zos.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -6,719 +9,352 @@ import {
   displayRow,
   countdownOf,
   spinAngles,
+  canRetry,
   CONFIRM_MS,
   CONFIRM_GAP_MS,
   NO_ANSWER_HOLD_MS,
   DONE_MS,
+  EXIT_MS,
   DRAG_PX,
   DRAG_TAP_GUARD_MS,
   BLOCKED_ANSWER
 } from '../app/shared/row-actions.js'
 import { CALL_TIMEOUT_MS } from '../app/shared/messages.js'
-import { rowFor, buildScreen, screenShape } from '../app/shared/list-model.js'
+import { rowFor } from '../app/shared/list-model.js'
+import { fakeTimers, deferred, flush } from './fake_clock.mjs'
+import { tEn, tSk } from './po.mjs'
+import * as fx from './fixtures/answers.mjs'
 
-// Fake clock: advance(ms) fires the timeouts that are due, in time order.
-function fakeTimers() {
-  const t = { time: 10000, list: new Map(), next: 1 }
-  return {
-    t,
-    setTimeout(fn, ms) {
-      const id = t.next++
-      t.list.set(id, { at: t.time + ms, fn })
-      return id
-    },
-    clearTimeout(id) {
-      t.list.delete(id)
-    },
-    now: () => t.time,
-    advance(ms) {
-      const end = t.time + ms
-      for (;;) {
-        let best = null
-        for (const [id, x] of t.list) if (x.at <= end && (!best || x.at < best[1].at)) best = [id, x]
-        if (!best) break
-        t.list.delete(best[0])
-        t.time = best[1].at
-        best[1].fn()
+function item(id) {
+  const walk = (items) => {
+    for (const it of items) {
+      if (it.id === id) return it
+      if (it.items) {
+        const hit = walk(it.items)
+        if (hit) return hit
       }
-      t.time = end
-    },
-    pending: () => t.list.size
+    }
+    return null
   }
+  return walk(fx.menu().items)
 }
 
-// A promise that the test resolves or rejects by hand.
-function deferred() {
-  let resolve, reject
-  const promise = new Promise((a, b) => {
-    resolve = a
-    reject = b
-  })
-  return { promise, resolve, reject }
-}
+const row = (id, extra = {}) => Object.assign(rowFor(item(id), tEn), extra)
+const DOOR = 'm2x1bb' // toggle, on, confirm "Unlock?", exit
+const NIGHT = 'q8w2cc' // action, confirm "Goodnight?"
+const CEIL = 'a1z9ii' // toggle, on, no confirm
+const ALARM = 'a9l1gg' // action with a PIN
 
-const flush = () => new Promise((r) => setImmediate(r))
-
-function setup() {
+function setup(extra = {}) {
   const timers = fakeTimers()
   const log = []
   const sent = []
   const results = []
-  const actions = createRowActions({
-    timers,
-    send: (path) => {
-      const d = deferred()
-      sent.push({ path, d })
-      return d.promise
-    },
-    buzz: (kind) => log.push('buzz ' + kind),
-    onChange: (path) => log.push('change ' + path),
-    onResult: (path, item) => results.push([path, item])
-  })
+  let n = 0
+  const actions = createRowActions(
+    Object.assign(
+      {
+        timers,
+        newRequestId: () => 'req-' + ++n,
+        send: (id, params) => {
+          const d = deferred()
+          sent.push({ id, params, d })
+          return d.promise
+        },
+        onChange: (id) => log.push('change ' + id),
+        onResult: (id, it) => results.push({ id, it }),
+        onNoAnswer: (id) => log.push('noanswer ' + id),
+        onPending: (id) => log.push('pending ' + id),
+        onExit: (id) => log.push('exit ' + id),
+        buzz: (k) => log.push('buzz ' + k)
+      },
+      extra
+    )
+  )
   return { timers, log, sent, results, actions }
 }
 
-const TV = rowFor({ path: '3', name: 'TV', type: 'tap', icon: 'tv', action: true })
-const DOOR = rowFor({ path: '2', name: 'Front door', type: 'tap', icon: 'door', action: true, confirm: 'Open the front door?' })
-const GROUP = rowFor({ path: '4', name: 'g', type: 'group', icon: 'bulb', items: [] })
-const LIGHT_OFF = rowFor({ path: '4/0', name: 'fairy lights', type: 'toggle', icon: 'bulb', action: true, state: 'off', on: false })
-const LIGHT_NEW = rowFor({ path: '4/1', name: 'x', type: 'toggle', icon: 'bulb', action: true })
-const NO_ACTION = rowFor({ path: '5', name: 'n', type: 'template', icon: 'dot', state: 'x' })
-
-test('row fields: action, confirm text, toggle, on', () => {
-  assert.equal(TV.action, 'call')
-  assert.equal(TV.confirm, '')
-  assert.equal(DOOR.confirm, 'Open the front door?')
-  assert.equal(GROUP.action, 'open')
-  assert.equal(NO_ACTION.action, 'none')
-  assert.equal(LIGHT_OFF.toggle, true)
-  assert.equal(LIGHT_OFF.on, false)
-  assert.equal(LIGHT_NEW.on, null, 'no state yet')
-  const confirmTrue = rowFor({ path: '7', name: 'Brána', type: 'tap', icon: 'dot', action: true, confirm: true })
-  assert.equal(confirmTrue.confirm, 'Brána?')
-  assert.equal(rowFor({ path: '8', name: 'u', type: 'weird', action: true }).action, 'none')
+test('a row with no confirm sends at once with a new request_id and the on it shows', async () => {
+  const s = setup()
+  assert.equal(s.actions.tap(row(CEIL), 'touch'), 'sent')
+  assert.equal(s.sent.length, 1)
+  assert.equal(s.sent[0].id, CEIL)
+  assert.deepEqual(s.sent[0].params, { request_id: 'req-1', on: true })
+  assert.deepEqual(s.actions.view(CEIL), { phase: 'sending', wantOn: false, requestId: 'req-1' })
+  assert.ok(!s.log.includes('buzz tap'), 'no buzz for a tap')
 })
 
-test('tap on a plain row: buzz, sending, then done for 2 s with a short buzz, then the state', async () => {
-  const { timers, log, sent, actions } = setup()
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
-  assert.deepEqual(sent.map((s) => s.path), ['3'])
-  assert.deepEqual(log, ['buzz tap', 'change 3'])
-  assert.deepEqual(actions.view('3'), { phase: 'sending', wantOn: null })
-  assert.equal(actions.animating(), true)
-  const shown = displayRow(TV, actions.view('3'))
-  assert.equal(shown.sub, 'posielam...')
-  assert.equal(shown.spin, true)
+test('a confirm row: the first tap arms, the second (0.6 s later) sends confirmed: true', () => {
+  const s = setup()
+  assert.equal(s.actions.tap(row(NIGHT), 'touch'), 'armed')
+  assert.equal(s.sent.length, 0)
+  assert.equal(s.actions.view(NIGHT).phase, 'confirm')
+  assert.equal(s.actions.view(NIGHT).text, 'Goodnight?')
+  s.timers.advance(CONFIRM_GAP_MS - 1)
+  assert.equal(s.actions.tap(row(NIGHT), 'touch'), 'early')
+  s.timers.advance(1)
+  assert.equal(s.actions.tap(row(NIGHT), 'touch'), 'sent')
+  assert.deepEqual(s.sent[0].params, { request_id: 'req-1', confirmed: true })
+})
 
-  sent[0].d.resolve({ ok: true, item: null })
+test('the confirm ends after 3 s, on a tap of another row, and on a scroll', () => {
+  const s = setup()
+  s.actions.tap(row(NIGHT), 'key')
+  s.timers.advance(CONFIRM_MS)
+  assert.equal(s.actions.view(NIGHT), null)
+  s.actions.tap(row(NIGHT), 'key')
+  s.timers.advance(700)
+  s.actions.tap(row(CEIL), 'key')
+  assert.equal(s.actions.view(NIGHT), null)
+  s.timers.advance(5000)
+  s.actions.tap(row(NIGHT), 'key')
+  s.actions.onScroll(DRAG_PX + 1)
+  assert.equal(s.actions.view(NIGHT), null)
+})
+
+test('done for DONE_MS with a buzz ok; the item goes to onResult', async () => {
+  const s = setup()
+  s.actions.tap(row(CEIL), 'touch')
+  s.sent[0].d.resolve({ ok: true, item: { raw: 'off', on: false, state: '', color: 'muted', mark: '', icon: 'lightbulb' } })
   await flush()
-  assert.deepEqual(actions.view('3'), { phase: 'done' })
-  assert.deepEqual(log.slice(2), ['buzz ok', 'change 3'])
-  const done = displayRow(TV, actions.view('3'))
-  assert.equal(done.sub, 'hotovo')
-  assert.equal(done.right, 'check')
-  assert.equal(done.style, 'done')
-  assert.equal(actions.animating(), false)
-
-  timers.advance(DONE_MS - 1)
-  assert.deepEqual(actions.view('3'), { phase: 'done' })
-  timers.advance(1)
-  assert.equal(actions.view('3'), null)
-  assert.equal(log.at(-1), 'change 3')
+  assert.equal(s.actions.view(CEIL).phase, 'done')
+  assert.equal(s.results[0].id, CEIL)
+  assert.ok(s.log.includes('buzz ok'))
+  s.timers.advance(DONE_MS)
+  assert.equal(s.actions.view(CEIL), null)
 })
 
-test('the answer item goes to onResult', async () => {
-  const { sent, results, actions } = setup()
-  actions.tap(TV, 'key')
-  sent[0].d.resolve({ ok: true, item: { state: 'zatvorená', color: 'ok' } })
+test('a toggle that comes back with the old on: unchanged (buzz error)', async () => {
+  const s = setup()
+  s.actions.tap(row(CEIL), 'touch')
+  s.sent[0].d.resolve({ ok: true, item: { on: true } })
   await flush()
-  assert.deepEqual(results, [['3', { state: 'zatvorená', color: 'ok' }]])
+  assert.equal(s.actions.view(CEIL).phase, 'unchanged')
+  assert.ok(s.log.includes('buzz error'))
 })
 
-test('error answer: "Chyba: HTTP 500", long buzz; stays until clearResults or the next tap', async () => {
-  const { timers, log, sent, actions } = setup()
-  actions.tap(TV, 'touch')
-  sent[0].d.reject({ code: 'HTTP', status: 500 })
+test('a pending answer: "sent" for DONE_MS, never "unchanged", then onPending', async () => {
+  const s = setup()
+  s.actions.tap(row(CEIL), 'touch')
+  s.sent[0].d.resolve({ ok: true, pending: true, item: { on: true } })
   await flush()
-  assert.equal(actions.view('3').phase, 'error')
-  assert.deepEqual(log.slice(-2), ['buzz error', 'change 3'])
-  const shown = displayRow(TV, actions.view('3'))
-  assert.equal(shown.sub, 'Chyba: HTTP 500')
-  assert.equal(shown.right, 'x')
-  assert.equal(shown.tone, 'bad')
-  timers.advance(60000)
-  assert.equal(actions.view('3').phase, 'error', 'no timer clears an error')
-  actions.clearResults()
-  assert.equal(actions.view('3'), null)
-  assert.equal(log.at(-1), 'change 3')
+  assert.equal(s.actions.view(CEIL).phase, 'sent')
+  assert.equal(displayRow(row(CEIL), s.actions.view(CEIL), tEn).sub, 'sent')
+  assert.ok(!s.log.includes('pending ' + CEIL))
+  s.timers.advance(DONE_MS)
+  assert.ok(s.log.includes('pending ' + CEIL))
+  assert.equal(s.actions.view(CEIL), null)
 })
 
-test('a tap on an error row sends again', async () => {
-  const { sent, actions } = setup()
-  actions.tap(TV, 'touch')
-  sent[0].d.reject({ code: 'NETWORK' })
+test('an item with exit: done for EXIT_MS, then onExit; not after a pending answer', async () => {
+  const s = setup()
+  const door = row(DOOR)
+  s.actions.tap(door, 'touch')
+  s.timers.advance(700)
+  s.actions.tap(door, 'touch')
+  s.sent[0].d.resolve({ ok: true, item: { on: false } })
   await flush()
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
-  assert.equal(sent.length, 2)
-  assert.equal(actions.view('3').phase, 'sending')
-})
-
-test('no answer in 8 s: "Bez odpovede", long buzz; a late answer is ignored', async () => {
-  const { timers, log, sent, results, actions } = setup()
-  actions.tap(TV, 'touch')
-  timers.advance(CALL_TIMEOUT_MS - 1)
-  assert.equal(actions.view('3').phase, 'sending')
-  timers.advance(1)
-  assert.equal(actions.view('3').phase, 'error')
-  assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede')
-  assert.equal(log.at(-2), 'buzz error')
-  const before = log.length
-  sent[0].d.resolve({ ok: true, item: { state: 'x' } })
+  s.timers.advance(EXIT_MS)
+  assert.ok(s.log.includes('exit ' + DOOR))
+  const p = setup()
+  p.actions.tap(row(DOOR, { confirm: '' }), 'touch')
+  p.sent[0].d.resolve({ ok: true, pending: true, item: null })
   await flush()
-  assert.equal(log.length, before, 'no buzz, no change')
-  assert.deepEqual(results, [])
-  assert.equal(actions.view('3').phase, 'error')
+  p.timers.advance(DONE_MS + EXIT_MS)
+  assert.ok(!p.log.includes('exit ' + DOOR))
 })
 
-test('the zml timeout (code 4) also gives "Bez odpovede"', async () => {
-  const { sent, actions } = setup()
-  actions.tap(TV, 'touch')
-  sent[0].d.reject({ code: 4, message: 'timeout' })
+test('428 CONFIRM: the row goes into the confirm state with the text; one more tap sends confirmed', async () => {
+  const s = setup()
+  s.actions.tap(row(CEIL), 'touch')
+  s.sent[0].d.reject({ code: 'CONFIRM', confirm: 'Really?', status: 428 })
   await flush()
-  assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede')
+  const v = s.actions.view(CEIL)
+  assert.equal(v.phase, 'confirm')
+  assert.equal(v.text, 'Really?')
+  assert.equal(displayRow(row(CEIL), v, tEn).sub, 'Really?')
+  s.timers.advance(CONFIRM_GAP_MS)
+  assert.equal(s.actions.tap(row(CEIL), 'touch'), 'sent')
+  assert.equal(s.sent[1].params.confirmed, true)
+  assert.notEqual(s.sent[1].params.request_id, s.sent[0].params.request_id, 'a new tap: a new id')
 })
 
-test('a row that is sending ignores a new tap (no second call), but buzzes', () => {
-  const { log, sent, actions } = setup()
-  actions.tap(TV, 'touch')
-  assert.equal(actions.tap(TV, 'touch'), 'busy')
-  assert.equal(sent.length, 1)
-  assert.equal(log.filter((l) => l === 'buzz tap').length, 2)
-})
-
-test('rows work in parallel', async () => {
-  const { sent, actions } = setup()
-  actions.tap(TV, 'touch')
-  actions.tap(LIGHT_OFF, 'touch')
-  assert.deepEqual(sent.map((s) => s.path), ['3', '4/0'])
-  sent[1].d.resolve({ ok: true, item: { state: 'on', on: true } })
+test('428 with no body: the confirm text of the row, else "<name>?"', async () => {
+  const s = setup()
+  s.actions.tap(row(CEIL), 'touch')
+  s.sent[0].d.reject({ code: 'CONFIRM', status: 428 })
   await flush()
-  assert.equal(actions.view('4/0').phase, 'done')
-  assert.equal(actions.view('3').phase, 'sending')
+  assert.equal(s.actions.view(CEIL).text, 'Ceiling?')
 })
 
-test('confirm: the first tap arms, no call; the row shows "Ťukni znova", the confirm text and the countdown', () => {
-  const { timers, log, sent, actions } = setup()
-  assert.equal(actions.tap(DOOR, 'touch'), 'armed')
-  assert.equal(sent.length, 0)
-  assert.deepEqual(log, ['buzz tap', 'change 2'])
-  assert.deepEqual(actions.view('2'), { phase: 'confirm', left: CONFIRM_MS, total: CONFIRM_MS })
-  const shown = displayRow(DOOR, actions.view('2'))
-  assert.equal(shown.style, 'confirm')
-  assert.equal(shown.name, 'Ťukni znova')
-  assert.equal(shown.sub, 'Open the front door?')
-  assert.equal(shown.iconTone, 'confirm')
-  assert.deepEqual(shown.ring, { left: CONFIRM_MS, total: CONFIRM_MS })
-  assert.equal(actions.animating(), true)
-  timers.advance(1200)
-  assert.equal(actions.view('2').left, CONFIRM_MS - 1200)
+test('429 BUSY: "still running", no hold, retry possible', async () => {
+  const s = setup()
+  s.actions.tap(row(CEIL), 'touch')
+  s.sent[0].d.reject({ code: 'BUSY', retry_after_ms: 1000 })
+  await flush()
+  const v = s.actions.view(CEIL)
+  assert.equal(v.phase, 'error')
+  assert.equal(v.retry, true)
+  assert.equal(displayRow(row(CEIL), v, tEn).sub, 'still running')
+  assert.equal(displayRow(row(CEIL), v, tSk).sub, 'ešte beží')
+  assert.equal(s.actions.tap(row(CEIL), 'touch'), 'sent', 'no hold: a tap sends again')
 })
 
-test('confirm: a second tap at 0.6 s or more (and in the 3 s) sends', () => {
-  const { timers, sent, actions } = setup()
-  actions.tap(DOOR, 'touch')
-  timers.advance(CONFIRM_GAP_MS)
-  assert.equal(actions.tap(DOOR, 'touch'), 'sent')
-  assert.deepEqual(sent.map((s) => s.path), ['2'])
-  assert.equal(actions.view('2').phase, 'sending')
+test('no answer in CALL_TIMEOUT_MS: "No answer", onNoAnswer, the hold from opts', async () => {
+  const s = setup({ holdMs: () => 4000 })
+  s.actions.tap(row(CEIL), 'touch')
+  s.timers.advance(CALL_TIMEOUT_MS)
+  assert.equal(s.actions.view(CEIL).phase, 'error')
+  assert.equal(displayRow(row(CEIL), s.actions.view(CEIL), tEn).sub, 'No answer')
+  assert.ok(s.log.includes('noanswer ' + CEIL))
+  assert.equal(s.actions.tap(row(CEIL), 'touch'), 'waiting')
+  s.actions.clearResults()
+  assert.equal(s.actions.view(CEIL).phase, 'error', 'a refresh does not clear the hold')
+  s.timers.advance(4000)
+  assert.equal(s.actions.tap(row(CEIL), 'touch'), 'sent')
+  // a late answer of the first call changes nothing
+  s.sent[0].d.resolve({ ok: true, item: { on: false } })
+  await flush()
+  assert.equal(s.actions.view(CEIL).phase, 'sending')
 })
 
-test('confirm: a second tap before 0.6 s is ignored and the confirm stays; a later tap sends', () => {
-  const { timers, sent, actions } = setup()
-  actions.tap(DOOR, 'touch')
-  timers.advance(CONFIRM_GAP_MS - 1)
-  assert.equal(actions.tap(DOOR, 'touch'), 'early')
-  assert.equal(sent.length, 0)
-  assert.equal(actions.view('2').phase, 'confirm')
-  timers.advance(1)
-  assert.equal(actions.tap(DOOR, 'key'), 'sent', 'SELECT counts as a tap')
-  assert.equal(sent.length, 1)
+test('the default hold is NO_ANSWER_HOLD_MS', () => {
+  const s = setup({ holdMs: undefined })
+  s.actions.tap(row(CEIL), 'touch')
+  s.timers.advance(CALL_TIMEOUT_MS + NO_ANSWER_HOLD_MS - 1)
+  assert.equal(s.actions.tap(row(CEIL), 'touch'), 'waiting')
+  s.timers.advance(1)
+  assert.equal(s.actions.tap(row(CEIL), 'touch'), 'sent')
 })
 
-test('confirm: a fast double tap cannot send', () => {
-  const { timers, sent, actions } = setup()
-  actions.tap(DOOR, 'touch')
-  timers.advance(150)
-  actions.tap(DOOR, 'touch')
-  timers.advance(150)
-  actions.tap(DOOR, 'touch')
-  assert.equal(sent.length, 0)
+test('retry sends the same request_id; a new tap makes a new one', async () => {
+  const s = setup()
+  s.actions.tap(row(CEIL), 'touch')
+  s.sent[0].d.reject({ code: 'NETWORK' })
+  await flush()
+  assert.equal(s.actions.view(CEIL).requestId, 'req-1')
+  assert.equal(s.actions.retry(CEIL), true)
+  assert.equal(s.sent[1].params.request_id, 'req-1')
+  s.sent[1].d.reject({ code: 'ACTION_FAILED' })
+  await flush()
+  assert.equal(s.actions.retry(CEIL), false, 'no retry for ACTION_FAILED')
+  s.actions.tap(row(CEIL), 'touch')
+  assert.equal(s.sent[2].params.request_id, 'req-2')
 })
 
-test('confirm: the end of the 3 s cancels with no call; the next tap arms again', () => {
-  const { timers, log, sent, actions } = setup()
-  actions.tap(DOOR, 'touch')
-  timers.advance(CONFIRM_MS - 1)
-  assert.equal(actions.view('2').phase, 'confirm')
-  timers.advance(1)
-  assert.equal(actions.view('2'), null)
-  assert.equal(log.at(-1), 'change 2')
-  assert.equal(actions.animating(), false)
-  assert.equal(actions.tap(DOOR, 'touch'), 'armed')
-  assert.equal(sent.length, 0)
+test('canRetry: TIMEOUT, NETWORK, BUSY and the zml codes', () => {
+  for (const code of ['TIMEOUT', 'NETWORK', 'BUSY', 1, 2, 3, 4]) assert.equal(canRetry({ code }), true, String(code))
+  for (const code of ['ACTION_FAILED', 'PIN_WRONG', 'AUTH', 'HTTP']) assert.equal(canRetry({ code }), false, code)
 })
 
-test('confirm: a tap at 3 s or later arms again, also when the expire timer is late', () => {
-  const { timers, sent, actions } = setup()
-  actions.tap(DOOR, 'touch')
-  // Move the clock without firing the timers (a late timer).
-  timers.t.time += CONFIRM_MS
-  assert.equal(actions.tap(DOOR, 'touch'), 'armed')
-  assert.equal(sent.length, 0)
-  timers.t.time += CONFIRM_MS - 1
-  assert.equal(actions.tap(DOOR, 'touch'), 'sent', 'the new confirm is in its window')
-  assert.equal(sent.length, 1)
+test('a PIN row: the tap (after the confirm) returns pin, no call', () => {
+  const s = setup()
+  const r = row(ALARM)
+  assert.equal(r.pin, true)
+  assert.equal(s.actions.tap(r, 'touch'), 'pin')
+  assert.equal(s.sent.length, 0)
+  const c = setup()
+  const rc = row(ALARM, { confirm: 'Disarm?' })
+  assert.equal(c.actions.tap(rc, 'touch'), 'armed')
+  c.timers.advance(CONFIRM_GAP_MS)
+  assert.equal(c.actions.tap(rc, 'touch'), 'pin')
+  assert.equal(c.sent.length, 0)
 })
 
-test('an onResult error does not leave the row in sending', async () => {
-  const timers = fakeTimers()
-  let d
-  const actions = createRowActions({
-    timers,
+test('a locked PIN row opens nothing', () => {
+  const s = setup()
+  const r = rowFor(Object.assign(item(ALARM), { pin_locked: 120 }), tEn)
+  assert.equal(r.sub, 'locked')
+  assert.equal(s.actions.tap(r, 'touch'), 'locked')
+})
+
+test('group, cover, level, select, info with history and app rows return their action', () => {
+  const s = setup()
+  assert.equal(s.actions.tap(row('g5h7hh'), 'touch'), 'open')
+  assert.equal(s.actions.tap(row('k3f9aa'), 'touch'), 'screen')
+  assert.equal(s.actions.tap(row('b8c2ee'), 'touch'), 'screen')
+  assert.equal(s.actions.tap(row('x7y8ff'), 'touch'), 'screen')
+  assert.equal(s.actions.tap(row('s4t1dd'), 'touch'), 'screen')
+  assert.equal(s.actions.tap(row('m5u5mm'), 'touch'), 'app')
+  assert.equal(s.sent.length, 0)
+})
+
+test('blocked (a strip): no call, the confirm ends; a group still opens', () => {
+  const s = setup()
+  s.actions.tap(row(NIGHT), 'touch')
+  assert.equal(s.actions.tap(row(CEIL), 'touch', true), 'blocked')
+  assert.equal(s.actions.view(NIGHT), null)
+  assert.equal(s.actions.tap(row('g5h7hh'), 'touch', true), 'open')
+  assert.equal(s.sent.length, 0)
+})
+
+test('BLOCKED_ANSWER: the row goes back to its state', async () => {
+  const s = setup()
+  s.actions.tap(row(CEIL), 'touch')
+  s.sent[0].d.resolve(BLOCKED_ANSWER)
+  await flush()
+  assert.equal(s.actions.view(CEIL), null)
+})
+
+test('a sending row ignores a tap; a touch just after a drag is ignored', () => {
+  const s = setup()
+  s.actions.tap(row(CEIL), 'touch')
+  assert.equal(s.actions.tap(row(CEIL), 'touch'), 'busy')
+  s.actions.onScroll(0)
+  s.actions.onScroll(DRAG_PX + 5)
+  assert.equal(s.actions.tap(row(NIGHT), 'touch'), 'ignored')
+  s.timers.advance(DRAG_TAP_GUARD_MS)
+  assert.equal(s.actions.tap(row(NIGHT), 'touch'), 'armed')
+})
+
+test('clearResults clears error and unchanged rows, not a done row', async () => {
+  const s = setup()
+  s.actions.tap(row(CEIL), 'touch')
+  s.sent[0].d.reject({ code: 'ACTION_FAILED' })
+  await flush()
+  assert.equal(displayRow(row(CEIL), s.actions.view(CEIL), tEn).sub, 'Action failed')
+  s.actions.clearResults()
+  assert.equal(s.actions.view(CEIL), null)
+})
+
+test('after destroy: no callback, except the item of a call that was sending', async () => {
+  const s = setup()
+  s.actions.tap(row(CEIL), 'touch')
+  s.actions.destroy()
+  s.log.length = 0
+  s.sent[0].d.resolve({ ok: true, item: { on: false } })
+  await flush()
+  assert.deepEqual(s.log, [])
+  assert.equal(s.results.length, 1)
+})
+
+test('a send that throws at once is an error, not a crash', async () => {
+  const s = setup({
     send: () => {
-      d = deferred()
-      return d.promise
-    },
-    buzz: () => {},
-    onChange: () => {},
-    onResult: () => {
-      throw new Error('store')
+      throw new Error('x')
     }
   })
-  actions.tap(TV, 'touch')
-  d.resolve({ ok: true, item: { state: 'x' } })
+  s.actions.tap(row(CEIL), 'touch')
   await flush()
-  assert.equal(actions.view('3').phase, 'done')
-  timers.advance(DONE_MS)
-  assert.equal(actions.view('3'), null)
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
+  assert.equal(s.actions.view(CEIL).phase, 'error')
 })
 
-test('confirm: a tap on another row cancels with no call, and that row acts', () => {
-  const { timers, sent, actions } = setup()
-  actions.tap(DOOR, 'touch')
-  timers.advance(1000)
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
-  assert.equal(actions.view('2'), null)
-  assert.deepEqual(sent.map((s) => s.path), ['3'])
-  timers.advance(500)
-  assert.equal(actions.tap(DOOR, 'touch'), 'armed', 'the door must arm again')
-  assert.deepEqual(sent.map((s) => s.path), ['3'])
-})
-
-test('confirm: a tap on a group row or a row with no action also cancels', () => {
-  const { actions } = setup()
-  actions.tap(DOOR, 'touch')
-  assert.equal(actions.tap(GROUP, 'touch'), 'open')
-  assert.equal(actions.view('2'), null)
-  actions.tap(DOOR, 'touch')
-  assert.equal(actions.tap(NO_ACTION, 'touch'), 'none')
-  assert.equal(actions.view('2'), null)
-})
-
-test('confirm: a key move of the ring cancels (cancelConfirm)', () => {
-  const { timers, sent, actions } = setup()
-  actions.tap(DOOR, 'key')
-  timers.advance(1000)
-  assert.equal(actions.cancelConfirm(), true)
-  assert.equal(actions.view('2'), null)
-  assert.equal(actions.tap(DOOR, 'key'), 'armed')
-  assert.equal(sent.length, 0)
-  assert.equal(actions.cancelConfirm(), true)
-  assert.equal(actions.cancelConfirm(), false)
-})
-
-test('confirm: a scroll of more than DRAG_PX cancels; a small move does not', () => {
-  const { timers, sent, actions } = setup()
-  actions.onScroll(-100)
-  timers.advance(1000)
-  actions.tap(DOOR, 'touch')
-  actions.onScroll(-100 - DRAG_PX)
-  assert.equal(actions.view('2').phase, 'confirm', 'a small move (finger, bounce) keeps it')
-  actions.onScroll(-100 - DRAG_PX - 1)
-  assert.equal(actions.view('2'), null)
-  assert.equal(sent.length, 0)
-})
-
-test('a touch tap just after a drag is ignored (no buzz, no call); a key press is not', () => {
-  const { timers, log, sent, actions } = setup()
-  actions.onScroll(0)
-  timers.advance(1000)
-  actions.onScroll(-40)
-  timers.advance(DRAG_TAP_GUARD_MS - 1)
-  assert.equal(actions.tap(TV, 'touch'), 'ignored')
-  assert.equal(sent.length, 0)
-  assert.ok(!log.includes('buzz tap'))
-  assert.equal(actions.tap(TV, 'key'), 'sent')
-})
-
-test('a touch tap after the drag guard time acts; small moves do not count as a drag', () => {
-  const { timers, sent, actions } = setup()
-  actions.onScroll(-40)
-  timers.advance(DRAG_TAP_GUARD_MS)
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
-  timers.advance(5000)
-  actions.onScroll(-45) // a 5 px jitter during the tap
-  const LIGHT = LIGHT_OFF
-  assert.equal(actions.tap(LIGHT, 'touch'), 'sent')
-  assert.equal(sent.length, 2)
-})
-
-test('setScroll (the ring scrolls the list) is not a drag and keeps a confirm', () => {
-  const { timers, actions } = setup()
-  actions.setScroll(-200)
-  actions.onScroll(-200)
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
-  timers.advance(1000)
-  actions.tap(DOOR, 'touch')
-  actions.onScroll(-200)
-  assert.equal(actions.view('2').phase, 'confirm')
-})
-
-test('toggle: the pill moves at once, then follows the state of HA', async () => {
-  const { sent, actions } = setup()
-  actions.tap(LIGHT_OFF, 'touch')
-  assert.deepEqual(actions.view('4/0'), { phase: 'sending', wantOn: true })
-  const sending = displayRow(LIGHT_OFF, actions.view('4/0'))
-  assert.equal(sending.right, 'toggle-on')
-  assert.equal(sending.sub, 'posielam...')
-  assert.equal(sending.spin, false)
-  sent[0].d.resolve({ ok: true, item: { state: 'on', on: true } })
-  await flush()
-  assert.equal(actions.view('4/0').phase, 'done')
-  // The page draws from the new state (onResult) with the done overlay.
-  const newRow = rowFor({ path: '4/0', name: 'fairy lights', type: 'toggle', icon: 'bulb', action: true, state: 'on', on: true })
-  const done = displayRow(newRow, actions.view('4/0'))
-  assert.equal(done.right, 'toggle-on')
-  assert.equal(done.sub, 'hotovo')
-})
-
-test('toggle: HA returns the old state: the pill goes back, "nezmenené", long buzz', async () => {
-  const { log, sent, actions } = setup()
-  actions.tap(LIGHT_OFF, 'touch')
-  sent[0].d.resolve({ ok: true, item: { state: 'off', on: false } })
-  await flush()
-  assert.deepEqual(actions.view('4/0'), { phase: 'unchanged' })
-  assert.equal(log.at(-2), 'buzz error')
-  const shown = displayRow(LIGHT_OFF, actions.view('4/0'))
-  assert.equal(shown.right, 'toggle-off')
-  assert.equal(shown.sub, 'nezmenené')
-  actions.clearResults()
-  assert.equal(actions.view('4/0'), null)
-})
-
-test('toggle: an error puts the pill back', async () => {
-  const { sent, actions } = setup()
-  actions.tap(LIGHT_OFF, 'touch')
-  sent[0].d.reject({ code: 'HTTP', status: 502 })
-  await flush()
-  const shown = displayRow(LIGHT_OFF, actions.view('4/0'))
-  assert.equal(shown.right, 'toggle-off')
-  assert.equal(shown.sub, 'Chyba: HTTP 502')
-})
-
-test('toggle with no known state: a spinner, no pill', () => {
-  const { actions } = setup()
-  actions.tap(LIGHT_NEW, 'touch')
-  const shown = displayRow(LIGHT_NEW, actions.view('4/1'))
-  assert.equal(shown.spin, true)
-  assert.equal(shown.right, 'none')
-})
-
-test('the screen shape does not change with an action state (the ring stays)', () => {
-  const menu = {
-    title: 'Home',
-    items: [
-      { path: '2', name: 'Front door', type: 'tap', icon: 'door', action: true, confirm: 'x' },
-      { path: '3', name: 'TV', type: 'tap', icon: 'tv', action: true }
-    ]
-  }
-  const screen = buildScreen(menu, '')
-  const states = [
-    { phase: 'confirm', left: 3000, total: 3000 },
-    { phase: 'sending', wantOn: null },
-    { phase: 'done' },
-    { phase: 'error', error: { code: 'HTTP', status: 500 } },
-    { phase: 'unchanged' }
-  ]
-  for (const st of states) {
-    const shown = { title: screen.title, rows: screen.rows.map((r) => displayRow(r, st)) }
-    assert.equal(screenShape(shown), screenShape(screen), st.phase)
-  }
-})
-
-test('destroy: no callback after it; answers and timers are ignored', async () => {
-  const { timers, log, sent, results, actions } = setup()
-  actions.tap(TV, 'touch')
-  actions.tap(DOOR, 'touch')
-  actions.tap(LIGHT_OFF, 'touch')
-  sent[1].d.resolve({ ok: true, item: { state: 'on', on: true } })
-  await flush()
-  const before = log.length
-  const resultsBefore = results.length
-  actions.destroy()
-  assert.equal(timers.pending(), 0, 'all timers cleared')
-  // A good answer with no item, after destroy: nothing.
-  sent[0].d.resolve({ ok: true, item: null })
-  await flush()
-  timers.advance(60000)
-  assert.equal(log.length, before)
-  assert.equal(results.length, resultsBefore)
-  assert.equal(actions.tap(TV, 'touch'), 'ignored')
-  assert.equal(sent.length, 2)
-  actions.onScroll(-500)
-  actions.clearResults()
-  assert.equal(actions.view('3'), null)
-  assert.equal(log.length, before)
-})
-
-test('a buzz error does not stop the call; a send that throws gives an error row', async () => {
-  const timers = fakeTimers()
-  const actions = createRowActions({
-    timers,
-    send: () => {
-      throw new Error('no messaging')
-    },
-    buzz: () => {
-      throw new Error('no motor')
-    },
-    onChange: () => {},
-    onResult: () => {}
-  })
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
-  await flush()
-  assert.equal(actions.view('3').phase, 'error')
-  assert.equal(displayRow(TV, actions.view('3')).sub, 'Chyba')
-})
-
-test('an answer with no ok is an error', async () => {
-  const { sent, actions } = setup()
-  actions.tap(TV, 'touch')
-  sent[0].d.resolve({ something: 1 })
-  await flush()
-  assert.equal(actions.view('3').phase, 'error')
+test('displayRow: the confirm, sending, done and error looks', () => {
+  const r = row(CEIL)
+  assert.equal(displayRow(r, null, tEn).style, 'normal')
+  const c = displayRow(r, { phase: 'confirm', left: 2000, total: 3000, text: 'Go?' }, tSk)
+  assert.equal(c.name, 'Ťukni znova')
+  assert.equal(c.sub, 'Go?')
+  const sending = displayRow(r, { phase: 'sending', wantOn: false }, tEn)
+  assert.equal(sending.right, 'toggle-off', 'the pill moves at once')
+  assert.equal(displayRow(row(NIGHT), { phase: 'sending', wantOn: null }, tEn).spin, true)
+  assert.equal(displayRow(row(NIGHT), { phase: 'done' }, tSk).sub, 'hotovo')
+  assert.equal(displayRow(row(NIGHT), { phase: 'error', error: { code: 'HTTP', status: 500 } }, tEn).sub, 'Error: HTTP 500')
+  assert.equal(displayRow(row(NIGHT), { phase: 'error', error: { code: 4 } }, tEn).sub, 'No answer')
 })
 
 test('countdownOf and spinAngles', () => {
   assert.deepEqual(countdownOf(3000, 3000), { seconds: 3, start: -90, end: 270 })
-  assert.deepEqual(countdownOf(1500, 3000), { seconds: 2, start: -90, end: 90 })
-  assert.equal(countdownOf(2001, 3000).seconds, 3)
-  assert.equal(countdownOf(2000, 3000).seconds, 2)
-  assert.equal(countdownOf(1, 3000).seconds, 1)
   assert.deepEqual(countdownOf(0, 3000), { seconds: 1, start: -90, end: -90 })
-  assert.deepEqual(countdownOf(-5, 3000).end, -90)
-  assert.deepEqual(spinAngles(0), { start: 0, end: 270 })
-  assert.deepEqual(spinAngles(250), { start: 90, end: 360 })
-  assert.deepEqual(spinAngles(1250), { start: 90, end: 360 })
-})
-
-test('no row action: buzz only', () => {
-  const { log, sent, actions } = setup()
-  assert.equal(actions.tap(NO_ACTION, 'touch'), 'none')
-  assert.deepEqual(log, ['buzz tap'])
-  assert.equal(sent.length, 0)
-})
-
-test('blocked (a strip): a tap buzzes, sends nothing, cancels a confirm; a group still opens', () => {
-  const { log, sent, actions, timers } = setup()
-  assert.equal(actions.tap(DOOR, 'touch'), 'armed')
-  timers.advance(1000)
-  assert.equal(actions.tap(DOOR, 'key', true), 'blocked')
-  assert.equal(actions.view('2'), null, 'the confirm is gone')
-  assert.equal(actions.tap(TV, 'touch', true), 'blocked')
-  assert.equal(actions.tap(NO_ACTION, 'touch', true), 'blocked')
-  assert.equal(sent.length, 0)
-  assert.equal(log.filter((l) => l === 'buzz tap').length, 4)
-  assert.equal(actions.tap(GROUP, 'touch', true), 'open')
-})
-
-test('spinAngles with a span', () => {
-  assert.deepEqual(spinAngles(0, 110), { start: 0, end: 110 })
-})
-
-test('destroy, then the answer of a call that was sending: onResult once, no buzz, no redraw', async () => {
-  const { log, sent, results, actions } = setup()
-  actions.tap(LIGHT_OFF, 'touch')
-  actions.tap(TV, 'touch')
-  const before = log.length
-  actions.destroy()
-  sent[0].d.resolve({ ok: true, item: { state: 'on', on: true } })
-  sent[1].d.reject({ code: 'HTTP', status: 500 })
-  await flush()
-  assert.deepEqual(results, [['4/0', { state: 'on', on: true }]], 'the new state of the light is kept')
-  assert.equal(log.length, before, 'no buzz and no onChange after destroy')
-})
-
-test('destroy: a call that had already timed out does not give its late item', async () => {
-  const { timers, sent, results, actions } = setup()
-  actions.tap(LIGHT_OFF, 'touch')
-  timers.advance(CALL_TIMEOUT_MS)
-  assert.equal(actions.view('4/0').phase, 'error')
-  actions.destroy()
-  sent[0].d.resolve({ ok: true, item: { state: 'on', on: true } })
-  await flush()
-  assert.deepEqual(results, [])
-})
-
-test('BLOCKED_ANSWER (a strip took the CALL error): no error row, the state shows, a long buzz', async () => {
-  const { timers, log, sent, actions } = setup()
-  actions.tap(TV, 'touch')
-  sent[0].d.resolve(BLOCKED_ANSWER)
-  await flush()
-  assert.equal(actions.view('3'), null, 'no error phase: the row shows its state')
-  assert.equal(displayRow(TV, actions.view('3')).style, 'normal')
-  assert.deepEqual(log, ['buzz tap', 'change 3', 'buzz error', 'change 3'])
-  assert.equal(timers.pending(), 0, 'the CALL timer is cleared')
-  assert.equal(actions.animating(), false)
-  // The next tap sends again (when the strip is gone).
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
-})
-
-// SPEC.md "States and errors": after "Bez odpovede" HA can still do the
-// call, so the row sends nothing for NO_ANSWER_HOLD_MS (10 s). The hold is a
-// time, not "until a new state comes": in the simulator the state read came
-// 0.2 s later, while the first call still ran (TV has no state).
-function setupNoAnswer() {
-  const s = setup()
-  s.waits = []
-  s.actions = createRowActions({
-    timers: s.timers,
-    send: (path) => {
-      const d = deferred()
-      s.sent.push({ path, d })
-      return d.promise
-    },
-    buzz: (kind) => s.log.push('buzz ' + kind),
-    onChange: (path) => s.log.push('change ' + path),
-    onResult: (path, item) => s.results.push([path, item]),
-    onNoAnswer: (path) => s.waits.push(path)
-  })
-  return s
-}
-
-test('no answer in 8 s: the row sends nothing for 10 s, and asks for a read', async () => {
-  const { timers, log, sent, waits, actions } = setupNoAnswer()
-  assert.equal(NO_ANSWER_HOLD_MS, 10000, 'SPEC.md: 10 s')
-  actions.tap(TV, 'touch')
-  timers.advance(CALL_TIMEOUT_MS)
-  assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede')
-  assert.deepEqual(waits, ['3'], 'the page reads the states at once')
-  assert.equal(actions.tap(TV, 'touch'), 'waiting')
-  assert.equal(actions.tap(TV, 'key'), 'waiting')
-  timers.advance(NO_ANSWER_HOLD_MS - 1)
-  assert.equal(actions.tap(TV, 'touch'), 'waiting')
-  assert.equal(sent.length, 1, 'no second call')
-  assert.equal(log.filter((l) => l === 'buzz tap').length, 4, 'every tap buzzes')
-  timers.advance(1)
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
-  assert.equal(sent.length, 2)
-})
-
-// Seen in the simulator: the read after the timeout answered in
-// 0.2 s and cleared the row, so "Bez odpovede" showed only for a moment.
-test('no answer: a refresh in the 10 s keeps the text and the hold', async () => {
-  const { timers, sent, actions } = setupNoAnswer()
-  actions.tap(TV, 'touch')
-  timers.advance(CALL_TIMEOUT_MS)
-  timers.advance(200)
-  actions.clearResults()
-  assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede', 'the text stays')
-  assert.equal(actions.tap(TV, 'touch'), 'waiting')
-  assert.equal(sent.length, 1)
-})
-
-test('no answer: after the 10 s the text stays until the next refresh', async () => {
-  const { timers, actions } = setupNoAnswer()
-  actions.tap(TV, 'touch')
-  timers.advance(CALL_TIMEOUT_MS + NO_ANSWER_HOLD_MS)
-  assert.equal(displayRow(TV, actions.view('3')).sub, 'Bez odpovede', 'the end of the hold does not clear it')
-  actions.clearResults()
-  assert.equal(actions.view('3'), null, 'the next refresh shows the state')
-})
-
-test('no answer: a late answer in the 10 s is ignored, the hold stays', async () => {
-  const { timers, sent, actions } = setupNoAnswer()
-  actions.tap(TV, 'touch')
-  timers.advance(CALL_TIMEOUT_MS)
-  sent[0].d.resolve({ ok: true, item: null })
-  await flush()
-  assert.equal(actions.tap(TV, 'touch'), 'waiting')
-  assert.equal(sent.length, 1)
-})
-
-test('the zml timeout (code 4) and the Side Service TIMEOUT also hold the row', async () => {
-  for (const err of [{ code: 4, message: 'timeout' }, { code: 'TIMEOUT', message: 'fetch' }]) {
-    const { timers, sent, waits, actions } = setupNoAnswer()
-    actions.tap(TV, 'touch')
-    sent[0].d.reject(err)
-    await flush()
-    assert.deepEqual(waits, ['3'])
-    assert.equal(actions.tap(TV, 'touch'), 'waiting')
-    assert.equal(sent.length, 1)
-    timers.advance(NO_ANSWER_HOLD_MS)
-    assert.equal(actions.tap(TV, 'touch'), 'sent')
-  }
-})
-
-test('a confirm row in the hold does not arm', () => {
-  const { timers, sent, actions } = setupNoAnswer()
-  actions.tap(DOOR, 'touch')
-  timers.advance(CONFIRM_GAP_MS)
-  assert.equal(actions.tap(DOOR, 'touch'), 'sent')
-  timers.advance(CALL_TIMEOUT_MS)
-  assert.equal(actions.tap(DOOR, 'touch'), 'waiting')
-  assert.equal(actions.view('2').phase, 'error', 'no confirm phase')
-  timers.advance(CONFIRM_GAP_MS)
-  assert.equal(actions.tap(DOOR, 'touch'), 'waiting')
-  assert.equal(sent.length, 1)
-  timers.advance(NO_ANSWER_HOLD_MS)
-  assert.equal(actions.tap(DOOR, 'touch'), 'armed', 'after the hold the confirm works again')
-})
-
-test('an HTTP error row still sends again at once (HA answered, so no call is pending)', async () => {
-  const { sent, waits, actions } = setupNoAnswer()
-  actions.tap(TV, 'touch')
-  sent[0].d.reject({ code: 'HTTP', status: 500 })
-  await flush()
-  assert.deepEqual(waits, [])
-  assert.equal(actions.tap(TV, 'touch'), 'sent')
-})
-
-test('destroy in the hold: no timer acts after it', () => {
-  const { timers, log, actions } = setupNoAnswer()
-  actions.tap(TV, 'touch')
-  timers.advance(CALL_TIMEOUT_MS)
-  actions.destroy()
-  const n = log.length
-  timers.advance(NO_ANSWER_HOLD_MS)
-  assert.equal(log.length, n)
-  assert.equal(timers.pending(), 0)
-})
-
-test('send gets the state that a toggle row shows (CALL on), nothing for other rows', () => {
-  const s = setup()
-  const got = []
-  const actions = createRowActions({
-    timers: s.timers,
-    send: (path, extra) => {
-      got.push([path, extra])
-      return deferred().promise
-    },
-    onChange: () => {},
-    onResult: () => {}
-  })
-  const light = { path: '4/0', action: 'call', toggle: true, on: false }
-  actions.tap(light, 'touch')
-  actions.tap(TV, 'touch')
-  assert.deepEqual(got, [['4/0', { on: false }], ['3', {}]])
+  assert.deepEqual(spinAngles(500, 270), { start: 180, end: 450 })
 })

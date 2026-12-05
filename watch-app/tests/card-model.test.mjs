@@ -1,83 +1,125 @@
+// shared/card-model.js: the card of DESIGN.md 8.7 from the cache.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
 
-import { cardOf, OLD_MS } from '../app/shared/card-model.js'
+import { cardOf, tileItems, OLD_MS } from '../app/shared/card-model.js'
 import { LOGO_GLYPH } from '../app/shared/assets.js'
 import { MDI_GLYPHS } from '../app/shared/mdi-glyphs.js'
+import { applyRecord } from '../app/shared/list-model.js'
+import { itemWithGlyphs } from '../app/shared/icons.js'
+import { APP_BUILD } from '../app/shared/ctx.js'
+import { tEn, tSk } from './po.mjs'
+import * as fx from './fixtures/answers.mjs'
 
-test('the logo glyph is the home-assistant icon of the font', () => {
-  assert.equal(LOGO_GLYPH, MDI_GLYPHS['home-assistant'])
+function cache(menuPatch = {}, extra = {}) {
+  const m = fx.menu()
+  m.items = m.items.map(itemWithGlyphs)
+  m.phone = { demo: false, haptics: false, screen_on: false, reset: '' }
+  return Object.assign({ menu: Object.assign(m, menuPatch), at: 1000, build: APP_BUILD, reset: '' }, extra)
+}
+
+test('no cache, or an empty menu: no card', () => {
+  assert.equal(cardOf(null, 0, tEn), null)
+  assert.equal(cardOf(cache({ items: [] }), 0, tEn), null)
 })
 
-const items = [
-  { path: '0', type: 'template', name: 'Garáž', icon: 'garage', state: 'zatvorená', color: 'ok' },
-  { path: '1', type: 'template', name: 'Auto', icon: 'car', state: 'odomknuté', color: 'bad' },
-  {
-    path: '3', type: 'group', name: 'Svetlá', icon: 'lightbulb',
-    items: [
-      { path: '3/0', type: 'toggle', name: 'a', state: 'on', on: true },
-      { path: '3/1', type: 'toggle', name: 'b', state: 'off' }
-    ]
-  },
-  { path: '2', type: 'tap', name: 'TV', icon: 'television' },
-  { path: '4', type: 'tap', name: 'PC' }
-]
-const at = 1000000
-const cache = { at, menu: { items } }
-const pick = (t) => [t.path, t.sub, t.tone, t.bad, t.group]
-
-test('fresh states: 3 item tiles and the tile Ďalšie, colors, short group text', () => {
-  const c = cardOf(cache, at + 2 * 60000)
-  assert.equal(c.age, 'pred 2 min')
+test('the tiles of card.tiles, the title of HA, the age, then "More"', () => {
+  const c = cardOf(cache(), 1000 + 3 * 60000, tEn)
+  assert.equal(c.title, 'Alarm disarmed')
+  assert.equal(c.age, '3 min ago')
   assert.equal(c.old, false)
-  assert.deepEqual(c.tiles.map(pick), [
-    ['0', 'zatvorená', 'ok', false, false],
-    ['1', 'odomknuté', 'bad', true, false],
-    ['3', '1 z 2', 'on', false, true],
-    ['', 'HA Menu', 'muted', false, false]
+  assert.equal(c.restart, false)
+  assert.equal(c.demo, false)
+  assert.deepEqual(c.tiles.map((t) => [t.id, t.act, t.sub, t.tone]), [
+    ['k3f9aa', 'screen', 'closed', 'ok'],
+    ['m2x1bb', 'call', 'locked', 'ok'],
+    ['q8w2cc', 'call', '', 'muted'],
+    ['', 'home', 'HA Menu', 'muted']
   ])
+  assert.equal(c.tiles[0].glyph, MDI_GLYPHS.garage)
+  assert.equal(c.tiles[3].glyph, LOGO_GLYPH)
+  assert.equal(c.tiles[3].name, 'More')
+  assert.equal(cardOf(cache(), 1000, tSk).tiles[3].name, 'Ďalšie')
 })
 
-test('old states lose the colors, from 10 min on', () => {
-  assert.equal(cardOf(cache, at + OLD_MS - 1).old, false)
-  const c = cardOf(cache, at + OLD_MS)
-  assert.equal(c.old, true)
-  assert.equal(c.age, 'pred 10 min')
-  assert.ok(c.tiles.every((t) => t.tone === 'muted' && !t.bad))
-  assert.equal(c.tiles[1].sub, 'odomknuté')
+test('a tile id of a child is looked up in the group; a missing id is skipped', () => {
+  const m = cache()
+  m.menu.card.tiles = ['a1z9ii', 'gone00', 'g5h7hh']
+  const c = cardOf(m, 1000, tSk)
+  assert.deepEqual(c.tiles.map((t) => t.id), ['a1z9ii', 'g5h7hh', ''])
+  assert.equal(c.tiles[1].act, 'group')
+  assert.equal(c.tiles[1].sub, '1 z 1', 'the card group text')
+  assert.deepEqual(c.tiles[1].page, { url: 'page/group/index.page', params: '{"id":"g5h7hh"}' })
 })
 
-test('states with no time count as old; no cache gives null', () => {
-  const c = cardOf({ at: null, menu: { items } }, at)
+test('empty card.tiles: the first 3 top-level items', () => {
+  const m = cache()
+  m.menu.card.tiles = []
+  assert.deepEqual(tileItems(m.menu).map((i) => i.id), ['k3f9aa', 'm2x1bb', 'q8w2cc'])
+})
+
+test('a tile with visible: false is grey, and opens the app on the item', () => {
+  const m = cache()
+  m.menu.card.tiles = ['a4z9ll']
+  const t = cardOf(m, 1000, tEn).tiles[0]
+  assert.equal(t.grey, true)
+  assert.equal(t.tone, 'muted')
+  assert.equal(t.name, 'Close the window')
+  assert.equal(t.glyph, MDI_GLYPHS['window-shutter'])
+  assert.equal(t.act, 'open')
+  assert.deepEqual(t.page, { url: 'page/group/index.page', params: '{"id":"g5h7hh","focus":"a4z9ll"}' })
+})
+
+test('the act of each type: PIN, app, info with and without history', () => {
+  const m = cache()
+  m.menu.card.tiles = ['a9l1gg', 'm5u5mm', 's4t1dd']
+  assert.deepEqual(cardOf(m, 1000, tEn).tiles.map((t) => t.act), ['pin', 'app', 'screen', 'home'])
+  const n = cache()
+  n.menu.items[3].history = undefined
+  n.menu.card.tiles = ['s4t1dd']
+  const t = cardOf(n, 1000, tEn).tiles[0]
+  assert.equal(t.act, 'open')
+  assert.deepEqual(t.page, { url: 'page/home/index.page', params: '{"focus":"s4t1dd"}' })
+})
+
+test('old states (10 min or no time): grey; the title from HA or "HA Menu"', () => {
+  const c = cardOf(cache({}, { at: null }), 1000, tEn)
   assert.equal(c.old, true)
   assert.equal(c.age, '')
-  assert.equal(cardOf(null, at), null)
-  assert.equal(cardOf({ at, menu: { items: [] } }, at), null)
+  assert.ok(c.tiles.every((t) => t.tone === 'muted'))
+  assert.equal(cardOf(cache(), 1000 + OLD_MS, tEn).old, true)
+  const m = cache()
+  m.menu.card.title = ''
+  assert.equal(cardOf(m, 1000, tEn).title, 'HA Menu')
 })
 
-test('each tile has its action kind: call, open, none, and home for Ďalšie', () => {
-  const its = [
-    { path: '0', type: 'template', name: 'Garáž', action: true },
-    { path: '1', type: 'template', name: 'Stav' },
-    { path: '2', type: 'tap', name: 'Dvere', action: true, confirm: 'Otvoriť?' },
-    { path: '3', type: 'group', name: 'Svetlá', items: [] }
-  ]
-  const c = cardOf({ at, menu: { items: its } }, at)
-  assert.deepEqual(c.tiles.map((t) => t.act), ['call', 'none', 'call', 'home'])
+test('the build check: another build in the cache shows "Restart the watch"', () => {
+  assert.equal(cardOf(cache({}, { build: APP_BUILD - 1 }), 1000, tEn).restart, true)
+  assert.equal(cardOf(cache({}, { build: null }), 1000, tEn).restart, true)
+  assert.equal(cardOf(cache({}, { build: 5 }), 1000, tEn, 5).restart, false)
 })
 
-test('the 4th tile is always Ďalšie with the logo, also for a short menu', () => {
-  const c = cardOf({ at, menu: { items: [items[0]] } }, at)
-  assert.equal(c.tiles.length, 2)
-  const more = c.tiles[1]
-  assert.equal(more.name, 'Ďalšie')
-  assert.equal(more.sub, 'HA Menu')
-  assert.equal(more.glyph, LOGO_GLYPH)
-  assert.equal(more.act, 'home')
-  assert.equal(cardOf(cache, at).tiles.length, 4)
+test('the demo line: phone.demo of the cache', () => {
+  const m = cache()
+  m.menu.phone.demo = true
+  assert.equal(cardOf(m, 1000, tEn).demo, true)
 })
 
-test('the tap hint of a tap item does not show', () => {
-  const c = cardOf({ at, menu: { items: [items[3]] } }, at)
-  assert.equal(c.tiles[0].sub, '')
+test('a CALL answer in the cache changes the tile', () => {
+  const m = cache()
+  m.menu = applyRecord(m.menu, 'm2x1bb', { state: '', raw: 'unlocked', color: 'bad', mark: 'lock-open', icon: 'door', on: false, confirm: '' })
+  const t = cardOf(m, 1000, tEn).tiles[1]
+  assert.equal(t.sub, 'unlocked')
+  assert.equal(t.bad, true)
+})
+
+test('the card does not load the full MDI_GLYPHS table', () => {
+  const here = path.dirname(fileURLToPath(import.meta.url))
+  for (const f of ['card-model.js', 'list-model.js', 'assets.js', 'texts.js', 'ctx.js']) {
+    const text = readFileSync(path.join(here, '..', 'app', 'shared', f), 'utf8')
+    assert.ok(!/mdi-glyphs\.js'/.test(text), f)
+  }
 })

@@ -1,61 +1,50 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 
-import { rowIcon, ROW_ICONS, DEFAULT_ICON, glyphOf, iconFromHa } from '../app/shared/icons.js'
+import { glyphOf, withGlyph, itemWithGlyphs, recordsWithGlyphs, chipsWithGlyphs } from '../app/shared/icons.js'
 import { MDI_GLYPHS } from '../app/shared/mdi-glyphs.js'
-const G = MDI_GLYPHS
-import { parseMenu } from '../app/shared/menu.js'
-import { FIXTURE_MENU } from './mock_ha.mjs'
+import * as fx from './fixtures/answers.mjs'
 
-test('fixture rows get the MDI icons of the mockups (screens.json "home" and "group")', () => {
-  const menu = parseMenu(readFileSync(FIXTURE_MENU, 'utf8'))
-  assert.deepEqual(
-    menu.items.map((n) => rowIcon(n.raw, n.items)),
-    ['garage', 'car', 'door', 'television', 'lightbulb']
-  )
-  assert.deepEqual(
-    menu.items[4].items.map((n) => rowIcon(n.raw, n.items)),
-    ['lightbulb', 'lightbulb', 'lightbulb', 'lightbulb', 'lightbulb']
-  )
+test('glyphOf: the code point of a font name, else null', () => {
+  assert.equal(glyphOf('garage'), MDI_GLYPHS.garage)
+  assert.equal(glyphOf('no-such-icon'), null)
+  assert.equal(glyphOf('constructor'), null, 'no prototype keys')
+  assert.equal(glyphOf(null), null)
 })
 
-test('rules by domain and by word', () => {
-  assert.equal(rowIcon({ type: 'toggle', entity: 'switch.kettle' }), 'lightbulb')
-  assert.equal(rowIcon({ type: 'tap', tap_action: { service: 'media_player.turn_off' } }), 'television')
-  assert.equal(rowIcon({ type: 'tap', tap_action: { service: 'script.living_tv' } }), 'television')
-  assert.equal(rowIcon({ type: 'tap', tap_action: { service: 'script.tvx' } }), 'circle-small', '"tv" must be a whole word')
-  assert.equal(rowIcon({ type: 'tap', tap_action: { service: 'script.open_back_door' } }), 'door')
-  assert.equal(rowIcon({ type: 'template', entity: 'cover.x', tap_action: { service: 'cover.stop_cover' } }), 'garage')
-  assert.equal(rowIcon({ type: 'template', entity: 'sensor.temp' }), 'circle-small')
-  assert.equal(rowIcon(null), 'circle-small')
-  assert.equal(rowIcon({ type: 'group' }, []), 'circle-small')
+test('withGlyph adds glyph, and removes an old glyph for a name not in the font', () => {
+  assert.deepEqual(withGlyph({ icon: 'door' }), { icon: 'door', glyph: MDI_GLYPHS.door })
+  assert.deepEqual(withGlyph({ icon: 'nope', glyph: 5 }), { icon: 'nope' })
+  const r = { icon: 'door' }
+  withGlyph(r)
+  assert.deepEqual(r, { icon: 'door' }, 'the input is not changed')
 })
 
-test('the word "pc" gives desktop-tower (the PC row of menu.json)', () => {
-  const pc = {
-    entity: 'button.pc_sleep',
-    type: 'template',
-    tap_action: { service: 'button.press', data: { entity_id: 'button.pc_sleep' } }
-  }
-  assert.equal(rowIcon(pc), 'desktop-tower')
-  assert.equal(rowIcon({ type: 'tap', tap_action: { service: 'script.pcx' } }), 'circle-small', '"pc" must be a whole word')
+test('itemWithGlyphs goes into the children; a visible: false record gets a glyph too', () => {
+  const m = fx.menu()
+  const items = m.items.map(itemWithGlyphs)
+  const group = items.find((i) => i.type === 'group')
+  assert.equal(group.glyph, MDI_GLYPHS['home-lightbulb'])
+  assert.equal(group.items[1].glyph, MDI_GLYPHS['window-shutter'])
+  assert.equal(group.items[1].visible, false)
 })
 
-test('each icon of the rules has a glyph in the font', () => {
-  for (const name of ROW_ICONS) assert.equal(typeof MDI_GLYPHS[name], 'number', name)
-  assert.ok(ROW_ICONS.includes(DEFAULT_ICON))
+test('records and chips with glyph', () => {
+  const s = fx.states()
+  assert.equal(recordsWithGlyphs(s.records).k3f9aa.glyph, MDI_GLYPHS.garage)
+  assert.equal(chipsWithGlyphs(s.chips)[0].glyph, MDI_GLYPHS['lightbulb-group'])
+  assert.deepEqual(chipsWithGlyphs(undefined), [])
+  assert.deepEqual(recordsWithGlyphs(null), {})
 })
 
-test('iconFromHa: only an mdi: icon of the font', () => {
-  assert.equal(iconFromHa('mdi:garage-open'), 'garage-open')
-  assert.equal(iconFromHa('mdi:desktop-tower'), 'desktop-tower')
-  assert.equal(iconFromHa('mdi:no-such-icon'), null)
-  assert.equal(iconFromHa('hass:garage'), null)
-  assert.equal(iconFromHa('garage'), null)
-  assert.equal(iconFromHa(null), null)
-  assert.equal(iconFromHa(undefined), null)
-  assert.equal(iconFromHa('mdi:constructor'), null, 'no prototype keys')
-  assert.equal(glyphOf('garage'), G.garage)
-  assert.equal(glyphOf('toString'), null)
+test('each icon of the DESIGN.md examples and of the demo is in the font', async () => {
+  const { createDemo } = await import('../app/shared/demo.js')
+  const names = new Set()
+  const walk = (items) => items.forEach((i) => { names.add(i.icon); if (i.items) walk(i.items) })
+  walk(fx.menu().items)
+  walk(createDemo().menu().items)
+  fx.menu().chips.forEach((c) => names.add(c.icon))
+  createDemo().menu().chips.forEach((c) => names.add(c.icon))
+  names.add('garage-open')
+  for (const n of names) assert.equal(typeof MDI_GLYPHS[n], 'number', n)
 })

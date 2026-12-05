@@ -1,60 +1,64 @@
-// The actions of the rows of one screen (SPEC.md, "Menu file", screens.json
-// "confirm", "done", "error" and "group"). Pure logic with injected timers:
-// the page gives the globals, the tests give a fake clock.
+// The actions of the rows of one screen (SPEC.md, "Menu file", "States and
+// errors"; ha-integration/DESIGN.md 8.5, 8.6, 8.8). Pure logic with
+// injected timers: the page gives the globals, the tests give a fake clock.
+// No @zos imports here.
 //
-// A tap (touch) or SELECT (key) on a row (each buzz below goes to the
-// optional buzz(); the page gives none, because the app does not vibrate):
-//   - always buzzes ('tap'), except a touch that comes just after a drag of
-//     the list (see DRAG_TAP_GUARD_MS)
+// A tap (touch) or SELECT (key) on a row:
 //   - cancels the confirm of another row
-//   - group row: returns 'open' (the page opens the group screen)
+//   - group row: returns 'open' (the page opens the group screen); cover,
+//     level, select and info with history: 'screen'; app: 'app'
+//   - a row whose PIN is locked: 'locked', nothing opens
 //   - row with a confirm text: the first tap arms the confirm for CONFIRM_MS.
 //     A second tap on the same row counts only CONFIRM_GAP_MS or more after
 //     the first; an earlier tap is ignored and the confirm stays. The end of
 //     CONFIRM_MS, a tap on another row, a scroll or a key move of the focus
 //     ring (cancelConfirm) cancels with no call.
-//   - else: sends CALL. The row shows 'sending' (a toggle moves its pill at
-//     once). The answer gives 'done' for DONE_MS with a short buzz, then the
-//     state. An error, or no answer in CALL_TIMEOUT_MS, gives 'error' with a
-//     long buzz. A toggle that comes back with its old state gives
-//     'unchanged' with a long buzz. 'error' and 'unchanged' stay until the
-//     next refresh (clearResults) or the next tap on the row.
-//   - no answer (CALL_TIMEOUT_MS, the zml timeout code 4, or a TIMEOUT of
-//     the Side Service): HA can still do the call, and a second call can
-//     cancel the first on a toggle (SPEC.md, "States and errors"). So for
-//     NO_ANSWER_HOLD_MS the row sends nothing: a tap on it buzzes and
-//     returns 'waiting', and a refresh does not clear it. onNoAnswer asks
-//     the page to read the states at once. Then "Bez odpovede" stays until
-//     the next refresh or tap, as other errors do. The hold is a time, not
-//     "until a new state comes": the state read can answer while the first
-//     call still runs, and TV and the door have no state.
-// Rows work in parallel: each row has its own call. A row that is sending
-// ignores a new tap (no second call).
+//   - row with a PIN: after the confirm (if any) returns 'pin'. The page
+//     opens the PIN screen, which sends the call, with confirmed: true when
+//     row.confirm is not empty (the confirm taps came first).
+//   - else: sends CALL with a new request_id, and confirmed: true after the
+//     confirm taps. The row shows 'sending' (a toggle moves its pill at
+//     once). The answer gives 'done' for DONE_MS (with exit: 'done' for
+//     EXIT_MS, then onExit), a pending answer gives 'sent' for DONE_MS, then
+//     onPending (the page reads STATES at once). A toggle that comes back
+//     with its old on gives 'unchanged' (never for a pending answer).
+//   - CONFIRM (HTTP 428): the row goes into the confirm state with the text
+//     of the error, as if the first tap armed it. One more tap sends with
+//     confirmed: true.
+//   - BUSY (HTTP 429): the row shows "still running", with no hold.
+//   - no answer (CALL_TIMEOUT_MS, zml code 4, or TIMEOUT of the Side
+//     Service): HA can still do the call, and a second call can cancel the
+//     first on a toggle. So for the hold (opts.holdMs(), the hold_ms of the
+//     menu, default NO_ANSWER_HOLD_MS) the row sends nothing: a tap returns
+//     'waiting', and a refresh does not clear it. onNoAnswer asks the page to
+//     read the states at once.
+//   - other errors: 'error' with the text of errors.js, until the next
+//     refresh (clearResults) or the next tap on the row.
+// buzz(kind) (optional, the haptics option): 'ok' for done, 'error' for an
+// error or 'unchanged'. Never for a tap.
+// retry(id) sends the call of a row in error again with the same request_id
+// (TIMEOUT, NETWORK, BUSY, zml codes 1 to 4): HA does not run a call twice.
 //
 // A CALL error that raised a red strip (link.js callErrorStrip) is not a row
-// error (SPEC.md: "it is not a row error"). The page then resolves send()
-// with BLOCKED_ANSWER: the row goes back to its state with a long buzz, and
-// the strip tells the reason.
+// error. The page then resolves send() with BLOCKED_ANSWER: the row goes back
+// to its state, and the strip tells the reason.
 //
-// After destroy() no callback runs: answers and timers of a destroyed page
-// are ignored (platform.md, "Zepp OS problems that AmazHA fixed": 0.12.5).
-// The one exception: a good answer of a call that was still sending at
-// destroy() gives its item to onResult, so the new state is not lost when
-// the operator goes back at once ("Running a scene or script and going
-// straight back", 0.12.5 in
-// platform.md, "Zepp OS problems that AmazHA fixed").
-// onResult must not touch the widgets of the page.
+// After destroy() no callback runs, except one: a good answer of a call that
+// was still sending at destroy() gives its item to onResult, so the new state
+// is not lost when the operator goes back at once.
 
 import { CALL_TIMEOUT_MS } from './messages.js'
-import { TEXTS, errorText } from './texts.js'
+import { errorText, ZML_CODES } from './texts.js'
 
 export const CONFIRM_MS = 3000
 export const CONFIRM_GAP_MS = 600
 export const DONE_MS = 2000
-// After "Bez odpovede" the row sends nothing for this time (SPEC.md).
+// After a good result of an item with exit, "done" shows this long, then
+// the watch goes to the watch face (DESIGN.md 8.5, "Exit").
+export const EXIT_MS = 1000
+// The default hold after "No answer" (opts.hold_ms of the menu wins).
 export const NO_ANSWER_HOLD_MS = 10000
 // A scroll of more than this many px cancels a confirm, and counts as a drag.
-// Smaller moves (a finger that moves a little during a tap, a bounce) do not.
 export const DRAG_PX = 12
 // Not verified: if the release of a drag also fires the click of the row
 // under the finger. So a touch tap is ignored if the list moved by a drag
@@ -64,42 +68,72 @@ export const DRAG_TAP_GUARD_MS = 300
 // The answer of send() for a CALL error that raised a strip.
 export const BLOCKED_ANSWER = { ok: false, blocked: true }
 
-// zml MessageError code 4 (REQUEST_TIME_OUT), platform.md, "zml messaging".
-const ZML_REQUEST_TIME_OUT = 4
-
 // True for an error after which HA can still do the call.
 export function isNoAnswer(err) {
   const code = err && typeof err === 'object' ? err.code : undefined
-  return code === 'TIMEOUT' || code === ZML_REQUEST_TIME_OUT
+  return code === 'TIMEOUT' || code === ZML_CODES.REQUEST_TIME_OUT
 }
 
-export const PHASES = { confirm: 'confirm', sending: 'sending', done: 'done', error: 'error', unchanged: 'unchanged' }
+// True for an error after which a retry with the same request_id makes sense.
+export function canRetry(err) {
+  const code = err && typeof err === 'object' ? err.code : undefined
+  return (
+    code === 'TIMEOUT' ||
+    code === 'NETWORK' ||
+    code === 'BUSY' ||
+    code === ZML_CODES.SHAKE_TIME_OUT ||
+    code === ZML_CODES.BLE_CLOSE ||
+    code === ZML_CODES.APP_CLOSE ||
+    code === ZML_CODES.REQUEST_TIME_OUT
+  )
+}
+
+export const PHASES = {
+  confirm: 'confirm',
+  sending: 'sending',
+  done: 'done',
+  sent: 'sent',
+  error: 'error',
+  unchanged: 'unchanged'
+}
 
 // opts:
-//   timers:   { setTimeout, clearTimeout, now }
-//   send(path, extra)     -> Promise of the CALL answer { ok, item }, or of
-//                            BLOCKED_ANSWER (a strip took the error)
-//   buzz(kind)            optional. kind: 'tap' | 'ok' | 'error'. The page
-//                         gives none (SPEC.md: the app does not vibrate).
-//   extra of send:        { on } for a toggle with a known state, else {}
-//   onChange(path)        the row of path must be drawn again
-//   onResult(path, item)  a new state record of the item (from the answer)
-//   onNoAnswer(path)      optional: a call got no answer; read the states
+//   timers:    { setTimeout, clearTimeout, now }
+//   send(id, params) -> Promise of the CALL answer { ok, item, pending? } or
+//              of BLOCKED_ANSWER. params: { request_id, on?, confirmed? };
+//              the page adds arev and ctx.
+//   newRequestId() -> a new request id (ctx.js makeRequestId)
+//   holdMs()   optional: the hold after "no answer" (opts.hold_ms of the menu)
+//   buzz(kind) optional: 'ok' | 'error' (the haptics option)
+//   onChange(id)        the row of id must be drawn again
+//   onResult(id, item)  a new record of the item (from the answer)
+//   onNoAnswer(id)      optional: a call got no answer; read the states
+//   onPending(id)       optional: after 'sent': read the states now
+//   onExit(id)          optional: a good result of an exit item: go to the
+//                       watch face
 export function createRowActions(opts) {
   const timers = opts.timers
   let dead = false
   let seq = 0
-  let confirm = null // { path, at, timer, scrollY }
-  const calls = new Map() // path -> { phase, id, timer, error, toggle, wasOn, wantOn }
+  let confirm = null // { id, at, timer, scrollY, text }
+  const calls = new Map() // id -> entry
   // The ids of the calls that were still sending at destroy().
   const orphans = new Set()
   const scroll = { y: 0, anchorY: 0, lastFrameAt: -Infinity, lastDragAt: -Infinity }
 
-  function changed(path) {
-    if (!dead) opts.onChange(path)
+  function changed(id) {
+    if (!dead) opts.onChange(id)
   }
 
-  // Optional: the page gives no buzz (SPEC.md: the app does not vibrate).
+  function hook(name, id) {
+    if (dead || typeof opts[name] !== 'function') return
+    try {
+      opts[name](id)
+    } catch (e) {
+      // a hook error must not stop the row
+    }
+  }
+
   function buzz(kind) {
     if (dead || !opts.buzz) return
     try {
@@ -109,169 +143,206 @@ export function createRowActions(opts) {
     }
   }
 
-  function clearEntry(path) {
-    const e = calls.get(path)
+  function holdMs() {
+    const v = typeof opts.holdMs === 'function' ? opts.holdMs() : null
+    return typeof v === 'number' && v >= 0 ? v : NO_ANSWER_HOLD_MS
+  }
+
+  function clearEntry(id) {
+    const e = calls.get(id)
     if (!e) return false
     if (e.timer !== null) timers.clearTimeout(e.timer)
-    calls.delete(path)
+    calls.delete(id)
     return true
   }
 
   function cancelConfirm() {
     if (!confirm) return false
-    const path = confirm.path
+    const id = confirm.id
     timers.clearTimeout(confirm.timer)
     confirm = null
-    changed(path)
+    changed(id)
     return true
   }
 
-  function arm(row, now) {
-    clearEntry(row.path)
-    const path = row.path
+  // Arms the confirm of a row. text: the confirm text to show.
+  function arm(row, now, text) {
+    clearEntry(row.id)
+    if (confirm) cancelConfirm()
+    const id = row.id
     confirm = {
-      path: path,
+      id: id,
       at: now,
       scrollY: scroll.y,
+      text: text,
       timer: timers.setTimeout(() => {
-        if (dead || !confirm || confirm.path !== path) return
+        if (dead || !confirm || confirm.id !== id) return
         confirm = null
-        changed(path)
+        changed(id)
       }, CONFIRM_MS)
     }
-    changed(path)
+    changed(id)
   }
 
-  // The current entry of path, if it is still the call id.
-  function current(path, id) {
+  // The current entry of id, if it is still the call seq.
+  function current(id, s) {
     if (dead) return null
-    const e = calls.get(path)
-    return e && e.id === id && e.phase === PHASES.sending ? e : null
+    const e = calls.get(id)
+    return e && e.seq === s && e.phase === PHASES.sending ? e : null
   }
 
-  function fail(path, id, err) {
-    const e = current(path, id)
+  function fail(id, s, err) {
+    const e = current(id, s)
     if (!e) return
     if (e.timer !== null) timers.clearTimeout(e.timer)
     e.timer = null
+    const error = err && typeof err === 'object' ? err : { code: 'INTERNAL' }
+    if (error.code === 'CONFIRM') {
+      // HA asks for a confirm that the row did not show (DESIGN.md 8.5).
+      calls.delete(id)
+      const text = typeof error.confirm === 'string' && error.confirm ? error.confirm : e.row.confirm || e.row.name + '?'
+      arm(e.row, timers.now(), text)
+      return
+    }
     e.phase = PHASES.error
-    e.error = err && typeof err === 'object' ? err : { code: 'INTERNAL' }
-    e.waitState = isNoAnswer(e.error)
+    e.error = error
+    e.waitState = isNoAnswer(error)
     if (e.waitState) {
       // A timer, not the clock: the clock can move back.
       e.timer = timers.setTimeout(() => {
-        if (dead || calls.get(path) !== e) return
+        if (dead || calls.get(id) !== e) return
         e.timer = null
         e.waitState = false
-      }, NO_ANSWER_HOLD_MS)
+      }, holdMs())
     }
     buzz('error')
-    changed(path)
-    if (e.waitState && opts.onNoAnswer) {
-      try {
-        opts.onNoAnswer(path)
-      } catch (x) {
-        // the row still waits; the next refresh ends it
-      }
-    }
+    changed(id)
+    if (e.waitState) hook('onNoAnswer', id)
   }
 
   function itemOf(ans) {
     return ans && ans.item && typeof ans.item === 'object' ? ans.item : null
   }
 
-  function result(path, it) {
+  function result(id, it) {
     try {
-      opts.onResult(path, it)
+      opts.onResult(id, it)
     } catch (err) {
       // The call is done. The row must not stay in 'sending'.
     }
   }
 
-  function answer(path, id, ans) {
+  function later(e, id, ms, fn) {
+    e.timer = timers.setTimeout(() => {
+      if (dead || calls.get(id) !== e) return
+      e.timer = null
+      fn()
+    }, ms)
+  }
+
+  function answer(id, s, ans) {
     if (dead) {
-      if (!orphans.has(id)) return
-      orphans.delete(id)
-      if (ans && ans.ok === true && itemOf(ans)) result(path, itemOf(ans))
+      if (!orphans.has(s)) return
+      orphans.delete(s)
+      if (ans && ans.ok === true && itemOf(ans)) result(id, itemOf(ans))
       return
     }
-    const e = current(path, id)
+    const e = current(id, s)
     if (!e) return
     if (ans && ans.blocked === true) {
       // The strip shows the reason: no error phase on the row.
-      clearEntry(path)
+      clearEntry(id)
       buzz('error')
-      changed(path)
+      changed(id)
       return
     }
     if (!ans || ans.ok !== true) {
-      fail(path, id, ans && ans.error ? ans.error : { code: 'INTERNAL' })
+      fail(id, s, ans && ans.error ? ans.error : { code: 'INTERNAL' })
       return
     }
     timers.clearTimeout(e.timer)
     e.timer = null
     const it = itemOf(ans)
-    if (it) result(path, it)
+    if (it) result(id, it)
     if (dead) return
-    const newOn = it && typeof it.on === 'boolean' ? it.on : null
-    if (e.toggle && e.wasOn !== null && newOn !== null && newOn === e.wasOn) {
+    const end = () => {
+      calls.delete(id)
+      changed(id)
+    }
+    if (ans.pending === true) {
+      e.phase = PHASES.sent
+      buzz('ok')
+      later(e, id, DONE_MS, () => {
+        end()
+        hook('onPending', id)
+      })
+    } else if (e.toggle && e.wasOn !== null && it && typeof it.on === 'boolean' && it.on === e.wasOn) {
       e.phase = PHASES.unchanged
       buzz('error')
     } else {
       e.phase = PHASES.done
       buzz('ok')
-      e.timer = timers.setTimeout(() => {
-        const cur = calls.get(path)
-        if (dead || cur !== e) return
-        calls.delete(path)
-        changed(path)
-      }, DONE_MS)
+      if (e.row.exit) {
+        later(e, id, EXIT_MS, () => {
+          end()
+          hook('onExit', id)
+        })
+      } else {
+        later(e, id, DONE_MS, end)
+      }
     }
-    changed(path)
+    changed(id)
   }
 
-  function fire(row) {
-    const path = row.path
-    clearEntry(path)
+  // Sends the call of row. requestId: a new id, or the id of a retry.
+  function fire(row, confirmed, requestId) {
+    const id = row.id
+    clearEntry(id)
     seq += 1
-    const id = seq
+    const s = seq
     const wasOn = row.toggle && typeof row.on === 'boolean' ? row.on : null
     const e = {
       phase: PHASES.sending,
-      id: id,
+      seq: s,
       timer: null,
       error: null,
+      row: row,
       toggle: !!row.toggle,
       wasOn: wasOn,
-      wantOn: wasOn === null ? null : !wasOn
+      wantOn: wasOn === null ? null : !wasOn,
+      confirmed: !!confirmed,
+      requestId: requestId || opts.newRequestId()
     }
-    e.timer = timers.setTimeout(() => fail(path, id, { code: 'TIMEOUT' }), CALL_TIMEOUT_MS)
-    calls.set(path, e)
-    changed(path)
+    e.timer = timers.setTimeout(() => fail(id, s, { code: 'TIMEOUT' }), CALL_TIMEOUT_MS)
+    calls.set(id, e)
+    changed(id)
+    // A toggle sends the on that it shows (DESIGN.md 4.6, "Toggle service").
+    const params = { request_id: e.requestId }
+    if (wasOn !== null) params.on = wasOn
+    if (confirmed) params.confirmed = true
     let p
     try {
-      // A toggle sends the state that it shows (CALL params.on, SPEC.md).
-      p = opts.send(path, wasOn === null ? {} : { on: wasOn })
+      p = opts.send(id, params)
     } catch (err) {
       p = Promise.reject(err)
     }
     Promise.resolve(p).then(
-      (ans) => answer(path, id, ans),
+      (ans) => answer(id, s, ans),
       (err) => {
-        orphans.delete(id)
-        fail(path, id, err)
+        orphans.delete(s)
+        fail(id, s, err)
       }
     )
   }
 
   // row: a row of list-model.js. source: 'touch' | 'key'.
   // blocked: a red strip shows (link.js): every call fails, so the tap sends
-  // nothing. It buzzes, cancels a confirm and returns 'blocked'; the page
-  // blinks the strip. A group row still opens: that sends nothing.
-  // Returns what happened: 'ignored' (a touch after a drag), 'open',
-  // 'blocked', 'none' (the row has no action), 'busy' (the row is sending),
-  // 'armed', 'early' (second tap before CONFIRM_GAP_MS), 'waiting' (no answer
-// came; the row waits for a new state), 'sent'.
+  // nothing; it cancels a confirm and returns 'blocked'. A group row and an
+  // item screen still open: that sends nothing.
+  // Returns: 'ignored' (a touch after a drag), 'open', 'screen', 'app',
+  // 'locked', 'blocked', 'none', 'busy' (the row is sending), 'armed',
+  // 'early' (second tap before CONFIRM_GAP_MS), 'waiting' (the hold after no
+  // answer), 'pin' (open the PIN screen), 'sent'.
   function tap(row, source, blocked) {
     if (dead || !row) return 'ignored'
     const now = timers.now()
@@ -279,25 +350,40 @@ export function createRowActions(opts) {
     // timer must not let a tap after 3 s open the door.
     if (confirm && now - confirm.at >= CONFIRM_MS) cancelConfirm()
     if (source === 'touch' && now - scroll.lastDragAt < DRAG_TAP_GUARD_MS) return 'ignored'
-    buzz('tap')
-    if (confirm && (blocked || confirm.path !== row.path)) cancelConfirm()
-    if (row.action === 'open') return 'open'
+    if (confirm && (blocked || confirm.id !== row.id)) cancelConfirm()
+    if (row.action === 'open' || row.action === 'screen' || row.action === 'app') return row.action
+    if (row.locked) return 'locked'
     if (blocked) return 'blocked'
     if (row.action !== 'call') return 'none'
-    const e = calls.get(row.path)
+    const e = calls.get(row.id)
     if (e && e.phase === PHASES.sending) return 'busy'
     if (e && e.waitState) return 'waiting'
-    if (row.confirm) {
-      if (!confirm) {
-        arm(row, now)
-        return 'armed'
-      }
+    let confirmed = false
+    if (confirm && confirm.id === row.id) {
       if (now - confirm.at < CONFIRM_GAP_MS) return 'early'
       timers.clearTimeout(confirm.timer)
       confirm = null
+      confirmed = true
+    } else if (row.confirm) {
+      arm(row, now, row.confirm)
+      return 'armed'
     }
-    fire(row)
+    if (row.pin) {
+      if (confirmed) changed(row.id)
+      return 'pin'
+    }
+    fire(row, confirmed)
     return 'sent'
+  }
+
+  // Sends the call of a row in error again, with the same request_id.
+  // Returns false when the row has no such error.
+  function retry(id) {
+    if (dead) return false
+    const e = calls.get(id)
+    if (!e || e.phase !== PHASES.error || !canRetry(e.error)) return false
+    fire(e.row, e.confirmed, e.requestId)
+    return true
   }
 
   // The scroll offset of the list (VIEW_CONTAINER scroll_frame_func yoffset).
@@ -319,32 +405,34 @@ export function createRowActions(opts) {
     scroll.anchorY = y
   }
 
-  // A refresh came: 'error' and 'unchanged' rows show their state again.
-  // A row in its NO_ANSWER_HOLD_MS stays, with its text.
+  // A foreground refresh came: 'error' and 'unchanged' rows show their state
+  // again. A row in its hold stays, with its text. A background read does
+  // not call this (DESIGN.md 8.4).
   function clearResults() {
-    for (const [path, e] of Array.from(calls.entries())) {
+    for (const [id, e] of Array.from(calls.entries())) {
       if (e.phase !== PHASES.error && e.phase !== PHASES.unchanged) continue
       if (e.waitState) continue
-      clearEntry(path)
-      changed(path)
+      clearEntry(id)
+      changed(id)
     }
   }
 
-  // The state of the row of path for the screen, or null.
-  //   { phase: 'confirm', left, total }
+  // The state of the row of id for the screen, or null.
+  //   { phase: 'confirm', left, total, text }
   //   { phase: 'sending', wantOn }   wantOn: the new toggle state, or null
-  //   { phase: 'done' } | { phase: 'unchanged' }
-  //   { phase: 'error', error }
-  function view(path) {
-    if (confirm && confirm.path === path) {
+  //   { phase: 'done' } | { phase: 'sent' } | { phase: 'unchanged' }
+  //   { phase: 'error', error, retry }
+  //   requestId: the request id of the call (also for a retry)
+  function view(id) {
+    if (confirm && confirm.id === id) {
       const left = Math.max(0, CONFIRM_MS - (timers.now() - confirm.at))
-      return { phase: PHASES.confirm, left: left, total: CONFIRM_MS }
+      return { phase: PHASES.confirm, left: left, total: CONFIRM_MS, text: confirm.text }
     }
-    const e = calls.get(path)
+    const e = calls.get(id)
     if (!e) return null
-    if (e.phase === PHASES.sending) return { phase: e.phase, wantOn: e.wantOn }
-    if (e.phase === PHASES.error) return { phase: e.phase, error: e.error }
-    return { phase: e.phase }
+    if (e.phase === PHASES.sending) return { phase: e.phase, wantOn: e.wantOn, requestId: e.requestId }
+    if (e.phase === PHASES.error) return { phase: e.phase, error: e.error, retry: canRetry(e.error), requestId: e.requestId }
+    return { phase: e.phase, requestId: e.requestId }
   }
 
   // True while a row shows a moving part (a countdown ring or a spinner).
@@ -360,13 +448,14 @@ export function createRowActions(opts) {
     confirm = null
     for (const e of calls.values()) {
       if (e.timer !== null) timers.clearTimeout(e.timer)
-      if (e.phase === PHASES.sending) orphans.add(e.id)
+      if (e.phase === PHASES.sending) orphans.add(e.seq)
     }
     calls.clear()
   }
 
   return {
     tap: tap,
+    retry: retry,
     cancelConfirm: cancelConfirm,
     onScroll: onScroll,
     setScroll: setScroll,
@@ -378,11 +467,11 @@ export function createRowActions(opts) {
 }
 
 // The row to draw: the row of list-model.js with the state of its action.
-// It does not change path, kind or rightSlot, so the screen shape stays and
+// It does not change id, kind or rightSlot, so the screen shape stays and
 // the page updates the row in place (the focus ring stays).
 // Extra fields: style ('normal' | 'confirm' | 'done' | 'error'),
 // ring ({ left, total } for the countdown), spin (true for the spinner).
-export function displayRow(row, state) {
+export function displayRow(row, state, t) {
   const out = Object.assign({}, row, { style: 'normal', ring: null, spin: false })
   if (!state) return out
   const pill = (on) => (on === null ? 'none' : on ? 'toggle-on' : 'toggle-off')
@@ -390,9 +479,9 @@ export function displayRow(row, state) {
     case PHASES.confirm:
       return Object.assign(out, {
         style: 'confirm',
-        name: TEXTS.tapAgain,
+        name: t('tapAgain'),
         nameTone: 'ink',
-        sub: row.confirm,
+        sub: state.text || row.confirm,
         tone: 'ink',
         lead: '',
         right: 'none',
@@ -401,20 +490,21 @@ export function displayRow(row, state) {
       })
     case PHASES.sending:
       if (row.toggle && state.wantOn !== null) {
-        // The pill moves at once (screens.json "group").
+        // The pill moves at once.
         return Object.assign(out, {
-          sub: TEXTS.sending,
+          sub: t('sending'),
           tone: 'muted',
           lead: '',
           right: pill(state.wantOn),
           iconTone: state.wantOn ? 'on' : 'plain'
         })
       }
-      return Object.assign(out, { sub: TEXTS.sending, tone: 'muted', lead: '', right: 'none', iconTone: 'plain', spin: true })
+      return Object.assign(out, { sub: t('sending'), tone: 'muted', lead: '', right: 'none', iconTone: 'plain', spin: true })
     case PHASES.done:
+    case PHASES.sent:
       return Object.assign(out, {
         style: 'done',
-        sub: TEXTS.done,
+        sub: t(state.phase === PHASES.sent ? 'sent' : 'done'),
         tone: 'ok',
         lead: '',
         right: row.toggle ? row.right : 'check',
@@ -422,11 +512,11 @@ export function displayRow(row, state) {
       })
     case PHASES.unchanged:
       // The pill shows the state that HA returned (the old one).
-      return Object.assign(out, { style: 'error', sub: TEXTS.unchanged, tone: 'bad', lead: '', iconTone: 'bad' })
+      return Object.assign(out, { style: 'error', sub: t('unchanged'), tone: 'bad', lead: '', iconTone: 'bad' })
     case PHASES.error:
       return Object.assign(out, {
         style: 'error',
-        sub: errorText(state.error),
+        sub: errorText(state.error, t),
         tone: 'bad',
         lead: '',
         right: row.toggle ? row.right : 'x',
@@ -441,14 +531,13 @@ export function displayRow(row, state) {
 // end angle of the arc. ARC angles: 0 is 3 o'clock (ARC doc); the arc starts
 // at 12 o'clock (-90) and gets shorter as the time goes.
 export function countdownOf(left, total) {
-  const t = total > 0 ? total : 1
-  const l = Math.max(0, Math.min(t, left))
-  return { seconds: Math.max(1, Math.ceil(l / 1000)), start: -90, end: -90 + Math.round((360 * l) / t) }
+  const tt = total > 0 ? total : 1
+  const l = Math.max(0, Math.min(tt, left))
+  return { seconds: Math.max(1, Math.ceil(l / 1000)), start: -90, end: -90 + Math.round((360 * l) / tt) }
 }
 
 // The spinner of a sending row: an arc of 270 degrees that turns once a
-// second. span: the arc length in degrees (the first start screen uses 110,
-// as spec_page.py draws it).
+// second. span: the arc length in degrees.
 export const SPIN_TURN_MS = 1000
 export function spinAngles(now, span) {
   const a = Math.round(((now % SPIN_TURN_MS) / SPIN_TURN_MS) * 360)

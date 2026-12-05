@@ -1,30 +1,32 @@
-// A small local Home Assistant mock for the tests of HA Menu.
+// A small local mock of the HA Menu integration for the tests of HA Menu
+// (ha-integration/DESIGN.md 4). Not a test file.
 //
-// It serves:
-//   GET  <menuPath>                    the menu (default: fixtures/menu.json), no token needed
-//   POST /api/template                 needs the token; answers from opts.template(body)
-//   POST /api/services/<d>/<s>         needs the token; records the call, answers
-//                                      opts.service(domain, service, data) or []
-// Every request goes into calls[] (method, path, authorization, body).
-// override(path, { status, body, delayMs }) replaces the answer for one path.
+// It serves, with the Bearer token (else 401 with a text body, as HA does):
+//   GET  /api/ha_menu/info            opts.info()     (default fixtures info)
+//   GET  /api/ha_menu/menu            opts.menu()     (default fixtures menu)
+//   GET  /api/ha_menu/states?rev=     opts.states(rev): 409 stale_menu for an old rev
+//   POST /api/ha_menu/call            opts.call(body) -> { status?, body }
+//   GET  /api/ha_menu/history?id=     opts.history(id): a body, or { status, body }
+// Other paths: 404 with a text body (HA with no integration).
+// Every request goes into calls[] (method, path, query, headers, body).
+// override(path, { status, body, delayMs, type }) replaces the answer for one path.
 //
 // Run it alone:
 //   node tests/mock_ha.mjs [port] [token]
 
 import http from 'node:http'
-import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
-const HERE = path.dirname(fileURLToPath(import.meta.url))
-export const FIXTURE_MENU = path.join(HERE, 'fixtures', 'menu.json')
+import * as fx from './fixtures/answers.mjs'
 
 export async function startMockHa(opts = {}) {
-  const menuText = opts.menuText ?? readFileSync(FIXTURE_MENU, 'utf8')
-  const menuPath = opts.menuPath ?? '/local/garmin/menu.json'
-  const token = opts.token ?? 'test-token'
-  const template = opts.template ?? (() => '')
-  const service = opts.service ?? (() => [])
+  const token = opts.token ?? fx.TEST_TOKEN
+  const info = opts.info ?? (() => fx.info())
+  const menu = opts.menu ?? (() => fx.menu())
+  const states = opts.states ?? ((rev) => (rev === menu().rev ? { status: 200, body: fx.states() } : { status: 409, body: { message: 'stale', code: 'stale_menu', rev: menu().rev } }))
+  const call = opts.call ?? (() => ({ status: 200, body: fx.callOk() }))
+  const history = opts.history ?? (() => fx.history())
   const calls = []
   const overrides = new Map()
 
@@ -33,57 +35,49 @@ export async function startMockHa(opts = {}) {
     req.on('data', (c) => (body += c))
     req.on('end', () => {
       const url = new URL(req.url, 'http://mock')
-      const call = {
+      const entry = {
         method: req.method,
         path: url.pathname,
+        query: Object.fromEntries(url.searchParams.entries()),
+        headers: req.headers,
         authorization: req.headers.authorization ?? null,
-        contentType: req.headers['content-type'] ?? null,
         body: body || null
       }
-      calls.push(call)
+      calls.push(entry)
       if (opts.printAll) console.log(new Date().toISOString() + ' ' + req.method + ' ' + req.url)
 
       const send = (status, payload, type = 'application/json') => {
         res.writeHead(status, { 'Content-Type': type })
         res.end(typeof payload === 'string' ? payload : JSON.stringify(payload))
       }
+      const answer = (a) => send(a.status ?? 200, a.body ?? '', a.type)
 
       const ov = overrides.get(url.pathname)
       if (ov) {
-        const go = () => send(ov.status ?? 200, ov.body ?? '', ov.type)
-        if (ov.delayMs) setTimeout(go, ov.delayMs)
-        else go()
+        if (ov.delayMs) setTimeout(() => answer(ov), ov.delayMs)
+        else answer(ov)
         return
       }
-
-      if (req.method === 'GET' && url.pathname === menuPath) {
-        return send(200, menuText)
+      if (!url.pathname.startsWith('/api/ha_menu/')) return send(404, '404: Not Found', 'text/plain')
+      if (req.headers.authorization !== 'Bearer ' + token) return send(401, '401: Unauthorized', 'text/plain')
+      const route = req.method + ' ' + url.pathname
+      if (route === 'GET /api/ha_menu/info') return send(200, info())
+      if (route === 'GET /api/ha_menu/menu') return send(200, menu())
+      if (route === 'GET /api/ha_menu/states') return answer(states(url.searchParams.get('rev')))
+      if (route === 'GET /api/ha_menu/history') {
+        const h = history(url.searchParams.get('id'))
+        return h && typeof h.status === 'number' && 'body' in h ? answer(h) : send(200, h)
       }
-
-      const authOk = req.headers.authorization === 'Bearer ' + token
-      if (url.pathname.startsWith('/api/')) {
-        if (!authOk) return send(401, '401: Unauthorized', 'text/plain')
-        if (req.method === 'POST' && url.pathname === '/api/template') {
-          let data = {}
-          try {
-            data = JSON.parse(body || '{}')
-          } catch (e) {
-            return send(400, { message: 'bad json' })
-          }
-          return send(200, String(template(data)), 'text/plain; charset=utf-8')
+      if (route === 'POST /api/ha_menu/call') {
+        let data
+        try {
+          data = JSON.parse(body || '{}')
+        } catch (e) {
+          return send(400, { message: 'bad json', code: 'bad_request' })
         }
-        if (req.method === 'POST' && url.pathname.startsWith('/api/services/')) {
-          const parts = url.pathname.split('/')
-          let data = {}
-          try {
-            data = JSON.parse(body || '{}')
-          } catch (e) {
-            return send(400, { message: 'bad json' })
-          }
-          return send(200, service(parts[3], parts[4], data) ?? [])
-        }
+        return answer(call(data))
       }
-      send(404, '404: Not Found', 'text/plain')
+      send(404, { message: 'not installed', code: 'not_installed' })
     })
   })
 
@@ -95,8 +89,8 @@ export async function startMockHa(opts = {}) {
     port,
     token,
     calls,
-    override(p, answer) {
-      overrides.set(p, answer)
+    override(p, a) {
+      overrides.set(p, a)
     },
     clearOverrides() {
       overrides.clear()
@@ -110,7 +104,7 @@ export async function startMockHa(opts = {}) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const port = Number(process.argv[2] || 8123)
-  const token = process.argv[3] || 'test-token'
+  const token = process.argv[3] || fx.TEST_TOKEN
   const mock = await startMockHa({ port, token })
-  console.log('mock HA on ' + mock.url + ' (token from the command line, not printed)')
+  console.log('mock HA Menu on ' + mock.url + ' (token from the command line or the test token, not printed)')
 }

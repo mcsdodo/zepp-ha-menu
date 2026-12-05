@@ -1,41 +1,140 @@
 // The Test button of the Settings App (SPEC.md, "Settings (phone)";
-// screens.json "settings"): get the menu, run the state template once, and
-// show "OK, N položiek" or the error.
+// ha-integration/DESIGN.md 8.3, "Test"). No @zos imports here.
+//
+// For each address that is set, in order: GET /api/ha_menu/info. Then, on
+// the first address that answered with allowed: true (and API versions that
+// fit): GET /api/ha_menu/menu. The result has one line for each address
+// and a last line:
+//   Address 1: OK, HA Menu 1.0.0, user Watch
+//   Address 2: HA unreachable
+//   OK, 9 items
 //
 // The Settings App cannot talk to the watch or run the test itself in a
 // known way, so it goes through settingsStorage
 // (platform.md, "The Settings App and settingsStorage"):
 //   1. The Settings App writes a new id to SETTINGS_KEYS.testRequest.
 //   2. The Side Service sees the change (onSettingsChange), runs the test
-//      and writes SETTINGS_KEYS.testResult: JSON { id, ok, text }.
-//   3. The Settings App builds again on each storage change and shows text.
-// The result never holds the token or a settings value.
+//      and writes SETTINGS_KEYS.testResult: JSON { id, ok, result }.
+//   3. The Settings App builds again on each storage change and makes the
+//      text in the language of the phone (testLines).
+// The result is data, not text: the Side Service has no texts. It never
+// holds the token or an address.
 
-import { SETTINGS_KEYS } from './settings.js'
-import { toPlainError } from './errors.js'
-import { errorText, testOkText, TEXTS } from './texts.js'
-import { buildStateTemplate } from './states.js'
+import { SETTINGS_KEYS, settingsError, tokenLooksValid } from './settings.js'
+import { ERROR_CODES, toPlainError } from './errors.js'
+import { APP_API, APP_API_MIN } from './messages.js'
+import { isValidAddress, normalizeBaseUrl } from './url.js'
+import { errorText } from './texts.js'
 
-// Runs the test with a client of ha-client.js. Returns { ok, count } or
-// { ok: false, error } (a plain error object). N counts the items of the top
-// level, as screens.json "settings" shows ("OK, 5 položiek" for menu.json).
-export async function runSettingsTest(ha) {
+// The result of one Test:
+//   lines: [{ n, ok, code?, status?, version?, user? }]  one for each set address
+//   last:  { ok: true, count } | { ok: false, code, status?, user? }
+//   info:  the info answer of the address of the last line, or null
+//
+// settings: readSettings(). client(base): a client of ha-client.js with
+// info(base) and menu(base).
+export async function runSettingsTest(settings, client) {
+  const lines = []
+  let info = null
+  const fail = (code, extra) => ({ lines: lines, last: Object.assign({ ok: false, code: code }, extra || {}), info: info })
+  const addresses = [settings.haUrl, settings.haUrl2]
+  if (settingsError(settings) === ERROR_CODES.NOT_SET_UP) return fail(ERROR_CODES.NOT_SET_UP)
+  const tokenOk = tokenLooksValid(settings.token)
+  let good = null
+  for (let i = 0; i < addresses.length; i++) {
+    const a = addresses[i]
+    if (!a) continue
+    const n = i + 1
+    if (!isValidAddress(a)) {
+      lines.push({ n: n, ok: false, code: ERROR_CODES.BAD_ADDRESS })
+      continue
+    }
+    if (!tokenOk) {
+      lines.push({ n: n, ok: false, code: ERROR_CODES.BAD_TOKEN })
+      continue
+    }
+    const base = normalizeBaseUrl(a)
+    try {
+      const ans = await client(base).info(base)
+      const user = typeof ans.user === 'string' ? ans.user : ''
+      const version = typeof ans.integration === 'string' ? ans.integration : ''
+      if (!info) info = ans
+      if (ans.allowed !== true) {
+        lines.push({ n: n, ok: false, code: ERROR_CODES.NOT_ALLOWED, user: user })
+      } else if (typeof ans.api === 'number' && ans.api < APP_API_MIN) {
+        lines.push({ n: n, ok: false, code: ERROR_CODES.UPDATE_INTEGRATION })
+      } else if (typeof ans.api_min === 'number' && ans.api_min > APP_API) {
+        lines.push({ n: n, ok: false, code: ERROR_CODES.UPDATE_APP })
+      } else {
+        lines.push({ n: n, ok: true, version: version, user: user })
+        if (good === null) {
+          good = base
+          info = ans
+        }
+      }
+    } catch (err) {
+      const e = toPlainError(err)
+      const line = { n: n, ok: false, code: e.code }
+      if (typeof e.status === 'number') line.status = e.status
+      lines.push(line)
+    }
+  }
+  if (good === null) {
+    const first = lines[0]
+    if (!first) return fail(ERROR_CODES.NOT_SET_UP)
+    const extra = {}
+    if (typeof first.status === 'number') extra.status = first.status
+    if (first.user !== undefined) extra.user = first.user
+    return fail(first.code, extra)
+  }
   try {
-    const menu = await ha.getMenu()
-    const { template } = buildStateTemplate(menu)
-    if (template) await ha.renderStates(template)
-    return { ok: true, count: menu.items.length }
+    const menu = await client(good).menu(good)
+    if (typeof menu.api === 'number' && menu.api < APP_API_MIN) return fail(ERROR_CODES.UPDATE_INTEGRATION)
+    if (typeof menu.api_min === 'number' && menu.api_min > APP_API) return fail(ERROR_CODES.UPDATE_APP)
+    const count = Array.isArray(menu.items) ? menu.items.length : 0
+    return { lines: lines, last: { ok: true, count: count }, info: info }
   } catch (err) {
-    return { ok: false, error: toPlainError(err) }
+    const e = toPlainError(err)
+    return fail(e.code, typeof e.status === 'number' ? { status: e.status } : null)
   }
 }
 
-// The text for the Settings App.
-export function testText(result) {
-  if (!result) return ''
-  if (result.ok) return testOkText(result.count)
-  const text = errorText(result.error)
-  return result.error && result.error.code === 'INTERNAL' ? text + ': ' + result.error.message : text
+// The support text summary of a result: [{ n, code }], code 'OK' for a good line.
+export function testSummary(result) {
+  if (!result || !Array.isArray(result.lines)) return []
+  return result.lines.map((l) => ({ n: l.n, code: l.ok ? 'OK' : l.code }))
+}
+
+// The key of "OK, N items" for n: the Slovak plural forms (1; 2 to 4;
+// 0 and 5 or more). The English texts of the 3 keys fit the same split.
+export function testOkKey(n) {
+  if (n === 1) return 'testOkOne'
+  if (n >= 2 && n <= 4) return 'testOkFew'
+  return 'testOkMany'
+}
+
+// The text of a failed line or last line. t: the text function (i18n.js).
+function failText(item, t) {
+  if (item.code === ERROR_CODES.NOT_ALLOWED && typeof item.user === 'string' && item.user !== '') {
+    return t('testUserNotAllowed', { user: item.user })
+  }
+  if (item.code === ERROR_CODES.UPDATE_INTEGRATION) return t('testUpdateIntegration')
+  if (item.code === ERROR_CODES.UPDATE_APP) return t('testUpdateApp')
+  return errorText(item, t)
+}
+
+// The text lines of a result for the Settings App.
+export function testLines(result, t) {
+  if (!result || typeof result !== 'object') return []
+  const out = []
+  for (const l of Array.isArray(result.lines) ? result.lines : []) {
+    const text = l.ok ? t('testAddressOk', { version: l.version || '?', user: l.user || '?' }) : failText(l, t)
+    out.push(t('testAddressLine', { n: l.n, text: text }))
+  }
+  const last = result.last
+  if (last && last.ok) out.push(t(testOkKey(last.count), { n: last.count }))
+  else if (last) out.push(failText(last, t))
+  return out
 }
 
 export function parseTestResult(raw) {
@@ -48,20 +147,14 @@ export function parseTestResult(raw) {
   }
 }
 
-// What the Settings App shows under the button: { text, state } with state
+// What the Settings App shows under the button: { lines, state } with state
 // 'none' (never tested), 'running', 'ok' or 'error'.
-export function testView(getItem) {
+export function testView(getItem, t) {
   const id = getItem(SETTINGS_KEYS.testRequest)
-  if (typeof id !== 'string' || id === '') return { text: '', state: 'none' }
+  if (typeof id !== 'string' || id === '') return { lines: [], state: 'none' }
   const r = parseTestResult(getItem(SETTINGS_KEYS.testResult))
-  if (!r || r.id !== id) return { text: TEXTS.testRunning, state: 'running' }
-  return { text: r.text, state: r.ok ? 'ok' : 'error' }
-}
-
-// A new request id for the button. A new value on each press, so that the
-// storage change fires also when the operator presses Test twice.
-export function newTestId(now, rand) {
-  return String(now) + '-' + String(Math.floor(rand * 1e6))
+  if (!r || r.id !== id) return { lines: [t('testRunning')], state: 'running' }
+  return { lines: testLines(r.result, t), state: r.ok ? 'ok' : 'error' }
 }
 
 // The Side Service part. Call check() on each settings change and at start.
@@ -83,11 +176,14 @@ export function createTestRunner({ getItem, setItem, run }) {
     try {
       result = await run()
     } catch (err) {
-      result = { ok: false, error: toPlainError(err) }
+      const e = toPlainError(err)
+      result = { lines: [], last: { ok: false, code: e.code }, info: null }
     }
     running = null
+    const ok = !!(result && result.last && result.last.ok)
+    const stored = { lines: result.lines, last: result.last }
+    setItem(SETTINGS_KEYS.testResult, JSON.stringify({ id: id, ok: ok, result: stored }))
     // A newer press while the test ran: that id runs on the next change.
-    setItem(SETTINGS_KEYS.testResult, JSON.stringify({ id: id, ok: !!result.ok, text: testText(result) }))
     if (getItem(SETTINGS_KEYS.testRequest) !== id) return check()
     return true
   }

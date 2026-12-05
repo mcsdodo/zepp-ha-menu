@@ -1,76 +1,89 @@
-// The localStorage cache (shared/cache.js).
+// shared/cache.js: cache version 2 (DESIGN.md 8.7, "Cache v2"), the demo
+// switch and Reset cache.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { encodeCache, decodeCache, loadCache, saveCache, CACHE_KEY, CACHE_VERSION } from '../app/shared/cache.js'
+import {
+  encodeCache,
+  decodeCache,
+  loadCache,
+  saveCache,
+  clearCache,
+  switchOf,
+  demoOf,
+  CACHE_KEY,
+  CACHE_VERSION
+} from '../app/shared/cache.js'
+import { APP_BUILD } from '../app/shared/ctx.js'
+import * as fx from './fixtures/answers.mjs'
 
-const MENU = {
-  title: 'Home',
-  items: [
-    { path: '0', name: 'Garáž', type: 'template', icon: 'garage', state: 'zatvorená', color: 'ok', lead: 'lock', action: true },
-    { path: '4', name: 'Svetlá', type: 'group', icon: 'bulb', items: [{ path: '4/0', name: 'A', type: 'toggle', state: 'on', on: true }] }
-  ]
+const menu = (phone = {}) => Object.assign(fx.menu(), { phone: Object.assign({ demo: false, haptics: false, screen_on: false, reset: '' }, phone) })
+
+function storage() {
+  const data = {}
+  return { data, getItem: (k) => data[k], setItem: (k, v) => (data[k] = v), removeItem: (k) => delete data[k] }
 }
 
-function memStorage() {
-  const data = new Map()
-  return {
-    data,
-    getItem: (k, d) => (data.has(k) ? data.get(k) : d),
-    setItem: (k, v) => data.set(k, v)
-  }
-}
-
-test('round trip keeps the menu, the states and the time', () => {
-  const back = decodeCache(encodeCache(MENU, 123456))
-  assert.deepEqual(back, { menu: MENU, at: 123456 })
-  assert.equal(typeof encodeCache(MENU, 1), 'string')
+test('v2: { v: 2, at, build, reset, menu } round trip', () => {
+  assert.equal(CACHE_VERSION, 2)
+  const raw = encodeCache(menu({ reset: 'r1' }), 123)
+  const c = JSON.parse(raw)
+  assert.deepEqual(Object.keys(c).sort(), ['at', 'build', 'menu', 'reset', 'v'])
+  assert.equal(c.build, APP_BUILD)
+  assert.equal(c.reset, 'r1')
+  const d = decodeCache(raw)
+  assert.equal(d.at, 123)
+  assert.equal(d.build, APP_BUILD)
+  assert.equal(d.reset, 'r1')
+  assert.deepEqual(d.menu, menu({ reset: 'r1' }))
 })
 
-test('a menu with no states yet keeps at null', () => {
-  assert.deepEqual(decodeCache(encodeCache(MENU, null)), { menu: MENU, at: null })
-})
-
-test('a missing, broken or old cache is no cache', () => {
-  assert.equal(decodeCache(undefined), null)
-  assert.equal(decodeCache(null), null)
+test('an old cache (v1, items with path) and a broken cache are no cache', () => {
+  assert.equal(decodeCache(JSON.stringify({ v: 1, at: 1, menu: { items: [{ path: '0', type: 'tap' }] } })), null)
+  assert.equal(decodeCache(JSON.stringify({ v: 2, at: 1, menu: { items: [{ path: '0', type: 'tap' }] } })), null, 'validItems needs a string id')
+  assert.equal(decodeCache(JSON.stringify({ v: 2, at: 1, menu: { items: [{ id: 'a', type: 1 }] } })), null)
+  assert.equal(decodeCache('{'), null)
   assert.equal(decodeCache(''), null)
-  assert.equal(decodeCache('{not json'), null)
-  assert.equal(decodeCache('"text"'), null)
-  assert.equal(decodeCache(JSON.stringify({ v: CACHE_VERSION + 1, at: 1, menu: MENU })), null)
-  assert.equal(decodeCache(JSON.stringify({ v: CACHE_VERSION, at: 1 })), null)
-  assert.equal(decodeCache(JSON.stringify({ v: CACHE_VERSION, at: 1, menu: { items: 'x' } })), null)
-  assert.equal(decodeCache(JSON.stringify({ v: CACHE_VERSION, at: 1, menu: { items: [{ name: 'no path' }] } })), null)
-  const badChild = { items: [{ path: '4', type: 'group', items: [{ path: 3, type: 'toggle' }] }] }
-  assert.equal(decodeCache(JSON.stringify({ v: CACHE_VERSION, at: 1, menu: badChild })), null)
+  assert.equal(decodeCache(null), null)
+  const d = decodeCache(JSON.stringify({ v: 2, at: 'x', menu: { items: [{ id: 'a', type: 'action' }] } }))
+  assert.equal(d.at, null)
+  assert.equal(d.build, null)
 })
 
-test('a time that is not a number gives at null', () => {
-  assert.equal(decodeCache(JSON.stringify({ v: CACHE_VERSION, at: 'x', menu: MENU })).at, null)
-})
-
-test('an object that the storage gives back parsed is accepted', () => {
-  assert.deepEqual(decodeCache({ v: CACHE_VERSION, at: 5, menu: MENU }), { menu: MENU, at: 5 })
-})
-
-test('save and load through the storage, one key', () => {
-  const s = memStorage()
-  assert.equal(loadCache(s), null)
-  assert.equal(saveCache(s, MENU, 99), true)
-  assert.deepEqual([...s.data.keys()], [CACHE_KEY])
-  assert.deepEqual(loadCache(s), { menu: MENU, at: 99 })
-  assert.equal(saveCache(s, null, 1), false, 'no menu: nothing saved')
-})
-
-test('a storage error does not throw', () => {
-  const bad = {
-    getItem() {
-      throw new Error('io')
-    },
-    setItem() {
-      throw new Error('io')
-    }
-  }
+test('loadCache, saveCache, clearCache; a storage error is no cache', () => {
+  const st = storage()
+  assert.equal(saveCache(st, menu(), 5, 7), true)
+  assert.equal(loadCache(st).build, 7)
+  assert.ok(st.data[CACHE_KEY])
+  assert.equal(clearCache(st), true)
+  assert.equal(loadCache(st), null)
+  const bad = { getItem: () => { throw new Error('x') }, setItem: () => { throw new Error('x') } }
   assert.equal(loadCache(bad), null)
-  assert.equal(saveCache(bad, MENU, 1), false)
+  assert.equal(saveCache(bad, menu(), 1), false)
+  assert.equal(saveCache(st, null, 1), false)
+})
+
+test('the demo switch: a MENU answer with another demo flag clears the cache and is drawn', () => {
+  assert.deepEqual(switchOf(menu(), 'MENU', menu({ demo: true })), { clear: true, next: 'draw' })
+  assert.deepEqual(switchOf(menu(), 'MENU', menu()), { clear: false, next: 'draw' })
+  assert.deepEqual(switchOf(null, 'MENU', menu({ demo: true })), { clear: false, next: 'draw' })
+})
+
+test('the demo switch: a STATES answer after a switch is dropped and MENU follows', () => {
+  assert.deepEqual(switchOf(menu({ demo: true }), 'STATES', { records: {}, phone: { demo: false, reset: '' } }), { clear: true, next: 'menu' })
+  assert.deepEqual(switchOf(menu(), 'STATES', { records: {}, phone: { demo: false, reset: '' } }), { clear: false, next: 'apply' })
+})
+
+test('the demo switch: an error with another demo flag clears the cache (NOT_SET_UP after the demo)', () => {
+  assert.deepEqual(switchOf(menu({ demo: true }), 'error', { code: 'NOT_SET_UP', demo: false }), { clear: true, next: 'error' })
+  assert.deepEqual(switchOf(menu(), 'error', { code: 'NETWORK', demo: false }), { clear: false, next: 'error' })
+  assert.deepEqual(switchOf(menu(), 'error', { code: 2 }), { clear: false, next: 'error' }, 'a zml error has no demo flag')
+})
+
+test('Reset cache: a new phone.reset id clears the cache', () => {
+  assert.deepEqual(switchOf(menu({ reset: 'r1' }), 'STATES', { records: {}, phone: { demo: false, reset: 'r2' } }), { clear: true, next: 'menu' })
+  assert.deepEqual(switchOf(menu({ reset: '' }), 'MENU', menu({ reset: 'r1' })), { clear: true, next: 'draw' })
+  assert.deepEqual(switchOf(menu({ reset: 'r1' }), 'STATES', { records: {}, phone: { demo: false, reset: 'r1' } }), { clear: false, next: 'apply' })
+  assert.equal(demoOf(menu({ demo: true })), true)
+  assert.equal(demoOf(null), false)
 })

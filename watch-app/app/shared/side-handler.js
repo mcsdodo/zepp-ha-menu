@@ -1,45 +1,88 @@
-// The request handler of the Side Service, without zml and without globals.
-// app-side/index.js gives it the settings reader and the fetch function.
+// The request handler of the Side Service, without zml and without globals
+// (SPEC.md, "Messages"; ha-integration/DESIGN.md 8.1, 8.2).
+// app-side/index.js gives it the settings storage and the fetch function.
+//
+// For each request, in this order:
+//   1. DEMO writes the setting demo and answers { ok: true }.
+//   2. The settings are read again (a change applies at the next request).
+//      Demo on: the answer comes from demo.js, no request leaves the phone.
+//   3. No address or no token: NOT_SET_UP. A bad address: BAD_ADDRESS. A
+//      token that fails the character check: BAD_TOKEN. Nothing goes to HA.
+//   4. The request goes to the integration (ha-client.js).
+// Each answer gets glyph next to each icon, and MENU and STATES get the
+// phone block. Each error gets demo (the demo setting now). The Side Service
+// keeps no menu copy: only goodBase (the address that answered last) and
+// the last ctx (for the Settings Test and the support text).
 
 import { ERROR_CODES, haError, toPlainError } from './errors.js'
-import {
-  METHODS,
-  CALL_SEND_LIMIT_MS,
-  CALL_TIMEOUT_MS,
-  CALL_ANSWER_MARGIN_MS,
-  TOGGLE_POLL_MS,
-  TOGGLE_SETTLE_MS
-} from './messages.js'
-import { readSettings } from './settings.js'
+import { METHODS, APP_API, APP_API_MIN, CALL_SEND_LIMIT_MS, CALL_FIELDS, callBudgetMs } from './messages.js'
+import { SETTINGS_KEYS, readSettings, settingsError, phoneBlock } from './settings.js'
 import { createHaClient } from './ha-client.js'
-import { toWatchMenu, findItem } from './menu.js'
-import { serviceOf } from './actions.js'
-import { buildStateTemplate, decorateStates } from './states.js'
-import { runSettingsTest } from './settings-test.js'
+import { itemWithGlyphs, chipsWithGlyphs, recordsWithGlyphs, withGlyph } from './icons.js'
+import { createDemo, DEMO_CALL_MS } from './demo.js'
+import { runSettingsTest, testSummary } from './settings-test.js'
+import { supportText } from './support.js'
 
-// getItem: (key) => string, from settingsStorage.
+// getItem, setItem: settingsStorage.
 // fetch: the Zepp Side Service fetch shape (see ha-client.js).
-// timers, now: optional, for the tests (ha-client.js).
-export function createRequestHandler({ getItem, fetch, timers, now }) {
+// timers ({ setTimeout, clearTimeout }), now: optional, for the tests.
+export function createRequestHandler({ getItem, setItem, fetch, timers, now }) {
   const clock = now || (() => Date.now())
-  const sleepTimers = timers || { setTimeout: (fn, ms) => setTimeout(fn, ms) }
+  const sleepTimers = timers || { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id) }
   const sleep = (ms) => new Promise((resolve) => sleepTimers.setTimeout(resolve, ms))
-  // The last menu that the Side Service got. STATES uses it to build the
-  // template. The Side Service can restart between two requests, so STATES
-  // gets the menu again if there is no copy.
-  let lastMenu = null
-  // The HA address that answered last. A service call goes only to it.
+  // The HA address that answered last. A call goes only to it.
   let goodBase = null
+  // The last ctx of a watch request: the Settings Test sends its headers.
+  let lastCtx = null
+  // The reset id of the last request. A new id clears the memory.
+  let lastReset = null
+  // The demo state lives as long as the Side Service.
+  let demo = null
+  // The facts of the support text (support.js).
+  const support = { ctx: null, integration: null, lastError: null, test: null }
 
-  function client() {
-    const opts = { fetch: fetch, settings: readSettings(getItem), preferBase: goodBase, now: clock }
+  function write(key, value) {
+    if (!setItem) return
+    try {
+      setItem(key, value)
+    } catch (e) {
+      // a failed write must not fail the request
+    }
+  }
+
+  function writeSupport() {
+    support.ctx = lastCtx
+    const text = supportText(support)
+    let old = null
+    try {
+      old = getItem(SETTINGS_KEYS.supportText)
+    } catch (e) {
+      old = null
+    }
+    // Each write is a settings change: write only a new text.
+    if (old !== text) write(SETTINGS_KEYS.supportText, text)
+  }
+
+  function settingsNow() {
+    const s = readSettings(getItem)
+    if (lastReset !== null && s.reset !== lastReset) {
+      // Reset cache: the Side Service clears its memory (DESIGN.md 8.3).
+      goodBase = null
+      demo = null
+    }
+    lastReset = s.reset
+    return s
+  }
+
+  function client(settings, ctx, base) {
+    const opts = { fetch: fetch, settings: settings, ctx: ctx, preferBase: base === undefined ? goodBase : base, now: clock }
     if (timers) opts.timers = timers
     return createHaClient(opts)
   }
 
   // Keeps the address that answered, also when a later step fails.
-  async function withClient(fn) {
-    const ha = client()
+  async function withClient(settings, ctx, fn) {
+    const ha = client(settings, ctx)
     try {
       return await fn(ha)
     } finally {
@@ -47,124 +90,146 @@ export function createRequestHandler({ getItem, fetch, timers, now }) {
     }
   }
 
-  async function loadMenu(ha) {
-    lastMenu = await ha.getMenu()
-    return lastMenu
-  }
-
-  // One POST /api/template for all states. Returns { path: record }.
-  async function loadStates(ha, menu) {
-    const { template } = buildStateTemplate(menu)
-    if (!template) return {}
-    const result = await ha.renderStates(template)
-    return decorateStates(menu, result)
-  }
-
-  // The params of a request, or {}.
   function paramsOf(req) {
     return req && req.params && typeof req.params === 'object' ? req.params : {}
   }
 
-  // The watch must show the same menu.json as menu, the copy that the Side
-  // Service uses for this request (messages.js: rev). A missing rev (a watch
-  // cache from before the revision) is refused too.
-  function checkRev(menu, params) {
-    if (typeof params.rev !== 'string' || params.rev !== menu.rev) {
-      throw haError(ERROR_CODES.STALE_MENU, { message: 'the watch menu is not the menu of the Side Service' })
+  // The integration answer of MENU and of the Test: api and api_min against
+  // the app (DESIGN.md 8.6).
+  function checkApi(ans) {
+    if (typeof ans.api === 'number' && ans.api < APP_API_MIN) {
+      throw haError(ERROR_CODES.UPDATE_INTEGRATION, { api: ans.api, api_min: ans.api_min })
+    }
+    if (typeof ans.api_min === 'number' && ans.api_min > APP_API) {
+      throw haError(ERROR_CODES.UPDATE_APP, { api: ans.api, api_min: ans.api_min })
     }
   }
 
-  // CALL: the item at path in the menu of the Side Service, its service from
-  // menu.json (actions.js), then the state of the item read again.
-  // The watch sends the path and the menu revision, never a service name.
-  async function call(ha, req, start) {
-    const params = paramsOf(req)
-    const path = typeof params.path === 'string' ? params.path : ''
-    const menu = lastMenu || (await loadMenu(ha))
-    checkRev(menu, params)
-    const node = findItem(menu, path)
-    const target = serviceOf(node)
-    if (!target) {
-      throw haError(ERROR_CODES.BAD_ITEM, { message: 'no action at path "' + path + '"' })
+  function menuAnswer(ans, settings) {
+    if (!ans || !Array.isArray(ans.items)) throw haError(ERROR_CODES.BAD_MENU, { message: 'no items' })
+    checkApi(ans)
+    const out = Object.assign({}, ans)
+    out.items = ans.items.map(itemWithGlyphs)
+    out.chips = chipsWithGlyphs(ans.chips)
+    out.phone = phoneBlock(settings)
+    return out
+  }
+
+  function statesAnswer(ans, settings) {
+    if (!ans || !ans.records || typeof ans.records !== 'object') {
+      throw haError(ERROR_CODES.BAD_MENU, { message: 'no records' })
     }
-    // If the menu GET (after a restart of the Side Service) took long, the
-    // service is not sent: the watch would show "Bez odpovede" and the door
-    // would open later (messages.js, CALL_SEND_LIMIT_MS).
-    if (clock() - start > CALL_SEND_LIMIT_MS) {
-      throw haError(ERROR_CODES.TIMEOUT, { message: 'too late to send the service' })
+    return {
+      rev: ans.rev,
+      chips: chipsWithGlyphs(ans.chips),
+      card: ans.card && typeof ans.card === 'object' ? ans.card : {},
+      records: recordsWithGlyphs(ans.records),
+      phone: phoneBlock(settings)
     }
-    await ha.callService(target.domain, target.service, target.data)
-    // The call is done. A failed read does not make it an error: an error
-    // would make the operator tap again (and open the door again). For the
-    // same reason the read ends in time for the answer to reach the watch
-    // before its CALL timer ends; with no time left, there is no read.
-    // A toggle with params.on (the state that the watch shows) is read again
-    // until its state is not params.on (messages.js TOGGLE_POLL_MS).
-    let item = null
-    const until = start + CALL_TIMEOUT_MS - CALL_ANSWER_MARGIN_MS
-    const was = node.type === 'toggle' && typeof params.on === 'boolean' ? params.on : null
-    const settleEnd = Math.min(until, clock() + TOGGLE_SETTLE_MS)
+  }
+
+  function callAnswer(ans) {
+    const out = { ok: ans && ans.ok === true, item: ans && ans.item ? withGlyph(ans.item) : null }
+    if (ans && ans.pending === true) out.pending = true
+    return out
+  }
+
+  // The body of POST /call: the fields of the watch, and budget_ms.
+  function callBody(params, start) {
+    const body = {}
+    for (const f of CALL_FIELDS) {
+      if (params[f] !== undefined && params[f] !== null) body[f] = params[f]
+    }
+    body.budget_ms = callBudgetMs(start, clock())
+    return body
+  }
+
+  async function fromDemo(method, params, settings) {
+    if (!demo) demo = createDemo({ now: clock })
+    if (method === METHODS.MENU) return menuAnswer(demo.menu(), settings)
+    if (method === METHODS.STATES) return statesAnswer(demo.states(params.rev), settings)
+    if (method === METHODS.HISTORY) return demo.history(params.id)
+    // CALL: the demo state changes at once; the answer comes after DEMO_CALL_MS.
+    let ans
+    let err = null
     try {
-      const { template } = buildStateTemplate(menu, [path])
-      while (template && until > clock()) {
-        const states = decorateStates(menu, await ha.renderStates(template, until))
-        item = Object.prototype.hasOwnProperty.call(states, path) ? states[path] : null
-        if (was === null || !item || item.on !== was) break
-        if (clock() + TOGGLE_POLL_MS >= settleEnd) break
-        await sleep(TOGGLE_POLL_MS)
+      ans = demo.call(params)
+    } catch (e) {
+      err = e
+    }
+    await sleep(DEMO_CALL_MS)
+    if (err) throw err
+    return callAnswer(ans)
+  }
+
+  async function fromHa(method, params, settings, ctx, start) {
+    return withClient(settings, ctx, async (ha) => {
+      if (method === METHODS.MENU) {
+        const ans = await ha.menu()
+        support.integration = { integration: ans.integration, api: ans.api, api_min: ans.api_min }
+        return menuAnswer(ans, settings)
       }
-    } catch (err) {
-      // a later read failed: keep the item of the last good read
-    }
-    return { ok: true, item: item }
+      if (method === METHODS.STATES) return statesAnswer(await ha.states(params.rev), settings)
+      if (method === METHODS.HISTORY) return ha.history(params.id)
+      // CALL. The Side Service does not start the POST later than
+      // CALL_SEND_LIMIT_MS after the request came (messages.js).
+      if (clock() - start > CALL_SEND_LIMIT_MS) {
+        throw haError(ERROR_CODES.TIMEOUT, { message: 'too late to send the call' })
+      }
+      return callAnswer(await ha.call(callBody(params, start)))
+    })
   }
 
-  // Returns a Promise with the answer data. Rejects with a plain error object
-  // or with a thrown value (the caller converts it with toPlainError).
+  // Returns a Promise with the answer data. Rejects with a plain error
+  // object that has demo (the demo setting now).
   async function handle(req) {
-    const method = req && req.method
     const start = clock()
-    if (method === METHODS.CALL) {
-      return withClient((ha) => call(ha, req, start))
-    }
-    if (method === METHODS.MENU) {
-      return withClient((ha) => menuAnswer(ha))
-    }
-    if (method === METHODS.STATES) {
-      return withClient(async (ha) => {
-        const menu = lastMenu || (await loadMenu(ha))
-        // States of another menu.json would show on the wrong rows.
-        checkRev(menu, paramsOf(req))
-        return { states: await loadStates(ha, menu) }
-      })
-    }
-    throw haError(ERROR_CODES.UNKNOWN_METHOD, { message: 'unknown method ' + String(method) })
-  }
-
-  // MENU: the menu, and its states in one template request.
-  async function menuAnswer(ha) {
-    const menu = await loadMenu(ha)
-    // The menu is useful without states: a failed template does not hide
-    // the rows. The watch shows the error and the rows with no state.
+    const method = req && req.method
+    const params = paramsOf(req)
+    if (params.ctx && typeof params.ctx === 'object') lastCtx = params.ctx
+    let settings = null
     try {
-      const states = await loadStates(ha, menu)
-      return toWatchMenu(menu, states)
+      if (method === METHODS.DEMO) {
+        write(SETTINGS_KEYS.demo, params.on === true ? '1' : '0')
+        return { ok: true }
+      }
+      if (!METHODS[method]) {
+        throw haError(ERROR_CODES.UNKNOWN_METHOD, { message: 'unknown method ' + String(method) })
+      }
+      settings = settingsNow()
+      if (settings.demo) return await fromDemo(method, params, settings)
+      const bad = settingsError(settings)
+      if (bad) throw haError(bad)
+      return await fromHa(method, params, settings, params.ctx, start)
     } catch (err) {
-      const answer = toWatchMenu(menu, null)
-      answer.error = toPlainError(err)
-      return answer
+      const e = toPlainError(err)
+      e.demo = settings ? !!settings.demo : readSettings(getItem).demo
+      // A failed request writes the support text. An error of the demo
+      // does not: no request went to HA.
+      if (!settings || !settings.demo) {
+        support.lastError = { code: e.code }
+        if (typeof e.status === 'number') support.lastError.status = e.status
+        writeSupport()
+      }
+      throw e
     }
   }
 
-  // The Test button of the Settings App (settings-test.js). It reads the
-  // menu again, also for the next STATES.
-  function test() {
-    return withClient((ha) =>
-      runSettingsTest({
-        getMenu: () => loadMenu(ha),
-        renderStates: (template) => ha.renderStates(template)
-      })
-    )
+  // The Test button of the Settings App (settings-test.js). Writes the
+  // support text too.
+  async function test() {
+    const settings = settingsNow()
+    const result = await runSettingsTest(settings, (base) => client(settings, lastCtx, base))
+    if (result.info) {
+      support.integration = { integration: result.info.integration, api: result.info.api, api_min: result.info.api_min }
+    }
+    support.test = testSummary(result)
+    if (result.last && !result.last.ok) {
+      support.lastError = { code: result.last.code }
+      if (typeof result.last.status === 'number') support.lastError.status = result.last.status
+    }
+    writeSupport()
+    return result
   }
 
   return { handle: handle, test: test }

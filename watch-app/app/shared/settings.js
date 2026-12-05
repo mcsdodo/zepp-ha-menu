@@ -1,71 +1,143 @@
-// Settings of HA Menu, stored in settingsStorage on the phone.
-// The Settings App writes them and the Side Service reads them.
-// Each value is a plain string: the Settings App calls setItem itself,
-// so the format does not depend on the settingsKey prop of the UI.
+// Settings of HA Menu, stored in settingsStorage on the phone
+// (SPEC.md, "Settings (phone)"; ha-integration/DESIGN.md 8.3).
+// The Settings App writes them and the Side Service reads them at each
+// request. Each value is a plain string: the Settings App calls setItem
+// itself, so the format does not depend on the settingsKey prop of the UI.
+// No @zos imports here.
+
+import { ERROR_CODES } from './errors.js'
+import { isValidAddress } from './url.js'
 
 export const SETTINGS_KEYS = {
   haUrl: 'haUrl',
   haUrl2: 'haUrl2',
   token: 'token',
-  menuPath: 'menuPath',
-  // The Test button (shared/settings-test.js): the Settings App writes a new
-  // id to testRequest; the Side Service writes testResult (JSON { id, ok, text }).
+  // Options: '1' on, '0' (or no value) off.
+  demo: 'demo',
+  haptics: 'haptics',
+  screenOn: 'screenOn',
+  // Reset cache: the Settings App writes a new id. The Side Service sends it
+  // to the watch in phone.reset; the watch clears its cache for a new id.
+  resetCache: 'resetCache',
+  // The Test button (settings-test.js): the Settings App writes a new id to
+  // testRequest; the Side Service writes testResult (JSON, settings-test.js).
   testRequest: 'testRequest',
-  testResult: 'testResult'
+  testResult: 'testResult',
+  // Written by the Side Service (support.js). The user copies it by hand.
+  supportText: 'supportText'
 }
 
-// Defaults: SPEC.md, table "Settings (phone)".
+// All addresses and the token start empty (DESIGN.md 8.3, E2).
 export const SETTINGS_DEFAULTS = {
-  haUrl: 'https://homeassistant.example.com',
+  haUrl: '',
   haUrl2: '',
   token: '',
-  menuPath: '/local/garmin/menu.json'
+  demo: '0',
+  haptics: '0',
+  screenOn: '0'
 }
 
+// The placeholder of the first address.
+export const ADDRESS_PLACEHOLDER = 'https://homeassistant.local:8123'
+
 function asText(value) {
-  if (value === undefined || value === null) return null
+  if (value === undefined || value === null) return ''
   return String(value).trim()
 }
 
-// getItem: (key) => string | null | undefined
-// An empty HA address or menu address falls back to the default.
-// The second HA address and the token can be empty.
+function asFlag(value) {
+  const t = asText(value)
+  return t === '1' || t === 'true'
+}
+
+// getItem: (key) => string | null | undefined. Returns
+// { haUrl, haUrl2, token, demo, haptics, screenOn, reset }
+// (strings, 3 booleans, and the reset id or '').
 export function readSettings(getItem) {
-  const out = {}
-  for (const name of ['haUrl', 'haUrl2', 'token', 'menuPath']) {
-    const value = asText(getItem(SETTINGS_KEYS[name]))
-    if (value === null || (value === '' && SETTINGS_DEFAULTS[name] !== '')) {
-      out[name] = SETTINGS_DEFAULTS[name]
-    } else {
-      out[name] = value
+  const get = (name) => {
+    try {
+      return getItem(SETTINGS_KEYS[name])
+    } catch (e) {
+      return null
     }
   }
+  return {
+    haUrl: asText(get('haUrl')),
+    haUrl2: asText(get('haUrl2')),
+    token: asText(get('token')),
+    demo: asFlag(get('demo')),
+    haptics: asFlag(get('haptics')),
+    screenOn: asFlag(get('screenOn')),
+    reset: asText(get('resetCache'))
+  }
+}
+
+// The character check of the token: a JWT, 3 parts (DESIGN.md 8.3).
+export const TOKEN_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
+
+export function tokenLooksValid(token) {
+  return TOKEN_PATTERN.test(asText(token))
+}
+
+// The setup error of the settings, or null (DESIGN.md 8.2). These send
+// nothing to HA. An address that is set must be valid, also the second one.
+export function settingsError(settings) {
+  if (!settings.haUrl && !settings.haUrl2) return ERROR_CODES.NOT_SET_UP
+  if (!settings.token) return ERROR_CODES.NOT_SET_UP
+  for (const a of [settings.haUrl, settings.haUrl2]) {
+    if (a && !isValidAddress(a)) return ERROR_CODES.BAD_ADDRESS
+  }
+  if (!tokenLooksValid(settings.token)) return ERROR_CODES.BAD_TOKEN
+  return null
+}
+
+// The phone block of a MENU and STATES answer (DESIGN.md 8.1).
+export function phoneBlock(settings) {
+  return {
+    demo: !!settings.demo,
+    haptics: !!settings.haptics,
+    screen_on: !!settings.screenOn,
+    reset: settings.reset || ''
+  }
+}
+
+// The writes of the Settings App when the first address changes to value:
+// [[key, value], ...]. A new non-empty address turns the demo off
+// (DESIGN.md 8.3, critique I2).
+export function addressWrites(key, oldValue, value) {
+  const v = asText(value)
+  const out = [[SETTINGS_KEYS[key], v]]
+  if (v !== '' && v !== asText(oldValue)) out.push([SETTINGS_KEYS.demo, '0'])
   return out
 }
 
-// The token in the Settings App (screens.json "settings": "eyJhbGciOi...
-// (skrytý)"). The TextInput of the Settings App has no password prop
-// (zeppos-docs textinput.mdx), so the page never puts the token into the
-// field value: the value is '' and the placeholder shows the first
-// TOKEN_SHOWN characters and "... (skrytý)".
+// The token in the Settings App. The TextInput of the Settings App has no
+// password prop (zeppos-docs textinput.mdx), so the page never puts the
+// token into the field value: the value is '' and the placeholder shows the
+// first TOKEN_SHOWN characters and the text of the key tokenHidden.
 export const TOKEN_SHOWN = 10
-export const TOKEN_HIDDEN = '... (skrytý)'
 
 // The placeholder of the token field: the hidden token, or emptyText when
-// no token is set.
-export function tokenPlaceholder(token, emptyText) {
+// no token is set. hiddenText: "... (hidden)" in the language of the phone.
+export function tokenPlaceholder(token, emptyText, hiddenText) {
   const t = asText(token)
   if (!t) return emptyText
-  return t.slice(0, TOKEN_SHOWN) + TOKEN_HIDDEN
+  return t.slice(0, TOKEN_SHOWN) + hiddenText
 }
 
 // The new token from the text of the token field, or null for no change.
 // An empty text does not clear the token: the field starts empty, so an
-// empty text means "not edited". A text that ends with TOKEN_HIDDEN is the
+// empty text means "not edited". A text that ends with "... (word)" is the
 // placeholder copied into the field, not a token.
 export function tokenFromInput(value) {
   const t = asText(value)
   if (!t) return null
-  if (t.slice(-TOKEN_HIDDEN.length) === TOKEN_HIDDEN) return null
+  if (/\.\.\. \([^()]*\)$/.test(t)) return null
   return t
+}
+
+// A new id for a button (Test, Reset cache). A new value on each press, so
+// that the storage change fires also when the button is pressed twice.
+export function newButtonId(now, rand) {
+  return String(now) + '-' + String(Math.floor(rand * 1e6))
 }

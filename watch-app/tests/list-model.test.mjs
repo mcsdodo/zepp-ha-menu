@@ -1,144 +1,186 @@
+// shared/list-model.js: the rows of the 8 types (DESIGN.md 8.5), records,
+// visible, the group count, chips, and the record replace rule of 8.1.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 
-import { buildScreen, applyStates, screenShape, rowFor, ROW_KINDS } from '../app/shared/list-model.js'
-import { parseMenu, toWatchMenu } from '../app/shared/menu.js'
-import { decorateStates, parseStateResult } from '../app/shared/states.js'
-import { FIXTURE_MENU } from './mock_ha.mjs'
-import { MDI_GLYPHS as G } from '../app/shared/mdi-glyphs.js'
+import {
+  rowFor,
+  buildScreen,
+  applyStates,
+  applyRecord,
+  chipsOf,
+  groupCount,
+  findItem,
+  findParent,
+  itemPageOf,
+  screenShape,
+  STATIC_FIELDS
+} from '../app/shared/list-model.js'
+import { DEFAULT_GLYPH } from '../app/shared/assets.js'
+import { MDI_GLYPHS } from '../app/shared/mdi-glyphs.js'
+import { itemWithGlyphs, chipsWithGlyphs } from '../app/shared/icons.js'
+import { tEn, tSk } from './po.mjs'
+import * as fx from './fixtures/answers.mjs'
 
-const menu = parseMenu(readFileSync(FIXTURE_MENU, 'utf8'))
-// The sample states of spec/screens.json: garage closed, car locked,
-// 2 of 5 lights on (fairy lights, left wall).
-const states = decorateStates(
-  menu,
-  parseStateResult(
-    '{"0": "\\ud83d\\udd12 zatvoren\\u00e1", "1": "\\ud83d\\udd12 zamknut\\u00e9", "4/0": "on", "4/1": "off", "4/2": "on", "4/3": "off", "4/4": "off"}'
+// The MENU answer as the Side Service gives it (with glyph).
+function menu() {
+  const m = fx.menu()
+  m.items = m.items.map(itemWithGlyphs)
+  m.chips = chipsWithGlyphs(m.chips)
+  m.phone = { demo: false, haptics: false, screen_on: false, reset: '' }
+  return m
+}
+
+test('the home screen of the DESIGN.md 7.7 example (English)', () => {
+  const s = buildScreen(menu(), '', tEn)
+  assert.equal(s.title, 'Home')
+  const rows = Object.fromEntries(s.rows.map((r) => [r.id, r]))
+  assert.deepEqual(
+    s.rows.map((r) => [r.id, r.kind, r.sub, r.tone, r.right, r.action]),
+    [
+      ['k3f9aa', 'item', 'closed', 'ok', 'chev', 'screen'],
+      ['m2x1bb', 'item', 'locked', 'ok', 'toggle-on', 'call'],
+      ['q8w2cc', 'item', 'tap 2x', 'muted', 'none', 'call'],
+      ['s4t1dd', 'item', '15.6 °C', 'muted', 'chev', 'screen'],
+      ['b8c2ee', 'item', '100 %', 'muted', 'chev', 'screen'],
+      ['x7y8ff', 'item', 'ridiculous_speed', 'muted', 'chev', 'screen'],
+      ['a9l1gg', 'item', 'disarmed', 'muted', 'none', 'call'],
+      ['g5h7hh', 'group', '1 of 1 on', 'on', 'chev', 'open'],
+      ['m5u5mm', 'item', '', 'muted', 'chev', 'app']
+    ]
   )
-)
-const watchMenu = toWatchMenu(menu, states)
-
-const pick = (r) => [r.icon, r.name, r.sub, r.tone, r.lead, r.right]
-
-test('home screen: the rows of screens.json "home"', () => {
-  const screen = buildScreen(watchMenu, '')
-  assert.equal(screen.title, 'Home')
-  assert.deepEqual(screen.rows.map(pick), [
-    ['garage', 'Garáž', 'zatvorená', 'ok', 'lock', 'none'],
-    ['car', 'Auto', 'zamknuté', 'ok', 'lock', 'none'],
-    ['door', 'Front door', 'ťukni 2x', 'muted', '', 'none'],
-    ['television', 'TV', 'ťukni', 'muted', '', 'none'],
-    ['lightbulb', 'Kids room', '2 z 5 zapnuté', 'on', '', 'chev']
-  ])
-  assert.deepEqual(screen.rows.map((r) => r.kind), ['item', 'item', 'item', 'item', 'group'])
-  assert.deepEqual(screen.rows.map((r) => r.iconTone), ['ok', 'ok', 'plain', 'plain', 'on'])
-  assert.deepEqual(screen.rows.map((r) => r.glyph), [G.garage, G.car, G.door, G.television, G.lightbulb])
+  assert.equal(rows.m2x1bb.lead, 'lock')
+  assert.equal(rows.m2x1bb.confirm, 'Unlock?')
+  assert.equal(rows.m2x1bb.exit, true)
+  assert.equal(rows.m2x1bb.on, true)
+  assert.equal(rows.a9l1gg.pin, true)
+  assert.equal(rows.k3f9aa.glyph, MDI_GLYPHS.garage)
+  assert.equal(rows.k3f9aa.iconTone, 'ok')
+  assert.equal(rows.m5u5mm.rightSlot, true)
 })
 
-test('group screen: the rows of screens.json "group"', () => {
-  const screen = buildScreen(watchMenu, '4')
-  assert.equal(screen.title, 'Kids room')
-  assert.deepEqual(screen.rows.map(pick), [
-    ['lightbulb', 'fairy lights', 'zapnuté', 'on', '', 'toggle-on'],
-    ['lightbulb', 'left door', 'vypnuté', 'muted', '', 'toggle-off'],
-    ['lightbulb', 'left wall', 'zapnuté', 'on', '', 'toggle-on'],
-    ['lightbulb', 'right door', 'vypnuté', 'muted', '', 'toggle-off'],
-    ['lightbulb', 'right wall', 'vypnuté', 'muted', '', 'toggle-off']
-  ])
-  assert.equal(screen.rows[4].path, '4/4')
-  assert.equal(buildScreen(watchMenu, '3'), null, 'a non-group path has no screen')
-  assert.equal(buildScreen(watchMenu, '9'), null)
-  assert.equal(buildScreen(null, ''), null)
+test('Slovak texts: the raw states and the group count', () => {
+  const s = buildScreen(menu(), '', tSk)
+  const rows = Object.fromEntries(s.rows.map((r) => [r.id, r]))
+  assert.equal(rows.k3f9aa.sub, 'zatvorené')
+  assert.equal(rows.m2x1bb.sub, 'zamknuté')
+  assert.equal(rows.q8w2cc.sub, 'ťukni 2x')
+  assert.equal(rows.g5h7hh.sub, '1 z 1 zapnuté')
 })
 
-test('no states yet: empty state lines, no group count, no toggle pill', () => {
-  const noStates = toWatchMenu(menu, null)
-  const screen = buildScreen(noStates, '')
-  assert.deepEqual(screen.rows.map((r) => [r.sub, r.tone]), [
-    ['', 'muted'],
-    ['', 'muted'],
-    ['ťukni 2x', 'muted'],
-    ['ťukni', 'muted'],
-    ['', 'muted']
-  ])
-  const group = buildScreen(noStates, '4')
-  assert.deepEqual(group.rows.map((r) => [r.sub, r.right, r.rightSlot]), Array(5).fill(['', 'none', true]))
-  // A group with only some states known counts the known "on" states.
-  const some = applyStates(noStates, { '4/0': { state: 'on', on: true } })
-  assert.equal(buildScreen(some, '').rows[4].sub, '1 z 5 zapnuté')
+test('the group screen: a row with visible: false is not drawn', () => {
+  const s = buildScreen(menu(), 'g5h7hh', tEn)
+  assert.equal(s.title, 'Kitchen')
+  assert.deepEqual(s.rows.map((r) => r.id), ['a1z9ii'])
+  assert.equal(buildScreen(menu(), 'nope00', tEn), null)
+  assert.equal(buildScreen(menu(), 'k3f9aa', tEn), null, 'not a group')
 })
 
-test('open lock is red, pause is grey; other toggle states', () => {
-  assert.deepEqual(pick(rowFor({ path: '0', name: 'G', type: 'template', icon: 'garage', state: 'otvorená', color: 'bad', lead: 'lock-open' })),
-    ['garage', 'G', 'otvorená', 'bad', 'lock-open', 'none'])
-  assert.equal(rowFor({ type: 'template', icon: 'garage', state: 'opening', color: 'muted', lead: 'pause' }).iconTone, 'plain')
-  assert.equal(rowFor({ type: 'template', color: 'pink' }).tone, 'muted', 'unknown color falls back to grey')
-  assert.deepEqual(pick(rowFor({ name: 'x', type: 'toggle', icon: 'bulb', state: 'unavailable', on: false })),
-    ['bulb', 'x', 'nedostupné', 'muted', '', 'toggle-off'])
-  assert.deepEqual(pick(rowFor({ name: 'x', type: 'toggle', icon: 'bulb', state: 'unknown', on: false })),
-    ['bulb', 'x', 'unknown', 'muted', '', 'toggle-off'])
+test('a new record without visible shows a row that was hidden', () => {
+  const m = applyStates(menu(), { records: { a4z9ll: { state: '', raw: '', color: 'muted', mark: '', icon: 'window-shutter' } } })
+  assert.deepEqual(buildScreen(m, 'g5h7hh', tEn).rows.map((r) => r.id), ['a1z9ii', 'a4z9ll'])
+  const back = applyStates(m, { records: { a4z9ll: { visible: false, icon: 'window-shutter' } } })
+  assert.deepEqual(buildScreen(back, 'g5h7hh', tEn).rows.map((r) => r.id), ['a1z9ii'])
 })
 
-test('an unsupported item is a grey row with "nepodporované"', () => {
-  const screen = buildScreen({ title: 't', items: [{ path: '0', name: 'x', type: 'numeric', icon: 'dot' }] }, '')
-  const r = screen.rows[0]
-  assert.equal(r.kind, ROW_KINDS.unsupported)
-  assert.equal(r.sub, 'nepodporované')
-  assert.equal(r.nameTone, 'muted')
-  assert.equal(r.right, 'none')
+test('a record replaces the old record whole and keeps the static fields', () => {
+  const m = applyStates(menu(), {
+    records: { m2x1bb: { state: '', raw: 'unlocked', color: 'bad', mark: 'lock-open', icon: 'door', on: false, confirm: '' } }
+  })
+  const door = findItem(m, 'm2x1bb')
+  assert.equal(door.exit, true)
+  assert.equal(door.arev, 'a1b2c3d4')
+  assert.equal(door.name, 'Front door')
+  assert.equal(door.on, false)
+  assert.equal(door.glyph, undefined, 'the old glyph is gone: the record had none')
+  for (const f of STATIC_FIELDS) if (f in fx.menu().items[1]) assert.ok(f in door, f)
+  // a field that is not in the new record is gone
+  const locked = applyRecord(menu(), 'a9l1gg', { state: '', raw: 'disarmed', color: 'muted', mark: '', icon: 'shield-home', pin: true, pin_locked: 60 })
+  assert.equal(findItem(locked, 'a9l1gg').pin_locked, 60)
+  const free = applyRecord(locked, 'a9l1gg', { state: '', raw: 'disarmed', color: 'muted', mark: '', icon: 'shield-home', pin: true })
+  assert.equal('pin_locked' in findItem(free, 'a9l1gg'), false)
 })
 
-test('a group with no toggles has no state line', () => {
-  const r = rowFor({ path: '0', name: 'g', type: 'group', icon: 'dot', items: [{ path: '0/0', type: 'tap' }] })
-  assert.deepEqual([r.sub, r.tone, r.right], ['', 'muted', 'chev'])
+test('applyStates: chips, card title and phone; skip; the input is not changed', () => {
+  const m0 = menu()
+  const s = fx.states()
+  s.phone = { demo: false, haptics: true, screen_on: false, reset: '' }
+  s.records.m2x1bb = { state: '', raw: 'unlocked', color: 'bad', mark: '', icon: 'door', on: false }
+  const m = applyStates(m0, s, ['m2x1bb'])
+  assert.equal(m.chips[0].text, '1 on')
+  assert.deepEqual(m.card, { tiles: ['k3f9aa', 'm2x1bb', 'q8w2cc'], title: 'Alarm disarmed' })
+  assert.equal(m.phone.haptics, true)
+  assert.equal(findItem(m, 'm2x1bb').on, true, 'skipped: a newer CALL answer wins')
+  assert.equal(findItem(m0, 'k3f9aa').position, null)
+  assert.equal(m0.chips[0].text, '5 on')
 })
 
-test('applyStates: a STATES answer updates the rows and the group count, the input stays', () => {
-  const before = toWatchMenu(menu, states)
-  const after = applyStates(before, { '4/1': { state: 'on', on: true }, 0: { state: 'otvorená', color: 'bad', lead: 'lock-open' } })
-  assert.equal(buildScreen(after, '').rows[4].sub, '3 z 5 zapnuté')
-  assert.equal(buildScreen(after, '').rows[0].lead, 'lock-open')
-  assert.equal(buildScreen(before, '').rows[4].sub, '2 z 5 zapnuté', 'the input is not changed')
-  assert.equal(applyStates(null, {}), null)
+test('the group count: the toggle children with no visible: false, and its update after a CALL answer of a child', () => {
+  const m = menu()
+  assert.deepEqual(groupCount(findItem(m, 'g5h7hh')), { on: 1, all: 1 })
+  const off = applyRecord(m, 'a1z9ii', { state: '', raw: 'off', color: 'muted', mark: '', icon: 'lightbulb', on: false, confirm: '' })
+  const r = rowFor(findItem(off, 'g5h7hh'), tEn)
+  assert.equal(r.sub, '0 of 1 on')
+  assert.equal(r.tone, 'muted', 'count: true takes the tone from the count')
+  const hidden = applyRecord(m, 'a1z9ii', { visible: false, icon: 'lightbulb' })
+  assert.equal(rowFor(findItem(hidden, 'g5h7hh'), tEn).sub, '', 'no toggle child: no state line')
 })
 
-test('screenShape: the states do not change the shape (rows update in place)', () => {
-  assert.equal(screenShape(buildScreen(toWatchMenu(menu, null), '4')), screenShape(buildScreen(watchMenu, '4')))
-  assert.deepEqual(buildScreen(watchMenu, '').rows.map((r) => r.rightSlot), [false, false, false, false, true])
+test('a group without count uses the record color; a group state wins', () => {
+  const g = Object.assign(findItem(menu(), 'g5h7hh'), { count: undefined, color: 'bad', state: 'All off' })
+  const r = rowFor(g, tEn)
+  assert.equal(r.sub, 'All off')
+  assert.equal(r.tone, 'bad')
 })
 
-test('screenShape: same paths and kinds give the same shape', () => {
-  const a = buildScreen(toWatchMenu(menu, null), '')
-  const b = buildScreen(watchMenu, '')
-  assert.equal(screenShape(a), screenShape(b))
-  assert.notEqual(screenShape(a), screenShape(buildScreen(watchMenu, '4')))
+test('template error, unknown type, a toggle with no on, no glyph', () => {
+  const err = rowFor({ id: 'e1e1e1', type: 'info', name: 'X', state: '', raw: '', color: 'bad', mark: 'lock', icon: 'gauge', error: 'template' }, tEn)
+  assert.equal(err.sub, 'template error')
+  assert.equal(err.tone, 'muted')
+  assert.equal(err.lead, '')
+  const unk = rowFor({ id: 'u1u1u1', type: 'camera', name: 'Cam' }, tSk)
+  assert.equal(unk.kind, 'unsupported')
+  assert.equal(unk.sub, 'nepodporované')
+  assert.equal(unk.action, 'none')
+  const t = rowFor({ id: 't1t1t1', type: 'toggle', name: 'T', raw: 'unavailable', state: '', color: 'muted', mark: '', icon: 'nope' }, tEn)
+  assert.equal(t.right, 'none')
+  assert.equal(t.on, null)
+  assert.equal(t.sub, 'unavailable')
+  assert.equal(t.glyph, DEFAULT_GLYPH)
+  const raw = rowFor({ id: 't2t2t2', type: 'info', name: 'I', raw: 'heat_cool', state: '' }, tEn)
+  assert.equal(raw.sub, 'heat_cool', 'an unknown raw state shows as it is')
+})
+
+test('an action row with a state shows the state, also with a confirm', () => {
+  const r = rowFor({ id: 'a0a0a0', type: 'action', name: 'PC', state: 'running', confirm: 'Sleep?', color: 'ok', mark: '', icon: 'play' }, tEn)
+  assert.equal(r.sub, 'running')
+  assert.equal(r.confirm, 'Sleep?')
+})
+
+test('chipsOf: up to 3, text cut to 12, no empty chip', () => {
+  const m = menu()
+  m.chips = [
+    { id: 'c1', icon: 'x', text: 'a very long chip text', color: 'on' },
+    { id: 'c2', icon: 'x', text: '', color: 'muted', error: 'template' },
+    { id: 'c3', icon: 'x', text: 'ok', color: 'weird' },
+    { id: 'c4', icon: 'x', text: 'fourth', color: 'ok' }
+  ]
+  const c = chipsOf(m)
+  assert.deepEqual(c.map((x) => x.text), ['a very long ', 'ok'])
+  assert.equal(c[1].tone, 'muted')
+  assert.deepEqual(chipsOf(null), [])
+})
+
+test('findParent, itemPageOf: the card opens the app on an item', () => {
+  const m = menu()
+  assert.equal(findParent(m, 'a1z9ii').id, 'g5h7hh')
+  assert.equal(findParent(m, 'k3f9aa'), null)
+  assert.deepEqual(itemPageOf(m, 'k3f9aa'), { url: 'page/home/index.page', params: '{"focus":"k3f9aa"}' })
+  assert.deepEqual(itemPageOf(m, 'a1z9ii'), { url: 'page/group/index.page', params: '{"id":"g5h7hh","focus":"a1z9ii"}' })
+})
+
+test('screenShape: ids, kinds and right slots', () => {
+  const s = buildScreen(menu(), 'g5h7hh', tEn)
+  assert.equal(screenShape(s), 'a1z9ii:item:r')
   assert.equal(screenShape(null), '')
-})
-
-test('carryStates keeps old states only for the same path, type and name', async () => {
-  const { carryStates } = await import('../app/shared/list-model.js')
-  const old = {
-    title: 'Home',
-    items: [
-      { path: '0', name: 'Garáž', type: 'template', state: 'zatvorená', color: 'ok', lead: 'lock' },
-      { path: '1', name: 'Auto', type: 'template', state: 'zamknuté', color: 'ok', lead: 'lock' },
-      { path: '4', name: 'Svetlá', type: 'group', items: [{ path: '4/0', name: 'A', type: 'toggle', state: 'on', on: true }] }
-    ]
-  }
-  const fresh = {
-    title: 'Home',
-    items: [
-      { path: '0', name: 'Garáž', type: 'template' },
-      { path: '1', name: 'Brána', type: 'template' },
-      { path: '4', name: 'Svetlá', type: 'group', items: [{ path: '4/0', name: 'A', type: 'toggle' }] }
-    ]
-  }
-  const out = carryStates(fresh, old)
-  assert.equal(out.items[0].state, 'zatvorená')
-  assert.equal(out.items[0].lead, 'lock')
-  assert.equal(out.items[1].state, undefined, 'another name: no old state')
-  assert.equal(out.items[2].items[0].on, true)
-  assert.equal(fresh.items[0].state, undefined, 'the input is not changed')
-  assert.deepEqual(carryStates(fresh, null).items[0], { path: '0', name: 'Garáž', type: 'template' })
 })

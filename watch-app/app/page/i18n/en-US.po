@@ -1,0 +1,226 @@
+# HA Menu watch texts (pages and card), English. ha-integration/DESIGN.md 8.9.
+
+msgid "appName"
+msgstr "HA Menu"
+
+msgid "loading"
+msgstr "Loading..."
+
+msgid "unsupported"
+msgstr "not supported"
+
+msgid "phoneUnavailable"
+msgstr "Phone unreachable"
+
+msgid "haUnavailable"
+msgstr "HA unreachable"
+
+msgid "badToken"
+msgstr "Check the token"
+
+msgid "notAllowed"
+msgstr "User not allowed"
+
+msgid "noIntegration"
+msgstr "Install HA Menu in HA"
+
+msgid "updateApp"
+msgstr "Update the app"
+
+msgid "updateIntegration"
+msgstr "Update HA Menu in HA"
+
+msgid "badAddress"
+msgstr "Wrong address"
+
+msgid "noAnswer"
+msgstr "No answer"
+
+msgid "httpError"
+msgstr "Error: HTTP {code}"
+
+msgid "badAnswer"
+msgstr "Bad answer"
+
+msgid "stillRunning"
+msgstr "still running"
+
+msgid "badItem"
+msgstr "Bad item"
+
+msgid "badValue"
+msgstr "Bad value"
+
+msgid "actionFailed"
+msgstr "Action failed"
+
+msgid "menuChanged"
+msgstr "Menu changed"
+
+msgid "error"
+msgstr "Error"
+
+msgid "notSetUp"
+msgstr "Not set up"
+
+msgid "pinWrong"
+msgstr "Wrong PIN, {n} left"
+
+msgid "pinWrongNoCount"
+msgstr "Wrong PIN"
+
+msgid "pinLocked"
+msgstr "Locked for {n} min"
+
+msgid "pinNotSet"
+msgstr "Set the PIN in HA"
+
+msgid "historyNone"
+msgstr "No history"
+
+msgid "tapHint"
+msgstr "tap"
+
+msgid "tapHintConfirm"
+msgstr "tap 2x"
+
+msgid "stateOn"
+msgstr "on"
+
+msgid "stateOff"
+msgstr "off"
+
+msgid "stateUnavailable"
+msgstr "unavailable"
+
+msgid "stateUnknown"
+msgstr "unknown"
+
+msgid "stateLocked"
+msgstr "locked"
+
+msgid "stateUnlocked"
+msgstr "unlocked"
+
+msgid "stateOpen"
+msgstr "open"
+
+msgid "stateClosed"
+msgstr "closed"
+
+msgid "stateOpening"
+msgstr "opening"
+
+msgid "stateClosing"
+msgstr "closing"
+
+msgid "stateJammed"
+msgstr "jammed"
+
+msgid "stateLocking"
+msgstr "locking"
+
+msgid "stateUnlocking"
+msgstr "unlocking"
+
+msgid "tapAgain"
+msgstr "Tap again"
+
+msgid "tapMore"
+msgstr "Tap {n}x more"
+
+msgid "sending"
+msgstr "sending..."
+
+msgid "done"
+msgstr "done"
+
+msgid "sent"
+msgstr "sent"
+
+msgid "unchanged"
+msgstr "unchanged"
+
+msgid "templateError"
+msgstr "template error"
+
+msgid "groupCountOn"
+msgstr "{on} of {all} on"
+
+msgid "groupCount"
+msgstr "{on} of {all}"
+
+msgid "emptyMenu"
+msgstr "The menu is empty"
+
+msgid "ageNow"
+msgstr "just now"
+
+msgid "ageMin"
+msgstr "{n} min ago"
+
+msgid "ageHour"
+msgstr "{n} h ago"
+
+msgid "ageDay"
+msgstr "{n} d ago"
+
+msgid "cardEmpty"
+msgstr "No data yet"
+
+msgid "cardEmptyHint"
+msgstr "Tap to open HA Menu"
+
+msgid "cardMore"
+msgstr "More"
+
+msgid "restartWatch"
+msgstr "Restart the watch"
+
+msgid "retry"
+msgstr "Retry"
+
+msgid "demo"
+msgstr "Demo: nothing is sent"
+
+msgid "cardDemo"
+msgstr "Demo"
+
+msgid "notSetUpHint"
+msgstr "Zepp app: your watch, HA Menu, Settings. Add the HA address and the token."
+
+msgid "tryDemo"
+msgstr "Try the demo"
+
+msgid "pinTitle"
+msgstr "Enter the PIN"
+
+msgid "pinOk"
+msgstr "OK"
+
+msgid "levelUnknown"
+msgstr "--"
+
+msgid "historySpan"
+msgstr "last 6 h"
+
+msgid "historyMin"
+msgstr "min {v}"
+
+msgid "historyMax"
+msgstr "max {v}"
+
+msgid "locked"
+msgstr "locked"
+
+msgid "notAvailable"
+msgstr "not available on this watch"
+
+msgid "open"
+msgstr "Open"
+
+msgid "stop"
+msgstr "Stop"
+
+msgid "close"
+msgstr "Close"

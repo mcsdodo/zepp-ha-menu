@@ -3,27 +3,31 @@
   "app": {
     "appType": "app",
     "version": {
-      "code": 1,
-      "name": "0.1.0"
+      "code": 2,
+      "name": "1.0.0"
     },
     "appId": 1139344,
     "appName": "HA Menu",
     "icon": "icon.png",
     "vender": "homelab",
-    "description": "HA Menu: the Home Assistant menu of menu.json. Private use."
+    "description": "HA Menu: a Home Assistant menu on the watch, with the HA Menu integration."
   },
   "runtime": {
     "apiVersion": {
-      "compatible": "4.0",
-      "target": "4.0",
+      "compatible": "4.2",
+      "target": "4.2",
       "minVersion": "4.2"
     }
   },
   "targets": {
-    "default": {
+    "default.r": {
       "module": {
         "page": {
-          "pages": ["page/home/index.page", "page/group/index.page", "page/action/index.page"]
+          "pages": [
+            "page/home/index.page",
+            "page/group/index.page",
+            "page/action/index.page"
+          ]
         },
         "app-side": {
           "path": "app-side/index"
@@ -46,15 +50,35 @@
       },
       "platforms": [
         {
+          "name": "trex3pro48",
+          "deviceSource": 10551552,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "trex3pro48",
+          "deviceSource": 10551553,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "trex3pro48",
+          "deviceSource": 10551555,
           "st": "r",
           "dw": 480
         }
       ]
     }
   },
-  "permissions": ["data:os.device.info", "device:os.local_storage"],
+  "permissions": [
+    "data:os.device.info",
+    "device:os.local_storage"
+  ],
   "i18n": {
     "en-US": {
+      "appName": "HA Menu"
+    },
+    "sk-SK": {
       "appName": "HA Menu"
     }
   },

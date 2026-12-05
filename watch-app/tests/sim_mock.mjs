@@ -1,67 +1,76 @@
-// A fake Home Assistant for a test of HA Menu in the Zepp OS Simulator.
-// No call goes to the real HA, so a tap in the simulator opens no door.
+// A fake HA Menu integration for a test of HA Menu in the Zepp OS Simulator.
+// No call goes to a real HA, so a tap in the simulator opens no door.
 //
 //   node ha-app/tests/sim_mock.mjs [port] [token]
 //
 // The Side Service of the simulator cannot reach the Windows PC at
 // 127.0.0.1 (seen in the simulator: its fetch hangs, so MENU gets no answer and
-// the watch shows "Bez odpovede" or "Telefón nedostupný"). So listen on the
+// the watch shows "No answer" or "Phone unreachable"). So listen on the
 // LAN address of the VM:
 //   HOST=0.0.0.0 node ha-app/tests/sim_mock.mjs 8123
 // open the port for the Windows PC only (remove the rule after the test):
 //   ufw allow from 192.0.2.10 to any port 8123 proto tcp
 // and set the HA address in the Settings App Simulator to
-// http://192.0.2.20:8123, the token to the one given here (default
-// "sim-token"). Each request is printed, so the VM sees what the Side
-// Service does.
+// http://192.0.2.20:8123, and the token to the one given here (default:
+// the test token of fixtures/answers.mjs). Each request is printed, so the
+// VM sees what the Side Service does.
 //
-// It serves the fixture menu.json, answers POST /api/template with the
-// sample states below (all paths every time), and changes the states on a
-// service call, as HA would. Each call is printed with its time.
+// It answers the 5 endpoints of DESIGN.md 4 from the sample home of
+// app/shared/demo.js (generic names and ids), and changes its states on a
+// call, as the integration would. A refused call gets the status and the
+// code of DESIGN.md 4.6.
 
 import { startMockHa } from './mock_ha.mjs'
+import { createDemo } from '../app/shared/demo.js'
+import { TEST_TOKEN } from './fixtures/answers.mjs'
 
 const port = Number(process.argv[2] || 8123)
-const token = process.argv[3] || 'sim-token'
+const token = process.argv[3] || TEST_TOKEN
 // HOST=0.0.0.0 also listens on the LAN address of the VM.
 const host = process.env.HOST || '127.0.0.1'
 
-const s = {
-  garage: 'closed',
-  car: 'locked',
-  lights: { '4/0': 'on', '4/1': 'off', '4/2': 'on', '4/3': 'off', '4/4': 'off' }
-}
-const LIGHT_PATH = {
-  'light.plug_3': '4/0',
-  'light.kids_room_door_left': '4/1',
-  'light.kids_room_wall_left': '4/2',
-  'light.kids_room_door_right': '4/3',
-  'light.kids_room_wall_right': '4/4'
-}
-
-function render() {
-  const garage =
-    s.garage === 'open' ? '\u{1F513} otvorená' : s.garage === 'closed' ? '\u{1F512} zatvorená' : '⏸️ ' + s.garage
-  const car = s.car === 'locked' ? '\u{1F512} zamknuté' : '\u{1F513} odomknuté'
-  return JSON.stringify({ 0: garage, 1: car, ...s.lights })
+// The integration code of each watch code of demo.js.
+const CODES = {
+  BAD_REQUEST: 'bad_request',
+  BAD_ITEM: 'unknown_item',
+  STALE_MENU: 'stale_item',
+  CONFIRM: 'confirm_required',
+  PIN_WRONG: 'pin_wrong',
+  PIN_LOCKED: 'pin_locked',
+  BAD_VALUE: 'bad_value',
+  NO_HISTORY: 'no_history'
 }
 
-function service(domain, name, data) {
-  const id = data && data.entity_id
-  if (domain === 'cover' && name === 'stop_cover') s.garage = 'stopped'
-  else if (domain === 'script' && name === 'car_lock_toggle') s.car = s.car === 'locked' ? 'unlocked' : 'locked'
-  else if (domain === 'light' && name === 'toggle' && LIGHT_PATH[id]) {
-    const p = LIGHT_PATH[id]
-    s.lights[p] = s.lights[p] === 'on' ? 'off' : 'on'
+const demo = createDemo()
+
+function asAnswer(fn) {
+  try {
+    return { status: 200, body: fn() }
+  } catch (err) {
+    const body = { message: err.code, code: CODES[err.code] || 'bad_request' }
+    for (const f of ['confirm', 'tries_left', 'retry_after_s']) if (err[f] !== undefined) body[f] = err[f]
+    console.log(new Date().toISOString() + ' REFUSED ' + body.code)
+    return { status: err.status || 400, body }
   }
-  console.log(new Date().toISOString() + ' SERVICE ' + domain + '.' + name + ' ' + JSON.stringify(data))
-  return []
 }
 
-const mock = await startMockHa({ port, token, template: render, service, printAll: true, host })
-// SLOW_TV=<ms>: the TV call answers this late (a test of "Bez odpovede").
-if (process.env.SLOW_TV) {
-  mock.override('/api/services/script/tv_mode', { status: 200, body: '[]', delayMs: Number(process.env.SLOW_TV) })
-  console.log('TV call answers after ' + process.env.SLOW_TV + ' ms')
+const mock = await startMockHa({
+  port,
+  token,
+  host,
+  printAll: true,
+  info: () => ({ integration: '1.0.0', api: 1, api_min: 1, rev: demo.menu().rev, allowed: true, user: 'Watch' }),
+  menu: () => demo.menu(),
+  states: (rev) => asAnswer(() => demo.states(rev)),
+  history: (id) => asAnswer(() => demo.history(id)),
+  call: (body) => {
+    console.log(new Date().toISOString() + ' CALL ' + JSON.stringify({ id: body.id, request_id: body.request_id }))
+    return asAnswer(() => demo.call(body))
+  }
+})
+// SLOW_CALL=<ms>: each call answers this late (a test of "No answer").
+if (process.env.SLOW_CALL) {
+  mock.override('/api/ha_menu/call', { status: 200, body: { ok: true, pending: true, item: null }, delayMs: Number(process.env.SLOW_CALL) })
+  console.log('each call answers after ' + process.env.SLOW_CALL + ' ms')
 }
-console.log('fake HA on ' + mock.url + ', token "' + token + '" (a test value, not the HA token)')
+console.log('fake HA Menu on ' + mock.url + ' (a test token, not an HA token)')
