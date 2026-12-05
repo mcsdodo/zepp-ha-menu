@@ -159,8 +159,16 @@ async def test_static_path_and_its_guard(hass: HomeAssistant, entry: MockConfigE
     resp = await client.get("/ha_menu_static/1.0.0/icons.json")
     assert resp.status == 200
     assert "Cache-Control" not in resp.headers  # cache_headers=False
-    # A second registration of the same path raises RuntimeError in aiohttp: caught.
+    # A second registration adds no second resource behind the first.
+    def count() -> int:
+        return sum(r.canonical == panel.STATIC_URL for r in hass.http.app.router.resources())
+
+    before = count()
     await panel.async_register_static_path(hass)
+    assert count() == before
+    with patch.object(hass.http, "async_register_static_paths", side_effect=RuntimeError("frozen")):
+        with patch.object(panel, "STATIC_URL", "/ha_menu_static/test-guard"):
+            await panel.async_register_static_path(hass)  # the RuntimeError guard
     assert (await client.get("/ha_menu_static/1.0.0/icons.json")).status == 200
 
 

@@ -1,10 +1,13 @@
 """The panel registration (DESIGN.md 11.1).
 
 The static path holds the version, so an update gives each panel module
-(also the relative imports) a new URL. It is registered once per HA run;
-a second registration of the same path raises RuntimeError in aiohttp
-("method GET is already registered"), so that error is caught. The panel
-itself is registered on each setup and removed on each unload.
+(also the relative imports) a new URL. It is registered once per HA run,
+with the guard flag of __init__.py. A second registration of a folder path
+does not raise in HA 2026.11.2: it adds a second resource with the same
+path (seen in a test). So async_register_static_path also looks for the
+path in the router first, and it still catches RuntimeError (DESIGN.md
+11.1). The panel itself is registered on each setup and removed on each
+unload.
 """
 
 from __future__ import annotations
@@ -31,6 +34,9 @@ MODULE_URL = f"{STATIC_URL}/{PANEL_ELEMENT}.js"
 
 async def async_register_static_path(hass: HomeAssistant) -> None:
     """Serve frontend/ at /ha_menu_static/<version>. Call once per HA run."""
+    if any(r.canonical == STATIC_URL for r in hass.http.app.router.resources()):
+        _LOGGER.debug("The static path %s is already registered", STATIC_URL)
+        return
     try:
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
