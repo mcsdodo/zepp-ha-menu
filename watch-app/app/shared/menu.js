@@ -1,4 +1,4 @@
-// menu.json in the GarminHomeAssistant format, as the Garmin watch reads it.
+// menu.json in the GarminHomeAssistant schema, the format of the file now.
 // The app does not add fields to the file.
 //
 // Item path: the index of the item in its list. A child adds its index

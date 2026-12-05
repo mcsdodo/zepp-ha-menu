@@ -1,6 +1,6 @@
 # HA Menu -- platform facts
 
-The facts about the T-Rex 3 Pro, Zepp OS, the Zepp phone app, the GarminHomeAssistant menu format and Home Assistant (HA) that the design and the code depend on. The status of each feature is in the spec ([spec/SPEC.md](./spec/SPEC.md)), not here.
+The facts about the T-Rex 3 Pro, Zepp OS, the Zepp phone app, the menu format and Home Assistant (HA) that the design and the code depend on. The status of each feature is in the spec ([spec/SPEC.md](./spec/SPEC.md)), not here.
 
 Each fact has a source label:
 
@@ -22,7 +22,7 @@ Each fact has a source label:
 ## Zepp OS mini app parts
 
 - A Zepp OS mini app has 3 parts (summary, [architecture page](https://docs.zepp.com/docs/guides/architecture/arc/)): the Device App on the watch, the Side Service in the Zepp App on the phone, and the Settings App on the phone. "BLE is used for communication between Device App and Side Service." Only the Side Service has `fetch`.
-- So every HA call goes watch -> BLE -> Zepp App on the phone -> HTTPS -> HA. The phone must be near the watch and must have a network connection (inferred). The Garmin app has the same dependency on the phone (inferred).
+- So every HA call goes watch -> BLE -> Zepp App on the phone -> HTTPS -> HA. The phone must be near the watch and must have a network connection (inferred).
 - Side Service `fetch` supports only `url`, `method`, `headers` and `body` (summary, [fetch](https://docs.zepp.com/docs/reference/side-service-api/fetch/)). ha-zepp sends `Authorization: Bearer <token>` with it, so the header works (read by a fetch agent from `app-side/index.js` of [ha-zepp](https://github.com/ga2mer/ha-zepp)).
 - The Settings App stores its values in `settingsStorage` (summary, [settingsStorage](https://docs.zepp.com/docs/reference/side-service-api/settings-storage/)).
 - `@zeppos/zml` needs API_LEVEL 3.0 or higher (summary).
@@ -74,15 +74,15 @@ AmazHA is a closed-source HA app for Zepp OS. Its [changelog](https://amazha.app
 - `/api/template` needs the token of an HA administrator (summary, from the AmazHA docs).
 - `homeassistant.example.com` resolves only on the home LAN: public DNS (1.1.1.1, 8.8.8.8) has no record for this name (read). So a Side Service `fetch` to it works only while the phone is on the home Wi-Fi (inferred). See [spec/SPEC.md](./spec/SPEC.md), "Open questions".
 
-## The GarminHomeAssistant menu format
+## The menu format
 
-The app reads the GarminHomeAssistant format, because the Garmin watch reads the same file. The idea of a format of its own is in [IDEA_POOL.md](./IDEA_POOL.md).
+`menu.json` uses the schema of the GarminHomeAssistant project, so the app reads that format. No other app needs the file now. The idea of a format of its own is in [IDEA_POOL.md](./IDEA_POOL.md).
 
 Checked against `config.schema.json` and the source of GarminHomeAssistant, commit `5392e4d` (read). The live `menu.json` is valid.
 
-- **`confirm`** can be `true` or a text (schema, read). With `true`, the Garmin watch shows "Sure?" (read), and HA Menu shows "<name>?" (read, probe). For the PC row that is "PC?", not "Sleep the PC?".
-- **Deprecated, but still supported by the Garmin app** (read): the type `template` (now `tap` with `content`, or `info`) and `tap_action.service` (now `tap_action.action`).
-- **New fields**: the schema refuses a new key on an item or at the root, but permits one in `tap_action` (read, validator). The Garmin menu code reads only the keys that it knows, so it probably ignores others (inferred, not tested on the watch).
+- **`confirm`** can be `true` or a text (schema, read). With `true`, HA Menu shows "<name>?" (read, probe). For the PC row that is "PC?", not "Sleep the PC?".
+- **Deprecated in the schema** (read): the type `template` (now `tap` with `content`, or `info`) and `tap_action.service` (now `tap_action.action`).
+- **New fields**: the schema refuses a new key on an item or at the root, but permits one in `tap_action` (read, validator).
 
 What HA Menu does with valid fields that `menu.json` does not use now (read, probe of `parseMenu` and `buildScreen`):
 
@@ -96,8 +96,6 @@ What HA Menu does with valid fields that `menu.json` does not use now (read, pro
 | `tap_action.action` | the call works, but the icon rules read only `service` (the TV row gets a dot) |
 
 So do not move `menu.json` to the new names before the app supports them: 4 rows lose their state text.
-
-Not known: if the Garmin watch still reads the file. HA has a Garmin `mobile_app` device, but its entities show no use (read).
 
 ## Background work and notifications
 

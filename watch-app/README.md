@@ -1,6 +1,6 @@
 # HA Menu -- Home Assistant menu for the Amazfit T-Rex 3 Pro (48mm)
 
-A Zepp OS mini app (`appType: app`). It shows the Home Assistant menu of the Garmin watch and sends the same actions. Both watches read one file: [menu.json](../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json) in `HOME_CONFIG_REPO`.
+A Zepp OS mini app (`appType: app`). It shows a Home Assistant menu and sends its actions. The menu is one file: [menu.json](../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json) in `HOME_CONFIG_REPO`.
 
 **Status:** see the specification artefact (link in [CLAUDE.md](./CLAUDE.md)). Its source is [spec/SPEC.md](./spec/SPEC.md).
 
