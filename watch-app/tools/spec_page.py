@@ -538,7 +538,7 @@ def arch_html():
             node('Phone', 'Zepp App', ['Side Service: all HTTP', 'Settings App: address, token', 'token stays here']) +
             link('HTTPS', 'Bearer token') +
             node('Home Assistant', 'homeassistant.example.com', ['<code>/local/garmin/menu.json</code>', '<code>/api/template</code>', '<code>/api/services/...</code>'], 'ha') +
-            '</div><p class="also">The Garmin watch reads the same <code>menu.json</code> through its own app. One file, two watches.</p>')
+            '</div>')
 
 
 CSS = r"""

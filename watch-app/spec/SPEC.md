@@ -2,13 +2,13 @@
 
 Status: each feature has one status. `planned`: approved, no code yet. `built`: in the code, the tests pass, on the watch, but the operator did not check it yet. `verified`: the operator saw it work on the watch. This file and [screens.json](./screens.json) are the source of truth. [tools/spec_page.py](../tools/spec_page.py) makes the artifact page from them. Do not edit the page by hand.
 
-HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows the Home Assistant (HA) menu of the Garmin watch, and it sends the same HA actions. Both watches read one menu file: `homeassistant/www/garmin/menu.json` in `HOME_CONFIG_REPO` ([menu.json](../../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json)).
+HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows a Home Assistant (HA) menu and sends its HA actions. The menu is one file: `homeassistant/www/garmin/menu.json` in `HOME_CONFIG_REPO` ([menu.json](../../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json)).
 
 <!-- hero -->
 
 ## Goal
 
-- One menu for two watches. A change to `menu.json` changes the Garmin watch and the Amazfit watch.
+- One menu file. A change to `menu.json` changes the app at its next start, with no new install.
 - Each action is fast: open the app, tap once (or twice for a door), see the result. From the shortcut card: one tap more, 2 taps (3 for a door).
 - The state is always visible with its age. The app never shows an old state as if it is new.
 - The look follows the watch face: black background, the accent color of the face (orange by default) for "on" and for focus.
@@ -34,7 +34,7 @@ Each feature that the operator sees has one row here.
 | UC4 | Open the front door, with a confirm step, and see if the door is open or closed | Front door (`template` of the entrance magnet `binary_sensor.front_door_contact`, `confirm`): `script.open_front_door` with `door_id: 1` | "Menu file", screen "Confirm" | built |
 | UC5 | Turn off the TV | TV (`tap`): `script.tv_mode` with `mode: Off` | "Menu file", screen "Result" | built |
 | UC6 | See and switch the 5 lights in the kids' room | Kids room (`group` of `toggle`): `light.toggle` | "Menu file", screen "Group" | built |
-| UC7 | Change the menu for both watches | edit `menu.json`, deploy with `scripts/ha-static.py`: `GET /local/garmin/menu.json` | "Menu file", "Messages" (menu revision) | built |
+| UC7 | Change the menu | edit `menu.json`, deploy with `scripts/ha-static.py`: `GET /local/garmin/menu.json` | "Menu file", "Messages" (menu revision) | built |
 | UC8 | Use the app when the phone has no connection to HA: the cached states with their age, and a red strip with the reason | all: no call | "States and errors", screen "Offline" | built |
 | UC9 | See if the PC runs, and put it to sleep, with a confirm step | PC (`template`, `confirm`): `button.press` on `button.pc_sleep` | "Menu file", screen "Confirm" | built |
 | UC10 | See the result of a tap in its row: "hotovo", or the error | all | "States and errors", screens "Result", "Error in a row" | built |
@@ -54,7 +54,7 @@ Each feature that the operator sees has one row here.
 
 ## Menu file
 
-The app reads the GarminHomeAssistant format, the same file that the Garmin watch reads. It does not add fields to the file. Supported item types: the 4 types that `menu.json` uses.
+The app reads `menu.json` in the format that the file has now (the GarminHomeAssistant schema, [platform.md](../platform.md), "The menu format"). No other app needs the file, so its format can change with a proposal. Supported item types: the 4 types that `menu.json` uses.
 
 | Type | Row shows | Tap |
 |---|---|---|
@@ -103,7 +103,7 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 
 A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a fast way into one item, with the last known state. The card of HA Menu shows on the T-Rex 3 Pro, and its taps work (seen on the watch).
 
-- **Content.** 4 tiles: the first 3 items of `menu.json`, in file order, and a 4th tile "Ďalšie" (more), with "HA Menu" in its top line, that opens the home screen of the app. To change the 3 item tiles, change the order in `menu.json`. This also changes the Garmin menu. An item with no state shows only its icon and its name. A group shows "2 z 5".
+- **Content.** 4 tiles: the first 3 items of `menu.json`, in file order, and a 4th tile "Ďalšie" (more), with "HA Menu" in its top line, that opens the home screen of the app. To change the 3 item tiles, change the order in `menu.json`. An item with no state shows only its icon and its name. A group shows "2 z 5".
 - **Data.** The card draws only from the `localStorage` cache of the app. The card itself sends no message to the phone: the action screen sends the call ("Tap"). The Zepp docs say that cards "cannot display some real-time data through Bluetooth connection". AmazHA says that its card switches a light "without opening the app". Not verified on this watch.
 - **Age.** The age of the states is always in the title line. At 10 min or more, the states are grey.
 - **Tap.** A tap on a tile does the action of the item. The card cannot use Bluetooth, so the tap opens the action screen of the app (screens "Card action, confirm" and "Card action, result"). The action screen sends `CALL` with the `path` and the `rev` of the cache, shows the result, and goes back to the card. ZeppOS-zhue does its card tap the same way (a "quick-toggle" page).
@@ -182,6 +182,6 @@ The app does not vibrate: no buzz for a tap, a result or an error. The row shows
 
 ## Open questions
 
-1. **Away from home.** `homeassistant.example.com` resolves only on the LAN. Is the app for home use only, or do we add a public name (Cloudflare Tunnel) or a phone VPN? How does the Garmin watch reach HA away from home now? Test: a Side Service fetch to the HA address on mobile data, and on the home Wi-Fi. Expected: it works only on the home Wi-Fi.
+1. **Away from home.** `homeassistant.example.com` resolves only on the LAN. Is the app for home use only, or do we add a public name (Cloudflare Tunnel) or a phone VPN? Test: a Side Service fetch to the HA address on mobile data, and on the home Wi-Fi. Expected: it works only on the home Wi-Fi.
 2. **Shortcut button.** Does the watch list a third-party app in Shortcut Buttons? Test: on the watch, open Settings > Preferences > Shortcut Buttons, and look for HA Menu in the list.
 3. **Garage tap.** `menu.json` has only `cover.stop_cover`. Is a cover screen (up, stop, down) wanted, or is stop enough? The cover screen idea is in [IDEA_POOL.md](../IDEA_POOL.md), "Cover screen for the garage".
