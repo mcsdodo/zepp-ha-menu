@@ -177,10 +177,10 @@
         {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
         {"icon": "car", "name": "Auto", "sub": "odomknuté", "tone": "bad"},
         {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
-        {"icon": "home-assistant", "name": "HA Menu", "sub": "ďalšie", "tone": "muted"}
+        {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
       ],
       "text": [
-        "Swipe up on the face to see it. The card shows the first 3 items of `menu.json`: icon, state and name. An open or unlocked item has a red tile. The 4th tile, \"HA Menu\", opens the app.",
+        "Swipe up on the face to see it. The card shows the first 3 items of `menu.json`: icon, state and name. An open or unlocked item has a red tile. The 4th tile, \"Ďalšie\", opens the app.",
         "A tap on a tile does the action of the item, through the action screen (SPEC.md, \"Shortcut card\"). An item needs 2 taps: the tile tap and 1 tap on the action screen. A door or the PC needs 3 taps: the tile tap and 2 taps on the action screen. A tap on a group opens the group screen. A tap on the title opens the home screen.",
         "Sizes are assumed: 400 x 264 px. The watch gives the real width, margin and corner radius (`getAppWidgetSize()`)."
       ]
@@ -196,7 +196,7 @@
         {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
         {"icon": "car", "name": "Auto", "sub": "odomknuté", "tone": "bad"},
         {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
-        {"icon": "home-assistant", "name": "HA Menu", "sub": "ďalšie", "tone": "muted"}
+        {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
       ],
       "text": [
         "You will see this one most often. The card shows the states of the last time the app was open. It does not read HA.",
