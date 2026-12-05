@@ -1487,6 +1487,15 @@ The `ha-*` elements are not a public API for panels, and HA loads them only on d
 
 The live template preview uses the core `render_template` subscription in both cases. The page shows a grey line "Simple fields" when it uses a fallback. `localStorage["ha-menu-simple"] = "1"` forces the fallback (for tests).
 
+**Spike result** (builder 2, on the test HA 2026.11.2 with the frontend `20261028.6`, Chrome through Playwright; a throwaway `panel_custom:` entry with a module in `hass-config/www/`, removed after the spike). Each line is "read": the element was drawn in the custom panel, driven with the mouse and the keyboard, and its `value-changed` detail was logged.
+
+- The load trick of step 1 works: it took about 0.1 s. After it, these are defined: `ha-selector`, `ha-entity-picker`, `ha-code-editor`, `ha-icon-picker`, `ha-icon`, `ha-sortable`, `ha-dialog`, `ha-switch`, `ha-button`, `ha-yaml-editor`, `ha-input`. `ha-textfield` is not defined in this HA version.
+- `ha-selector` passes for all 8 selectors of step 3. Values: `entity` gives the entity id (`"input_boolean.guest_mode"`); `template` gives the text on each key (the editor adds the closing brackets); `area` gives the area id (`"kitchen"`); `number` gives a number (`7`); `boolean` gives `true`; `select` gives the option; `text` gives the text. The `icon` selector gives `"mdi:<name>"`.
+- `action` gives a list of steps. A service step picked in the "Add action" dialog is `[{"action": "light.turn_on", "metadata": {}}]`. The mapping rule above (first element, keys `action`, `target`, `data`; drop `metadata`) fits this shape.
+- `ha-selector` is a controlled element: the page must set `value` again after each `value-changed`. Else the action editor stays empty after a pick.
+- The "Add action" dialog and the action editor show empty labels until the page calls `hass.loadFragmentTranslation("config")`. With that call, all labels show. So `load-ha-elements.js` makes this call.
+- `ha-entity-picker` gives the entity id. `ha-code-editor` (`mode: "jinja2"`) gives the text. `ha-icon-picker` gives `"mdi:<name>"` from the full MDI list, so the icon field stays the `<input list>` of `icons.json` (table above). `ha-switch` fires `change` with `checked`. `ha-button` fires `click`. `ha-dialog` opens with `open = true`, shows `headerTitle`, closes on Escape and fires `closed`. `ha-sortable` (with `handleSelector`) fires `item-moved` with `{oldIndex, newIndex}` after a drag.
+
 ### 11.3 Header
 
 The tabs Menu, Shortcut card, Watches, Settings. The buttons "Import file" and "Export file" (as on the Main board). "Save" and "Discard" show when the draft differs from the saved menu. A save sends `ha_menu/menu/save` with `base_rev`. A `conflict` error shows "The menu was saved in another window. Load it again?". The panel subscribes with `ha_menu/subscribe` and shows the same text when another window saves.
