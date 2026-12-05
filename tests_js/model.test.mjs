@@ -177,6 +177,11 @@ test('cardTiles: card.tiles, else the first 3 top-level items', () => {
   assert.deepEqual(M.cardTiles(m), ['k3f9aa', 'm2x1bb', 'q8w2cc'])
   m.card.tiles = []
   assert.deepEqual(M.cardTiles(m), ['k3f9aa', 'm2x1bb', 'q8w2cc'])
+  // The default skips a hidden item, as the watch does (the phone never
+  // gets it). An item with a visible template stays.
+  m.items[0].hidden = true
+  m.items[1].visible = "{{ false }}"
+  assert.deepEqual(M.cardTiles(m), ['m2x1bb', 'q8w2cc', 'g5h7hh'])
 })
 
 test('draftDiff and sameMenu', () => {

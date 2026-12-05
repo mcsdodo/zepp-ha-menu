@@ -33,7 +33,7 @@ class ItemEditor extends HTMLElement {
       if (key !== this.lastKey) this.rebuild()
       else this.refreshTileAndMove()
     })
-    store.on('preview', () => this.refreshLive())
+    store.on('preview', () => { this.refreshLive(); this.refreshErrors() })
     store.on('errors', () => this.refreshErrors())
     this.rebuild()
     return this
@@ -58,6 +58,19 @@ class ItemEditor extends HTMLElement {
   dispose() {
     for (const d of this.disposers) d()
     this.disposers = []
+    for (const el of Object.values(this.blocks || {})) this.disposeBlock(el)
+  }
+
+  // A listener of a field. It stops when its block is drawn again, or at
+  // the next rebuild.
+  addDisposer(fn) {
+    if (this._curBlock) this._curBlock._disposers.push(fn)
+    else this.disposers.push(fn)
+  }
+
+  disposeBlock(el) {
+    for (const d of el._disposers || []) d()
+    el._disposers = []
   }
 
   rebuild() {
@@ -92,10 +105,16 @@ class ItemEditor extends HTMLElement {
     if (!el) return
     const it = this.item()
     if (!it) return
-    if (el._dispose) { el._dispose(); el._dispose = null }
+    this.disposeBlock(el)
     clear(el)
     const fn = { basics: this.basics, state: this.stateBlock, tap: this.tapBlock, safety: this.safetyBlock, more: this.moreBlock }[name]
-    const content = fn.call(this, it, el)
+    this._curBlock = el
+    let content
+    try {
+      content = fn.call(this, it, el)
+    } finally {
+      this._curBlock = null
+    }
     if (content) {
       el.className = name === 'basics' ? '' : 'block'
       add(el, content)
@@ -137,9 +156,12 @@ class ItemEditor extends HTMLElement {
     const it = this.item()
     if (!it || it.type === ty) return
     const before = M.clone(it)
+    const tilesBefore = M.clone(this.store.draft.card.tiles || [])
     const r = M.changeType(it, ty)
-    this.undo = { id: it.id, before, dropped: r.dropped }
     this.store.update((m) => M.updateItem(m, it.id, () => r.item), 'editor')
+    // A group that becomes another type drops its children, and cleanTiles
+    // drops their tiles. The undo puts these tiles back.
+    this.undo = { id: it.id, before, dropped: r.dropped, tilesBefore, tilesAfter: M.clone(this.store.draft.card.tiles || []) }
     this.rebuild()
   }
 
@@ -153,7 +175,12 @@ class ItemEditor extends HTMLElement {
       F.button(t('editor.undo'), () => {
         const u = this.undo
         this.undo = null
-        this.store.update((m) => M.updateItem(m, u.id, () => u.before), 'editor')
+        this.store.update((m) => {
+          const back = M.updateItem(m, u.id, () => u.before)
+          // Only when the tiles did not change after the type change.
+          if (JSON.stringify(back.card.tiles || []) === JSON.stringify(u.tilesAfter)) back.card.tiles = M.clone(u.tilesBefore)
+          return M.cleanTiles(back)
+        }, 'editor')
         this.rebuild()
       }, { variant: 'plain' })))
   }
@@ -210,7 +237,7 @@ class ItemEditor extends HTMLElement {
   }
 
   trackHass(field) {
-    this.disposers.push(this.store.on('hass', (hs) => { field.hass = hs }))
+    this.addDisposer(this.store.on('hass', (hs) => { field.hass = hs }))
   }
 
   // The entity domains that fit a type (DESIGN.md 6.6), from ha_menu/info.
@@ -403,9 +430,9 @@ class ItemEditor extends HTMLElement {
         this.patch({ level: Object.keys(cur).length ? cur : undefined })
       }
       const grid = h('div', { class: 'grid2' },
-        F.numberField({ label: t('tap.min'), value: lv.min, placeholder: ph('min'), hass: this.store.hass, onChange: (v) => set('min', v) }).el,
-        F.numberField({ label: t('tap.max'), value: lv.max, placeholder: ph('max'), hass: this.store.hass, onChange: (v) => set('max', v) }).el,
-        F.numberField({ label: t('tap.step'), value: lv.step, placeholder: ph('step'), hass: this.store.hass, onChange: (v) => set('step', v) }).el,
+        F.numberField({ label: t('tap.min'), value: lv.min, placeholder: ph('min'), step: 'any', hass: this.store.hass, onChange: (v) => set('min', v) }).el,
+        F.numberField({ label: t('tap.max'), value: lv.max, placeholder: ph('max'), step: 'any', hass: this.store.hass, onChange: (v) => set('max', v) }).el,
+        F.numberField({ label: t('tap.step'), value: lv.step, placeholder: ph('step'), step: 'any', hass: this.store.hass, onChange: (v) => set('step', v) }).el,
         F.textField({ label: t('tap.unit'), value: lv.unit || '', placeholder: ph('unit'), hass: this.store.hass, onChange: (v) => set('unit', v) }).el)
       add(box, h('p', { class: 'muted small' }, d ? t('tap.levelLine', { service: d.service }) : (it.entity ? t('tap.levelBadDomain', { domain }) : t('tap.needEntity'))), grid,
         h('p', { class: 'muted small' }, t('tap.levelDefaults')))
@@ -455,7 +482,12 @@ class ItemEditor extends HTMLElement {
       inputs.push(F.selectField({ label: t('test.button2'), value: btns[0], plain: true, options: btns.map((b) => ({ value: b, label: t('cover.' + b) })), onChange: (v) => { params.button = v } }).el)
     }
     if (it.pin) {
-      inputs.push(F.textField({ label: t('test.pin'), plain: true, onChange: (v) => { params.pin = v } }).el)
+      const pinF = F.textField({ label: t('test.pin'), plain: true, onChange: (v) => { params.pin = v } })
+      // As in pin-control.js: the PIN or the alarm code does not show.
+      pinF.input.type = 'password'
+      pinF.input.inputMode = 'numeric'
+      pinF.input.autocomplete = 'new-password'
+      inputs.push(pinF.el)
     }
     const out = h('div', { class: 'small' })
     let runBtn
@@ -549,7 +581,7 @@ class ItemEditor extends HTMLElement {
         add(box, fieldName.el, h('p', { class: 'muted small' }, t('pin.codeNote')))
       } else {
         const pc = pinControl(this.store, it.id)
-        this.disposers.push(pc.dispose)
+        this.addDisposer(pc.dispose)
         add(box, pc)
       }
     }

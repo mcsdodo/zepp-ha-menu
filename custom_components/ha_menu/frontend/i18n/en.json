@@ -134,6 +134,7 @@
   "msg.keptDraft": "Your changes that are not saved are back.",
   "msg.loadAgain": "Load again",
   "msg.loadErrors": "The stored menu has errors. HA serves an empty menu until you save a good one.",
+  "msg.draftErrors": "The draft has errors. The watch preview does not update until you correct them:",
   "msg.loadFailed": "HA Menu did not answer: {error}",
   "msg.loseDraft": "Your changes that are not saved are lost.",
   "msg.notLoaded": "The HA Menu integration is not loaded. Add it in Settings, Devices and services.",

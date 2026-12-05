@@ -21,19 +21,24 @@ export function openAreaDialog(store, target, onAdd) {
     onChange: (v) => load(v),
   })
   const addBtn = F.button(t('area.add'), () => addGroup(), { variant: 'primary', plain: true, disabled: true })
+  // A sequence number: only the answer of the last picked area counts.
+  let seq = 0
   const load = async (areaId) => {
+    const mine = ++seq
     suggestion = null
     addBtn.disabled = true
     if (!areaId) { clear(out); return }
     fill(out, h('p', { class: 'muted' }, t('common.loading')))
     try {
       const res = await api.areaSuggest(store.hass, areaId)
+      if (mine !== seq) return
       suggestion = res
       chosen = new Map()
       for (const it of (res.group && res.group.items) || []) chosen.set(it.id, !it.hidden)
       groupName = (res.group && res.group.name) || ''
       draw()
     } catch (err) {
+      if (mine !== seq) return
       fill(out, h('p', { class: 'err-text' }, api.errorText(err)))
     }
   }

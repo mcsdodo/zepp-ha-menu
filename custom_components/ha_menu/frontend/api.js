@@ -53,11 +53,28 @@ export function renderTemplate(hass, template, onResult) {
 }
 
 // The text of a websocket error for the user (DESIGN.md 5.1: the panel
-// shows message).
+// shows message). An `invalid` error has the list of errors as JSON text in
+// its message (DESIGN.md 5.1): the text is then "message (path)" for each
+// entry, one entry on each line.
 export function errorText(err) {
   if (!err) return ''
   if (typeof err === 'string') return err
-  if (err.message) return err.message
+  if (err.message) return err.code === 'invalid' ? invalidText(err.message) : err.message
   if (err.code) return String(err.code)
   return String(err)
+}
+
+function invalidText(message) {
+  let list
+  try {
+    list = JSON.parse(message)
+  } catch (e) {
+    return message
+  }
+  if (!Array.isArray(list) || !list.length) return message
+  return list.map((e) => {
+    if (!e || typeof e !== 'object') return String(e)
+    const text = e.message || e.code || ''
+    return e.path ? text + ' (' + e.path + ')' : text
+  }).join('\n')
 }

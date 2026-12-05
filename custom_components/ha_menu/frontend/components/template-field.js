@@ -88,9 +88,26 @@ class TemplateFieldEl extends HTMLElement {
     }
     if (!this.store.hass || !this.store.hass.connection) return
     this.show({ wait: true })
-    const p = api.renderTemplate(this.store.hass, text, (r) => { if (seq === this._seq) this.show(r) })
+    const p = api.renderTemplate(this.store.hass, text, (r) => {
+      if (seq !== this._seq) return
+      this.show(r)
+      // The core subscription parses the result ("2.0" gives 2, a list gives
+      // "a,b"). The integration renders the text as it is (parse_result
+      // False), and ha_menu/check_template does the same: show its text.
+      if (r.result != null && typeof r.result !== 'string') this.showRaw(seq, text)
+    })
     this._unsub = p
     p.catch((err) => { if (seq === this._seq) this.show({ error: api.errorText(err) }) })
+  }
+
+  async showRaw(seq, text) {
+    try {
+      const c = await api.checkTemplate(this.store.hass, text)
+      if (seq !== this._seq || !c || c.error || c.slow || c.result == null) return
+      this.show({ result: c.result })
+    } catch (e) {
+      // Keep the result of the subscription.
+    }
   }
 
   async check() {

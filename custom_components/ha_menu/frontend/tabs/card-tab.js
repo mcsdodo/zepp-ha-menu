@@ -88,6 +88,7 @@ class CardTab extends HTMLElement {
         options: [{ value: '', label: t('card.slotEmpty') }].concat(choices.map((c) => ({ value: c.id, label: label(c) }))),
         onChange: (v) => this.setSlot(i, v || null),
       })
+      if (sel.select) sel.select.setAttribute('aria-label', t('card.tile', { n: i + 1 }))
       const slotEl = h('div', { class: 'slot', dataset: { slot: String(i) } }, h('span', null, t('card.tile', { n: i + 1 })), sel.el)
       slotEl.addEventListener('dragover', (ev) => { ev.preventDefault(); slotEl.classList.add('drop') })
       slotEl.addEventListener('dragleave', () => slotEl.classList.remove('drop'))

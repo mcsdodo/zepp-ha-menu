@@ -37,6 +37,7 @@ class HaMenuPanel extends HTMLElement {
   set hass(hass) {
     const first = !this._hass
     this._hass = hass
+    this.toggleAttribute('dark', !!(hass && hass.themes && hass.themes.darkMode))
     this.store.setHass(hass)
     if (first) this.start()
   }
@@ -153,7 +154,13 @@ class HaMenuPanel extends HTMLElement {
     s.on('busy', () => this.drawActions())
     s.on('message', () => this.drawBanners())
     s.on('errors', () => this.drawBanners())
-    s.on('preview', () => this.drawSimpleNote())
+    s.on('preview', () => {
+      this.drawSimpleNote()
+      // Draw the banners again only when the draft errors change, so the
+      // preview every 10 s does not take the focus from a banner button.
+      const key = JSON.stringify(this.draftErrors())
+      if (key !== this._draftErrorsKey) { this._draftErrorsKey = key; this.drawBanners() }
+    })
     this.drawActions()
     this.drawSimpleNote()
     this.showTab(this.tab)
@@ -224,7 +231,11 @@ class HaMenuPanel extends HTMLElement {
         F.button(t('msg.loadAgain'), async () => {
           if (s.dirty && !(await F.ask(null, t('msg.loadAgain'), t('msg.loseDraft'), t('msg.loadAgain')))) return
           s.setMessage(null)
-          await s.reload()
+          try {
+            await s.reload()
+          } catch (err) {
+            s.setMessage('error', t('msg.loadFailed', { error: api.errorText(err) }))
+          }
         }, { variant: 'primary' }),
         F.button(t('common.close'), () => s.setMessage(null), { variant: 'plain' })))
     } else if (m) {
@@ -242,12 +253,28 @@ class HaMenuPanel extends HTMLElement {
           e.itemId ? h('a', { href: '#', onclick: (ev) => { ev.preventDefault(); this.showTab('menu'); s.select(e.itemId) } }, e.message || e.code) : (e.message || e.code),
           ' ', h('span', { class: 'muted mono' }, '(' + e.path + ')')))))))
     }
+    // The errors of an invalid draft that are not on an item (a chip, the
+    // title, the card): the item editor shows the errors of its item.
+    const de = this.draftErrors()
+    if (de.length) {
+      out.push(h('div', { class: 'banner err', role: 'alert' }, h('div', null, h('strong', null, t('msg.draftErrors')),
+        h('ul', { class: 'err-list' }, de.map((e) => h('li', null, e.message || e.code, ' ', h('span', { class: 'muted mono' }, '(' + e.path + ')')))))))
+    }
     if (s.saveWarnings.length) {
       out.push(h('div', { class: 'banner warn' }, h('div', null, h('strong', null, t('msg.saveWarnings')),
         h('ul', null, s.saveWarnings.map((e) => h('li', null, (e.message || e.code) + (e.path ? ' (' + e.path + ')' : ''))))),
       F.button(t('common.close'), () => { s.saveWarnings = []; this.drawBanners() }, { variant: 'plain' })))
     }
     fill(this.banners, ...out)
+  }
+
+  // The preview errors of the draft (ha_menu/preview with ok false) that have
+  // no item.
+  draftErrors() {
+    const s = this.store
+    if (s.previewError !== 'invalid') return []
+    const shown = new Set(s.saveErrors.map((e) => e.path + ' ' + e.code))
+    return (s.previewInvalid || []).filter((e) => !e.itemId && !shown.has(e.path + ' ' + e.code))
   }
 
   drawSimpleNote() {

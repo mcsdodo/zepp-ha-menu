@@ -77,7 +77,10 @@ export async function openImportDialog(store, data) {
     store.select(null)
     const ok = await store.save()
     d.close()
-    if (!ok) store.setMessage('error', t('import.saveFailed'))
+    // A conflict or an error of HA: store.save() has set its message (the
+    // conflict banner has "Load again"); keep it. Validation errors: they
+    // show in the error banner, and this line says where the import is.
+    if (!ok && (store.saveErrors.length || !store.message)) store.setMessage('error', t('import.saveFailed'))
   }
   return d
 }

@@ -134,6 +134,7 @@
   "msg.keptDraft": "Tvoje neuložené zmeny sú späť.",
   "msg.loadAgain": "Načítať znova",
   "msg.loadErrors": "Uložené menu má chyby. HA posiela prázdne menu, kým neuložíš dobré.",
+  "msg.draftErrors": "Koncept má chyby. Náhľad hodiniek sa neaktualizuje, kým ich neopravíš:",
   "msg.loadFailed": "HA Menu neodpovedalo: {error}",
   "msg.loseDraft": "Tvoje neuložené zmeny sa stratia.",
   "msg.notLoaded": "Integrácia HA Menu nie je načítaná. Pridaj ju v Nastavenia, Zariadenia a služby.",

@@ -95,6 +95,7 @@ class SettingsTab extends HTMLElement {
     const sel = F.selectField({ label: '', value: '', plain: true,
       options: [{ value: '', label: t('settings.chooseUser') }].concat(candidates.map((u) => ({ value: u.id, label: u.name + (u.is_admin ? ' (' + t('settings.admin') + ')' : '') }))),
       onChange: (v) => { pick = v } })
+    if (sel.select) sel.select.setAttribute('aria-label', t('settings.chooseUser'))
     const add = F.button(t('settings.addUser'), () => { if (pick) setAllowed(allowed.concat([pick])) })
     fill(this.access, ...head,
       h('div', { class: 'row-wrap' }, F.button(t('settings.makeToken'), () => openTokenDialog(this.store, () => this.load()), { variant: 'primary' }),

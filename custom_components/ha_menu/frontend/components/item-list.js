@@ -8,7 +8,7 @@ import { h, svgIcon, PATHS, fill, clear, add } from '../dom.js'
 import { t } from '../i18n.js'
 import { iconView, sortable, button } from '../fields.js'
 import * as M from '../model.js'
-import { stateLine, TONE_COLORS } from './row-text.js'
+import { stateLine } from './row-text.js'
 
 class ItemList extends HTMLElement {
   setup(store, actions) {
@@ -117,7 +117,8 @@ class ItemList extends HTMLElement {
     let sub = line.text
     if (line.none) sub = it.entity || ''
     if (rec && rec.visible === false) sub = t('list.notShownNow')
-    const tone = TONE_COLORS[line.tone] || TONE_COLORS.muted
+    // The theme tone, not the watch color: see --hm-tone-* in styles.js.
+    const tone = ['ok', 'on', 'bad'].indexOf(line.tone) !== -1 ? 'var(--hm-tone-' + line.tone + ')' : 'var(--hm-muted)'
     const up = h('button', { class: 'icon-btn', type: 'button', dataset: { ctl: 'up' }, title: t('list.up'), 'aria-label': t('list.up'), disabled: i === 0,
       onclick: (ev) => { ev.stopPropagation(); this.store.setDraft(M.moveBy(this.store.draft, it.id, -1), 'list') } }, svgIcon(PATHS.up, 16))
     const down = h('button', { class: 'icon-btn', type: 'button', dataset: { ctl: 'down' }, title: t('list.down'), 'aria-label': t('list.down'), disabled: i === n - 1,

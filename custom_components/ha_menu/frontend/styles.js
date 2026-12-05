@@ -1,5 +1,6 @@
 // The CSS of the panel. It uses the HA theme variables, so the page follows
-// the light and the dark theme (the look of the design boards). The watch and
+// the light and the dark theme (the look of the design boards). The panel sets
+// the attribute dark on its host from hass.themes.darkMode. The watch and
 // card drawings use the fixed colors of the watch.
 
 export const WATCH = {
@@ -30,6 +31,18 @@ export const CSS = `
   --hm-bad: var(--error-color, #db4437);
   --hm-warn: var(--warning-color, #ffa600);
   --hm-mono: var(--ha-font-family-code, 'Roboto Mono', ui-monospace, monospace);
+  /* The tones ok, on and bad of a state on the page (the item list, the
+     pills). The watch colors are too light on a light card, so the light
+     theme uses darker colors (contrast 4.5:1 or more). The dark theme uses
+     the watch colors. The watch and card drawings keep the watch colors. */
+  --hm-tone-ok: #18753f;
+  --hm-tone-on: #a64d00;
+  --hm-tone-bad: #c62828;
+}
+:host([dark]) {
+  --hm-tone-ok: #3ddc84;
+  --hm-tone-on: #ff9933;
+  --hm-tone-bad: #ff5a52;
 }
 * { box-sizing: border-box; }
 h1, h2, h3 { margin: 0; font-weight: 500; }
@@ -48,7 +61,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--hm-accent)
 .muted { color: var(--hm-muted); }
 .small { font-size: 13px; }
 .warn-text { color: var(--hm-warn); }
-.err-text { color: var(--hm-bad); }
+.err-text { color: var(--hm-bad); white-space: pre-line; }
 .ok-text { color: var(--hm-ok); }
 .hidden { display: none !important; }
 
@@ -75,6 +88,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--hm-accent)
 .icon-btn[disabled] { opacity: 0.3; cursor: default; }
 
 .banner { margin: 12px 24px 0; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--hm-border); background: var(--hm-card); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.banner > span { white-space: pre-line; }
 .banner.err { border-color: var(--hm-bad); }
 .banner.warn { border-color: var(--hm-warn); }
 .banner.ok { border-color: var(--hm-ok); }
@@ -152,11 +166,11 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--hm-accent)
 :host([narrow]) .smap-row > .icon-btn { grid-column: 1 / -1; justify-self: end; }
 :host([narrow]) .smap-row:first-child { display: none; }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 12px; background: var(--hm-field); font-weight: 500; max-width: 100%; overflow-wrap: anywhere; }
-.pill.c-ok { color: #1b8a4c; background: rgba(61, 220, 132, 0.16); }
-.pill.c-bad { color: var(--hm-bad); background: rgba(255, 90, 82, 0.14); }
-.pill.c-on { color: #d66d00; background: rgba(255, 153, 51, 0.16); }
+.pill.c-ok { color: var(--hm-tone-ok); background: rgba(61, 220, 132, 0.16); }
+.pill.c-bad { color: var(--hm-tone-bad); background: rgba(255, 90, 82, 0.14); }
+.pill.c-on { color: var(--hm-tone-on); background: rgba(255, 153, 51, 0.16); }
 .pill.c-muted { color: var(--hm-muted); }
-.pill.c-err { color: var(--hm-bad); background: transparent; border: 1px solid var(--hm-bad); }
+.pill.c-err { color: var(--hm-tone-bad); background: transparent; border: 1px solid var(--hm-tone-bad); }
 .swatch { width: 12px; height: 12px; border-radius: 6px; display: inline-block; }
 .tpl-prev { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--hm-muted); font-size: 13px; }
 .undo-bar { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--hm-field); font-size: 13px; }

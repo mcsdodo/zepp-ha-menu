@@ -361,11 +361,12 @@ export function tileChoices(menu) {
 }
 
 // The ids that the card shows: card.tiles, else the first 3 top-level items
-// (DESIGN.md 8.7).
+// (DESIGN.md 8.7). A hidden item never goes to the phone (DESIGN.md 7.3), so
+// the watch takes the first 3 items that are not hidden.
 export function cardTiles(menu) {
   const t = (menu && menu.card && menu.card.tiles) || []
   if (t.length) return t.slice(0, 3)
-  return ((menu && menu.items) || []).slice(0, 3).map((it) => it.id)
+  return ((menu && menu.items) || []).filter((it) => !it.hidden).slice(0, 3).map((it) => it.id)
 }
 
 // ---- draft diff ----
