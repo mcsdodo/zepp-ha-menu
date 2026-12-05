@@ -164,14 +164,14 @@ The app does not vibrate: no buzz for a tap, a result or an error (decided by th
 | M4 Cache and errors | `localStorage` cache with its age, the strips, the timeouts. | planned |
 | M5 On the watch | Install through the bridge. Test the shortcut button, the keys (UP, DOWN, SELECT, SELECT held), the emoji in the font, and the time from tap to result. | planned |
 | Icons | Row icons from MDI: the icon font, the `icon` attribute of HA, the rules ("Row icons"). | verified |
-| Card | The shortcut card ("Shortcut card"). First a test card on the watch. | planned |
+| Card | The shortcut card ("Shortcut card"): 3 item tiles and "Ďalšie", taps through the action screen. | verified |
 | Later, if wanted | A cover screen for the garage (up, stop, down). A tap area on the face that opens the app. | later |
 
 ## Open questions
 
 1. **Away from home.** `homeassistant.example.com` resolves only on the LAN. Is the app for home use only, or do we add a public name (Cloudflare Tunnel) or a phone VPN? How does the Garmin watch reach HA away from home now?
 2. **Shortcut button.** Does the watch list a third-party app in Shortcut Buttons? Test on the watch.
-3. **Shortcut card.** The T-Rex 3 Pro row in the Zepp device list says SecondaryWidget "NO". Does a shortcut card (`AppWidget`) of a third-party app show on this watch? AmazHA says its card works "on the watch's shortcut cards", but it does not name the T-Rex. The docs have no list of watches for shortcut cards. Test on the watch before the build of the card.
+3. **Shortcut card.** The T-Rex 3 Pro row in the Zepp device list says SecondaryWidget "NO". Does a shortcut card (`AppWidget`) of a third-party app show on this watch? AmazHA says its card works "on the watch's shortcut cards", but it does not name the T-Rex. The docs have no list of watches for shortcut cards. Test on the watch before the build of the card. **Answer (2026-12-05):** yes. The card of HA Menu shows on the T-Rex 3 Pro, and its taps work: the operator checked it on the watch.
 4. **Garage tap.** `menu.json` has only `cover.stop_cover`. Is a cover screen (up, stop, down) wanted, or is stop enough?
 
 ## Decisions
