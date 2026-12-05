@@ -1,0 +1,260 @@
+"""The domain tables of DESIGN.md 6.6, and the level, select and cover rules."""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from homeassistant.core import HomeAssistant, State
+
+from .const import COVER_BUTTONS
+
+# Toggle domains (DESIGN.md 6.6, I6).
+TOGGLE_DOMAINS: dict[str, dict[str, Any]] = {
+    "light": {"on_states": ["on"], "turn_on": "light.turn_on", "turn_off": "light.turn_off"},
+    "switch": {"on_states": ["on"], "turn_on": "switch.turn_on", "turn_off": "switch.turn_off"},
+    "fan": {"on_states": ["on"], "turn_on": "fan.turn_on", "turn_off": "fan.turn_off"},
+    "input_boolean": {
+        "on_states": ["on"],
+        "turn_on": "input_boolean.turn_on",
+        "turn_off": "input_boolean.turn_off",
+    },
+    "automation": {
+        "on_states": ["on"],
+        "turn_on": "automation.turn_on",
+        "turn_off": "automation.turn_off",
+    },
+    "siren": {"on_states": ["on"], "turn_on": "siren.turn_on", "turn_off": "siren.turn_off"},
+    "humidifier": {
+        "on_states": ["on"],
+        "turn_on": "humidifier.turn_on",
+        "turn_off": "humidifier.turn_off",
+    },
+    "remote": {"on_states": ["on"], "turn_on": "remote.turn_on", "turn_off": "remote.turn_off"},
+    "script": {"on_states": ["on"], "turn_on": "script.turn_on", "turn_off": "script.turn_off"},
+    "media_player": {
+        "on_states": ["on", "playing", "paused", "idle", "buffering"],
+        "turn_on": "media_player.turn_on",
+        "turn_off": "media_player.turn_off",
+    },
+    "lock": {"on_states": ["locked"], "turn_on": "lock.lock", "turn_off": "lock.unlock"},
+    "cover": {
+        "on_states": ["open", "opening"],
+        "turn_on": "cover.open_cover",
+        "turn_off": "cover.close_cover",
+    },
+    "valve": {
+        "on_states": ["open", "opening"],
+        "turn_on": "valve.open_valve",
+        "turn_off": "valve.close_valve",
+    },
+}
+
+# Level domains (DESIGN.md 6.6, M4). None: from the entity attribute.
+LEVEL_DOMAINS: dict[str, dict[str, Any]] = {
+    "light": {"min": 0, "max": 100, "step": 10, "unit": "%", "service": "light.turn_on"},
+    "fan": {"min": 0, "max": 100, "step": None, "unit": "%", "service": "fan.set_percentage"},
+    "cover": {"min": 0, "max": 100, "step": 10, "unit": "%", "service": "cover.set_cover_position"},
+    "valve": {"min": 0, "max": 100, "step": 10, "unit": "%", "service": "valve.set_valve_position"},
+    "climate": {"min": None, "max": None, "step": None, "unit": None, "service": "climate.set_temperature"},
+    "input_number": {"min": None, "max": None, "step": None, "unit": None, "service": "input_number.set_value"},
+    "number": {"min": None, "max": None, "step": None, "unit": None, "service": "number.set_value"},
+    "media_player": {"min": 0, "max": 100, "step": 5, "unit": "%", "service": "media_player.volume_set"},
+}
+
+# Select domains (DESIGN.md 6.6, M5).
+SELECT_DOMAINS: dict[str, dict[str, str]] = {
+    "select": {"service": "select.select_option"},
+    "input_select": {"service": "input_select.select_option"},
+}
+
+# Cover (DESIGN.md 6.6, M3).
+COVER_DOMAINS: dict[str, dict[str, str]] = {
+    "cover": {"open": "cover.open_cover", "stop": "cover.stop_cover", "close": "cover.close_cover"},
+}
+
+# System apps (DESIGN.md 6.6, M7).
+SYSTEM_APPS: list[str] = ["music", "find_phone", "countdown", "alarm", "calendar", "todo"]
+
+# The domains that each type accepts for `entity` (DESIGN.md 6.4, 6.6).
+# None: any domain.
+TYPE_DOMAINS: dict[str, tuple[str, ...] | None] = {
+    "toggle": tuple(TOGGLE_DOMAINS),
+    "cover": tuple(COVER_DOMAINS),
+    "level": tuple(LEVEL_DOMAINS),
+    "select": tuple(SELECT_DOMAINS),
+    "action": None,
+    "info": None,
+}
+
+UNAVAILABLE = ("unavailable", "unknown")
+
+
+def domain_of(entity_id: str | None) -> str:
+    """Return the domain of an entity id, or ""."""
+    if not isinstance(entity_id, str) or "." not in entity_id:
+        return ""
+    return entity_id.split(".", 1)[0]
+
+
+def is_on(entity_id: str, state: State | None) -> bool:
+    """Return True when the state is an on state of its toggle domain."""
+    spec = TOGGLE_DOMAINS.get(domain_of(entity_id))
+    return bool(spec and state is not None and state.state in spec["on_states"])
+
+
+def toggle_service(entity_id: str, on_now: bool) -> str:
+    """Return "<domain>.<service>" that changes an entity that is on_now."""
+    spec = TOGGLE_DOMAINS[domain_of(entity_id)]
+    return spec["turn_off"] if on_now else spec["turn_on"]
+
+
+def _num(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value) if math.isfinite(float(value)) else None
+    if isinstance(value, str):
+        try:
+            out = float(value)
+        except ValueError:
+            return None
+        return out if math.isfinite(out) else None
+    return None
+
+
+def tidy(value: float | None) -> int | float | None:
+    """Return an int when the value is whole, so 60.0 shows as 60."""
+    if value is None:
+        return None
+    if float(value).is_integer():
+        return int(value)
+    return round(float(value), 6)
+
+
+def level_spec(hass: HomeAssistant, item: dict[str, Any], state: State | None) -> dict[str, Any]:
+    """Return {"value", "min", "max", "step", "unit"} of a level item.
+
+    The item `level` overrides win over the defaults of 6.6. A value that is
+    not known is None.
+    """
+    entity = item.get("entity", "")
+    domain = domain_of(entity)
+    table = LEVEL_DOMAINS.get(domain, {"min": None, "max": None, "step": None, "unit": None})
+    attrs = state.attributes if state is not None else {}
+    lo, hi, step, unit = table["min"], table["max"], table["step"], table["unit"]
+    value: float | None = None
+    available = state is not None and state.state not in UNAVAILABLE
+
+    if domain == "light":
+        if available:
+            if state.state == "on":
+                bri = _num(attrs.get("brightness"))
+                value = round(bri * 100 / 255) if bri is not None else None
+            else:
+                value = 0
+    elif domain == "fan":
+        step = _num(attrs.get("percentage_step")) or 10
+        if available:
+            value = 0 if state.state == "off" else _num(attrs.get("percentage"))
+    elif domain in ("cover", "valve"):
+        if available:
+            value = _num(attrs.get("current_position"))
+    elif domain == "climate":
+        lo = _num(attrs.get("min_temp"))
+        hi = _num(attrs.get("max_temp"))
+        step = _num(attrs.get("target_temp_step")) or 0.5
+        unit = hass.config.units.temperature_unit
+        if available:
+            value = _num(attrs.get("temperature"))
+    elif domain in ("input_number", "number"):
+        lo = _num(attrs.get("min"))
+        hi = _num(attrs.get("max"))
+        step = _num(attrs.get("step"))
+        unit = attrs.get("unit_of_measurement")
+        if available:
+            value = _num(state.state)
+    elif domain == "media_player":
+        if available:
+            vol = _num(attrs.get("volume_level"))
+            value = round(vol * 100) if vol is not None else None
+
+    over = item.get("level") or {}
+    if "min" in over and over["min"] is not None:
+        lo = over["min"]
+    if "max" in over and over["max"] is not None:
+        hi = over["max"]
+    if "step" in over and over["step"] is not None:
+        step = over["step"]
+    if "unit" in over and over["unit"] is not None:
+        unit = over["unit"]
+    return {
+        "value": tidy(value),
+        "min": tidy(lo),
+        "max": tidy(hi),
+        "step": tidy(step),
+        "unit": unit if isinstance(unit, str) else None,
+    }
+
+
+def level_value_ok(spec: dict[str, Any], value: Any) -> bool:
+    """Check a level value: min <= value <= max, on the step grid or == max.
+
+    A bound or a step that is not known is not checked.
+    """
+    v = _num(value)
+    if v is None:
+        return False
+    lo, hi, step = spec["min"], spec["max"], spec["step"]
+    if lo is not None and v < lo - 1e-9:
+        return False
+    if hi is not None and v > hi + 1e-9:
+        return False
+    if hi is not None and abs(v - hi) <= 1e-6:
+        return True
+    if step:
+        base = lo if lo is not None else 0
+        n = (v - base) / step
+        return abs(n - round(n)) <= 1e-6
+    return True
+
+
+def level_call(entity_id: str, value: float) -> tuple[str, dict[str, Any]]:
+    """Return the service and the data of a level call (DESIGN.md 6.6)."""
+    domain = domain_of(entity_id)
+    v = tidy(value)
+    if domain == "light":
+        if v == 0:
+            return "light.turn_off", {}
+        return "light.turn_on", {"brightness_pct": v}
+    if domain == "fan":
+        return "fan.set_percentage", {"percentage": v}
+    if domain == "cover":
+        return "cover.set_cover_position", {"position": v}
+    if domain == "valve":
+        return "valve.set_valve_position", {"position": v}
+    if domain == "climate":
+        return "climate.set_temperature", {"temperature": v}
+    if domain in ("input_number", "number"):
+        return f"{domain}.set_value", {"value": v}
+    if domain == "media_player":
+        return "media_player.volume_set", {"volume_level": round(float(value) / 100, 4)}
+    raise ValueError(domain)
+
+
+def select_options(state: State | None) -> list[str]:
+    """Return the options of a select entity (all of them)."""
+    if state is None:
+        return []
+    options = state.attributes.get("options")
+    if not isinstance(options, (list, tuple)):
+        return []
+    return [str(o) for o in options]
+
+
+def cover_buttons(item: dict[str, Any]) -> list[str]:
+    """Return the buttons of a cover item, default all 3."""
+    buttons = item.get("buttons")
+    if not buttons:
+        return list(COVER_BUTTONS)
+    return [b for b in COVER_BUTTONS if b in buttons]

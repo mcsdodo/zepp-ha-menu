@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "title": "Home",
+  "chips": [
+    {
+      "id": "c1a2b3",
+      "icon": "mdi:lightbulb-group",
+      "text": "{{ states.light | selectattr('state', 'eq', 'on') | list | count }} on",
+      "color": "{{ 'on' if states.light | selectattr('state', 'eq', 'on') | list | count > 0 else 'muted' }}"
+    },
+    {
+      "id": "c4d5e6",
+      "icon": "mdi:shield-home",
+      "text": "{{ states('alarm_control_panel.security') }}",
+      "color": "{{ 'muted' if is_state('alarm_control_panel.security', 'disarmed') else 'ok' }}"
+    }
+  ],
+  "card": {
+    "tiles": [
+      "k3f9aa",
+      "m2x1bb",
+      "q8w2cc"
+    ],
+    "title": "Alarm {{ states('alarm_control_panel.security') }}"
+  },
+  "items": [
+    {
+      "id": "k3f9aa",
+      "type": "cover",
+      "name": "Garage",
+      "icon": "{{ 'mdi:garage-open' if is_state('cover.garage_door', 'open') else 'mdi:garage' }}",
+      "entity": "cover.garage_door",
+      "states": {
+        "closed": {
+          "color": "ok"
+        },
+        "open": {
+          "color": "bad"
+        },
+        "*": {
+          "color": "on"
+        }
+      },
+      "buttons": [
+        "open",
+        "stop",
+        "close"
+      ]
+    },
+    {
+      "id": "m2x1bb",
+      "type": "toggle",
+      "name": "Front door",
+      "icon": "mdi:door",
+      "entity": "lock.front_door",
+      "states": {
+        "locked": {
+          "color": "ok",
+          "mark": "lock"
+        },
+        "unlocked": {
+          "color": "bad",
+          "mark": "lock-open"
+        }
+      },
+      "confirm": {
+        "text": "Unlock?",
+        "when": "{{ is_state('lock.front_door', 'locked') }}"
+      },
+      "exit": true
+    },
+    {
+      "id": "q8w2cc",
+      "type": "action",
+      "name": "Goodnight",
+      "icon": "mdi:bed",
+      "tap": {
+        "action": "script.goodnight",
+        "data": {
+          "mode": "{{ 'away' if is_state('input_boolean.guest_mode', 'off') else 'home' }}"
+        }
+      },
+      "confirm": {
+        "text": "Goodnight?"
+      }
+    },
+    {
+      "id": "s4t1dd",
+      "type": "info",
+      "name": "Outside",
+      "icon": "mdi:thermometer",
+      "entity": "sensor.outside_temperature",
+      "state": "{{ states('sensor.outside_temperature') | round(1) }} °C",
+      "color": "{{ 'bad' if states('sensor.outside_temperature') | float(0) > 30 else 'muted' }}",
+      "history": true
+    },
+    {
+      "id": "b8c2ee",
+      "type": "level",
+      "name": "Kitchen light",
+      "icon": "mdi:lightbulb",
+      "entity": "light.kitchen_lights",
+      "level": {
+        "min": 0,
+        "max": 100,
+        "step": 10
+      }
+    },
+    {
+      "id": "x7y8ff",
+      "type": "select",
+      "name": "Speed",
+      "entity": "select.speed"
+    },
+    {
+      "id": "a9l1gg",
+      "type": "action",
+      "name": "Disarm alarm",
+      "icon": "mdi:shield-home",
+      "entity": "alarm_control_panel.security",
+      "state": "{{ states('alarm_control_panel.security') }}",
+      "states": {
+        "disarmed": {
+          "color": "muted"
+        },
+        "*": {
+          "color": "ok",
+          "mark": "lock"
+        }
+      },
+      "tap": {
+        "action": "alarm_control_panel.alarm_disarm",
+        "target": {
+          "entity_id": "alarm_control_panel.security"
+        }
+      },
+      "pin": {
+        "mode": "code",
+        "field": "code"
+      }
+    },
+    {
+      "id": "g5h7hh",
+      "type": "group",
+      "name": "Kitchen",
+      "title": "Kitchen",
+      "icon": "mdi:home-lightbulb",
+      "items": [
+        {
+          "id": "a1z9ii",
+          "type": "toggle",
+          "name": "Ceiling",
+          "entity": "light.kitchen_lights"
+        },
+        {
+          "id": "a2z9jj",
+          "type": "toggle",
+          "name": "Decoration",
+          "entity": "switch.decorative_lights"
+        },
+        {
+          "id": "a3z9kk",
+          "type": "level",
+          "name": "Air conditioner",
+          "entity": "climate.hvac"
+        },
+        {
+          "id": "a4z9ll",
+          "type": "action",
+          "name": "Close the window",
+          "icon": "mdi:window-shutter",
+          "visible": "{{ not is_state('cover.kitchen_window', 'closed') }}",
+          "tap": {
+            "action": "cover.close_cover",
+            "target": {
+              "entity_id": "cover.kitchen_window"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "m5u5mm",
+      "type": "app",
+      "name": "Music",
+      "icon": "mdi:play",
+      "app": {
+        "target": "music"
+      }
+    },
+    {
+      "id": "h0d3nn",
+      "type": "toggle",
+      "name": "Guest mode",
+      "entity": "input_boolean.guest_mode",
+      "hidden": true
+    }
+  ]
+}

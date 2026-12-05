@@ -1,0 +1,185 @@
+{
+  "api": 1,
+  "api_min": 1,
+  "integration": "1.0.0",
+  "rev": "3f9c0a1b77e2",
+  "title": "Home",
+  "opts": {
+    "hold_ms": 10000
+  },
+  "chips": [
+    {
+      "id": "c1a2b3",
+      "icon": "lightbulb-group",
+      "text": "5 on",
+      "color": "on"
+    },
+    {
+      "id": "c4d5e6",
+      "icon": "shield-home",
+      "text": "disarmed",
+      "color": "muted"
+    }
+  ],
+  "card": {
+    "tiles": [
+      "k3f9aa",
+      "m2x1bb",
+      "q8w2cc"
+    ],
+    "title": "Alarm disarmed"
+  },
+  "items": [
+    {
+      "id": "k3f9aa",
+      "type": "cover",
+      "name": "Garage",
+      "arev": "0c1d2e3f",
+      "buttons": [
+        "open",
+        "stop",
+        "close"
+      ],
+      "state": "",
+      "raw": "closed",
+      "color": "ok",
+      "mark": "",
+      "icon": "garage",
+      "confirm": "",
+      "position": null
+    },
+    {
+      "id": "m2x1bb",
+      "type": "toggle",
+      "name": "Front door",
+      "arev": "a1b2c3d4",
+      "exit": true,
+      "state": "",
+      "raw": "locked",
+      "color": "ok",
+      "mark": "lock",
+      "icon": "door",
+      "on": true,
+      "confirm": "Unlock?"
+    },
+    {
+      "id": "q8w2cc",
+      "type": "action",
+      "name": "Goodnight",
+      "arev": "5e6f7a8b",
+      "state": "",
+      "raw": "",
+      "color": "muted",
+      "mark": "",
+      "icon": "bed",
+      "confirm": "Goodnight?"
+    },
+    {
+      "id": "s4t1dd",
+      "type": "info",
+      "name": "Outside",
+      "history": true,
+      "state": "15.6 °C",
+      "raw": "15.6",
+      "color": "muted",
+      "mark": "",
+      "icon": "thermometer"
+    },
+    {
+      "id": "b8c2ee",
+      "type": "level",
+      "name": "Kitchen light",
+      "arev": "9c0d1e2f",
+      "state": "100 %",
+      "raw": "on",
+      "color": "muted",
+      "mark": "",
+      "icon": "lightbulb",
+      "level": {
+        "value": 100,
+        "min": 0,
+        "max": 100,
+        "step": 10,
+        "unit": "%"
+      }
+    },
+    {
+      "id": "x7y8ff",
+      "type": "select",
+      "name": "Speed",
+      "arev": "3a4b5c6d",
+      "state": "ridiculous_speed",
+      "raw": "ridiculous_speed",
+      "color": "muted",
+      "mark": "",
+      "icon": "home-switch",
+      "options": [
+        "light_speed",
+        "ridiculous_speed",
+        "ludicrous_speed"
+      ],
+      "option": "ridiculous_speed"
+    },
+    {
+      "id": "a9l1gg",
+      "type": "action",
+      "name": "Disarm alarm",
+      "arev": "7e8f9a0b",
+      "state": "disarmed",
+      "raw": "disarmed",
+      "color": "muted",
+      "mark": "",
+      "icon": "shield-home",
+      "confirm": "",
+      "pin": true
+    },
+    {
+      "id": "g5h7hh",
+      "type": "group",
+      "name": "Kitchen",
+      "title": "Kitchen",
+      "state": "",
+      "raw": "",
+      "color": "on",
+      "mark": "",
+      "icon": "home-lightbulb",
+      "count": true,
+      "items": [
+        {
+          "id": "a1z9ii",
+          "type": "toggle",
+          "name": "Ceiling",
+          "arev": "1f2e3d4c",
+          "state": "",
+          "raw": "on",
+          "color": "on",
+          "mark": "",
+          "icon": "lightbulb",
+          "on": true,
+          "confirm": ""
+        },
+        {
+          "id": "a4z9ll",
+          "type": "action",
+          "name": "Close the window",
+          "arev": "6b5a4c3d",
+          "visible": false,
+          "icon": "window-shutter"
+        }
+      ]
+    },
+    {
+      "id": "m5u5mm",
+      "type": "app",
+      "name": "Music",
+      "app": {
+        "target": "music"
+      },
+      "state": "",
+      "raw": "",
+      "color": "muted",
+      "mark": "",
+      "icon": "play"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HA Menu",
+        "description": "Add HA Menu. Then open HA Menu in the sidebar."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "HA Menu is already added. Open HA Menu in the sidebar."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HA Menu options",
+        "data": {
+          "allowed_users": "Users that may use HA Menu",
+          "hold_s": "Wait after No answer",
+          "toggle_wait_s": "Wait for a toggle",
+          "template_limit_s": "Template time limit"
+        },
+        "data_description": {
+          "allowed_users": "The phone token of one of these users gets access. An empty list means: no phone gets access.",
+          "hold_s": "The watch sends no new call of that item for this time.",
+          "toggle_wait_s": "HA waits for the new state before it answers.",
+          "template_limit_s": "A slower template gets a warning on save."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HA Menu",
+        "description": "Pridaj HA Menu. Potom otvor HA Menu v bočnom paneli."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "HA Menu je už pridané. Otvor HA Menu v bočnom paneli."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nastavenia HA Menu",
+        "data": {
+          "allowed_users": "Používatelia, ktorí môžu používať HA Menu",
+          "hold_s": "Čakanie po Bez odpovede",
+          "toggle_wait_s": "Čakanie na prepnutie",
+          "template_limit_s": "Časový limit šablóny"
+        },
+        "data_description": {
+          "allowed_users": "Prístup dostane token telefónu jedného z týchto používateľov. Prázdny zoznam znamená: žiadny telefón nemá prístup.",
+          "hold_s": "Hodinky počas tohto času neposielajú nové volanie tej položky.",
+          "toggle_wait_s": "HA počká na nový stav a až potom odpovie.",
+          "template_limit_s": "Pomalšia šablóna dostane pri uložení varovanie."
+        }
+      }
+    }
+  }
+}

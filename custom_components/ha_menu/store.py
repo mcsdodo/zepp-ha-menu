@@ -1,0 +1,143 @@
+"""The 3 stores of DESIGN.md 6.1: the menu, the secrets and the Watches records."""
+
+from __future__ import annotations
+
+import copy
+import logging
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+
+from . import clock
+from .const import (
+    EMPTY_MENU,
+    STORE_MENU,
+    STORE_MINOR_VERSION,
+    STORE_SECRETS,
+    STORE_VERSION,
+    STORE_WATCHES,
+)
+from .schema import Issue, menu_rev, validate
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class HaMenuStore(Store[dict[str, Any]]):
+    """A Store with the migration hook of HA Menu (version 1, minor 1)."""
+
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Migrate stored data. Version 1.1 is the first: nothing to change yet.
+
+        A new field with a default is a minor version (DESIGN.md 14.1). Add the
+        steps here, for example: if old_minor_version < 2: old_data["x"] = ...
+        """
+        if old_major_version > STORE_VERSION:
+            raise NotImplementedError(f"{self.key}: store version {old_major_version} is newer")
+        return old_data
+
+
+def make_store(hass: HomeAssistant, key: str, private: bool = False) -> HaMenuStore:
+    """Return one of the 3 stores."""
+    return HaMenuStore(hass, STORE_VERSION, key, private=private, minor_version=STORE_MINOR_VERSION)
+
+
+class ConflictError(Exception):
+    """base_rev is not the current rev (ha_menu/menu/save gives `conflict`)."""
+
+
+class MenuStore:
+    """The stored menu: {"menu", "rev", "saved_at", "saved_by"} (DESIGN.md 6.1)."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self.store = make_store(hass, STORE_MENU)
+        self.menu: dict[str, Any] = copy.deepcopy(EMPTY_MENU)
+        self.rev: str = menu_rev(self.menu)
+        self.saved_at: int | None = None
+        self.saved_by: str | None = None
+        self.load_errors: list[Issue] = []
+
+    async def async_load(self) -> None:
+        """Load and validate. A menu that fails: keep the file, serve an empty menu."""
+        data = await self.store.async_load()
+        self.load_errors = []
+        if not data:
+            return
+        menu = data.get("menu") if isinstance(data, dict) else None
+        errors, _warnings = validate(menu, self.hass)
+        if errors:
+            # Template syntax counts too: a template that core does not parse now.
+            self.load_errors = errors
+            _LOGGER.error(
+                "The stored HA Menu menu is not valid (%s errors, first: %s %s). "
+                "An empty menu is served. Fix it on the HA Menu page",
+                len(errors),
+                errors[0]["path"],
+                errors[0]["code"],
+            )
+            return
+        self.menu = menu
+        self.rev = menu_rev(menu)
+        self.saved_at = data.get("saved_at")
+        self.saved_by = data.get("saved_by")
+
+    async def async_save(
+        self,
+        menu: dict[str, Any],
+        base_rev: str | None,
+        user_id: str | None,
+    ) -> str:
+        """Save a menu that validate() accepted. Return the new rev.
+
+        The caller (ha_menu/menu/save, step 2) validates first. Raises
+        ConflictError when base_rev is not the current rev.
+        """
+        if base_rev != self.rev:
+            raise ConflictError(self.rev)
+        menu = copy.deepcopy(menu)
+        rev = menu_rev(menu)
+        saved_at = int(clock.wall())
+        await self.store.async_save({"menu": menu, "rev": rev, "saved_at": saved_at, "saved_by": user_id})
+        self.menu = menu
+        self.rev = rev
+        self.saved_at = saved_at
+        self.saved_by = user_id
+        self.load_errors = []
+        return rev
+
+
+class SecretsStore:
+    """The PIN hashes and the lockouts (private file, DESIGN.md 6.5).
+
+    Data: {"pins": {<item id>: {"salt", "hash", "algo", "iter"}},
+           "locks": {<item id>: {"fails": n, "locked_until": unix s or null}}}
+    """
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.store = make_store(hass, STORE_SECRETS, private=True)
+        self.data: dict[str, Any] = {"pins": {}, "locks": {}}
+
+    async def async_load(self) -> None:
+        data = await self.store.async_load()
+        if isinstance(data, dict):
+            self.data = {"pins": dict(data.get("pins") or {}), "locks": dict(data.get("locks") or {})}
+
+    async def async_save(self) -> None:
+        """Save at once: a restart must keep the lockout."""
+        await self.store.async_save(self.data)
+
+
+class WatchesStore:
+    """The Watches records (DESIGN.md 12), saved with a delay of 60 s."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.store = make_store(hass, STORE_WATCHES)
+
+    async def async_load(self) -> dict[str, Any]:
+        data = await self.store.async_load()
+        if isinstance(data, dict) and isinstance(data.get("watches"), dict):
+            return data["watches"]
+        return {}

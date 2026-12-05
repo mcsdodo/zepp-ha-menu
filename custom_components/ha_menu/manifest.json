@@ -1,0 +1,15 @@
+{
+  "domain": "ha_menu",
+  "name": "HA Menu",
+  "version": "1.0.0",
+  "documentation": "https://github.com/OWNER/ha-menu",
+  "issue_tracker": "https://github.com/OWNER/ha-menu/issues",
+  "codeowners": [],
+  "config_flow": true,
+  "single_config_entry": true,
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "dependencies": ["http", "frontend", "panel_custom", "websocket_api"],
+  "after_dependencies": ["recorder"],
+  "requirements": []
+}

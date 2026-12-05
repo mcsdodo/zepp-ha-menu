@@ -1,0 +1,90 @@
+"""The runtime data of the loaded entry, in hass.data[DOMAIN]["entry"].
+
+Each view and each websocket command reads it at each request (DESIGN.md
+4.1), never from the view object. None: the integration is not loaded.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+
+from .actions import CallManager
+from .const import DATA_ENTRY, DEFAULT_OPTIONS, DOMAIN, SIGNAL_SAVED
+from .history import HistoryCache
+from .pin import PinManager
+from .render import Renderer, Snapshot
+from .schema import async_validate, walk
+from .store import MenuStore, SecretsStore, WatchesStore
+from .watches import Watches
+
+
+class HaMenuRuntime:
+    """Stores, renderer, calls and records of one loaded entry."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.ready = False
+        self.menu_store = MenuStore(hass)
+        self.secrets = SecretsStore(hass)
+        self.pins = PinManager(hass, self.secrets)
+        self.watches = Watches(hass, WatchesStore(hass))
+        self.renderer = Renderer(hass, self.pins.locked_left)
+        self.calls = CallManager(hass, self)
+        self.history = HistoryCache(hass)
+        # Answer codes since the start of HA, for the diagnostics (step 2).
+        self.call_counts: Counter[str] = Counter()
+
+    @property
+    def options(self) -> dict[str, Any]:
+        """The options, read at each request (a write does not reload)."""
+        return {**DEFAULT_OPTIONS, **self.entry.options}
+
+    async def async_load(self) -> None:
+        await self.menu_store.async_load()
+        await self.secrets.async_load()
+        await self.watches.async_load()
+        self.ready = True
+
+    def snapshot(self) -> Snapshot:
+        """The phone records of the saved menu, from the 2 s cache."""
+        return self.renderer.phone_snapshot(self.menu_store.menu, self.menu_store.rev)
+
+    def item_ids(self) -> set[str]:
+        return {item["id"] for item, *_ in walk(self.menu_store.menu.get("items", [])) if isinstance(item.get("id"), str)}
+
+    async def async_validate(self, menu: Any) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+        """Validation with the template time check (ha_menu/menu/validate, step 2)."""
+        return await async_validate(
+            self.hass, menu, float(self.options["template_limit_s"]), self.pins.is_set
+        )
+
+    async def async_save_menu(self, menu: Any, base_rev: str | None, user_id: str | None) -> dict[str, Any]:
+        """Validate and save (ha_menu/menu/save, step 2).
+
+        Returns {ok: true, rev, warnings} or {ok: false, errors, warnings}.
+        Raises store.ConflictError when base_rev is not the current rev.
+        """
+        errors, warnings = await self.async_validate(menu)
+        if errors:
+            return {"ok": False, "errors": errors, "warnings": warnings}
+        rev = await self.menu_store.async_save(menu, base_rev, user_id)
+        self.async_saved()
+        return {"ok": True, "rev": rev, "warnings": warnings}
+
+    @callback
+    def async_saved(self) -> None:
+        """After a save: new templates, no cache, the event `saved`."""
+        self.renderer.clear()
+        self.history.clear()
+        async_dispatcher_send(self.hass, SIGNAL_SAVED, self.menu_store.rev)
+
+
+def get_runtime(hass: HomeAssistant) -> HaMenuRuntime | None:
+    """The runtime of the loaded entry, or None."""
+    return (hass.data.get(DOMAIN) or {}).get(DATA_ENTRY)

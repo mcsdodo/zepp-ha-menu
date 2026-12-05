@@ -1,0 +1,309 @@
+"""Rendering (DESIGN.md 7): order, truth rule, records, icons, cache."""
+
+from __future__ import annotations
+
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+
+from homeassistant.core import HomeAssistant
+
+from custom_components.ha_menu import icons
+from custom_components.ha_menu.render import Renderer, truth
+from custom_components.ha_menu.runtime import HaMenuRuntime
+
+from .conftest import load_fixture, save_menu
+
+
+@pytest.fixture
+async def renderer(hass: HomeAssistant, states: None) -> Renderer:
+    await icons.async_load_names(hass)
+    return Renderer(hass)
+
+
+def menu_of(*items: dict[str, Any], **top: Any) -> dict[str, Any]:
+    menu = {"version": 1, "title": "Home", "chips": [], "card": {"tiles": [], "title": ""}, "items": list(items)}
+    menu.update(top)
+    return menu
+
+
+def records(renderer: Renderer, *items: dict[str, Any], **kw: Any) -> dict[str, dict[str, Any]]:
+    return renderer.render_menu(menu_of(*items), "r", **kw).records
+
+
+@pytest.mark.parametrize(
+    ("result", "expected"),
+    [
+        ("false", False), ("False", False), (" 0 ", False), ("no", False), ("OFF", False), ("none", False),
+        ("", False), ("None", False), ("true", True), ("locked", True), ("unknown", True), ("1", True), ("x", True),
+    ],
+)
+def test_truth_rule(result: str, expected: bool) -> None:
+    assert truth(result) is expected
+
+
+async def test_example_records_match_design(renderer: Renderer, example_menu: dict[str, Any]) -> None:
+    """The records equal the MENU answer of DESIGN.md 7.7 (without the samples rev and arev)."""
+    snap = renderer.render_menu(example_menu, "r")
+    answer = load_fixture("menu_answer_example.json")
+    static = {"id", "type", "name", "arev", "exit", "title", "items", "buttons", "app", "history"}
+
+    def check(items: list[dict[str, Any]]) -> None:
+        for item in items:
+            expected = {k: v for k, v in item.items() if k not in static}
+            assert snap.records[item["id"]] == expected, item["id"]
+            if "items" in item:
+                check(item["items"])
+
+    check(answer["items"])
+    assert snap.chips == answer["chips"]
+    assert snap.card_title == answer["card"]["title"]
+    assert "h0d3nn" not in snap.records
+
+
+async def test_visible_false_record(renderer: Renderer) -> None:
+    item = {"id": "aaaaa1", "type": "toggle", "name": "T", "entity": "light.bed_light", "visible": "{{ 'off' }}", "icon": "mdi:bed"}
+    assert records(renderer, item)["aaaaa1"] == {"visible": False, "icon": "bed"}
+    item["visible"] = "{{ 'locked' }}"
+    assert "visible" not in records(renderer, item)["aaaaa1"]
+    # A visible template that fails counts as true, with the error.
+    item["visible"] = "{{ 1 / 0 }}"
+    rec = records(renderer, item)["aaaaa1"]
+    assert "visible" not in rec and rec["error"] == "template"
+
+
+async def test_confirm_when_truth_rule(renderer: Renderer, hass: HomeAssistant) -> None:
+    item = {
+        "id": "aaaaa1", "type": "toggle", "name": "Door", "entity": "lock.front_door",
+        "confirm": {"when": "{{ states('lock.front_door') }}"},
+    }
+    # "locked" is true by the truth rule: a confirm is needed.
+    assert records(renderer, item)["aaaaa1"]["confirm"] == "Door?"
+    item["confirm"] = {"text": "Sure?", "when": "{{ is_state('lock.front_door', 'unlocked') }}"}
+    assert records(renderer, item)["aaaaa1"]["confirm"] == ""
+    item["confirm"] = {"text": "Sure?", "when": "{{ 1 / 0 }}"}
+    rec = records(renderer, item)["aaaaa1"]
+    assert rec["confirm"] == "Sure?" and rec["error"] == "template"
+    item["confirm"] = {}
+    assert records(renderer, item)["aaaaa1"]["confirm"] == "Door?"
+
+
+async def test_states_map_and_star(renderer: Renderer, hass: HomeAssistant) -> None:
+    item = {
+        "id": "aaaaa1", "type": "cover", "name": "G", "entity": "cover.garage_door",
+        "states": {"closed": {"color": "ok", "text": "Zatvorená"}, "*": {"color": "on", "mark": "pause"}},
+    }
+    rec = records(renderer, item)["aaaaa1"]
+    assert (rec["state"], rec["color"], rec["mark"]) == ("Zatvorená", "ok", "")
+    hass.states.async_set("cover.garage_door", "opening")
+    rec = records(renderer, item)["aaaaa1"]
+    assert (rec["state"], rec["color"], rec["mark"]) == ("", "on", "pause")
+    # With a state template, the key is the template result.
+    item["state"] = "{{ 'closed' }}"
+    rec = records(renderer, item)["aaaaa1"]
+    assert (rec["state"], rec["color"]) == ("Zatvorená", "ok")
+
+
+async def test_color_template_wins(renderer: Renderer) -> None:
+    item = {
+        "id": "aaaaa1", "type": "info", "name": "I", "entity": "lock.front_door",
+        "states": {"locked": {"color": "ok"}}, "color": "{{ 'bad' }}", "emoji_marks": True,
+        "state": "\U0001f512 zamknuté",
+    }
+    rec = records(renderer, item)["aaaaa1"]
+    assert (rec["state"], rec["color"], rec["mark"]) == ("zamknuté", "bad", "lock")
+    # A color result that is not one of the 4 colors is ignored.
+    item["color"] = "{{ 'pink' }}"
+    rec = records(renderer, item)["aaaaa1"]
+    assert rec["color"] == "ok"
+
+
+async def test_emoji_rule_only_with_emoji_marks(renderer: Renderer) -> None:
+    item = {"id": "aaaaa1", "type": "info", "name": "I", "state": "\U0001f513 otvorená"}
+    rec = records(renderer, item)["aaaaa1"]
+    assert rec["state"] == "\U0001f513 otvorená" and rec["color"] == "muted"
+    item["emoji_marks"] = True
+    rec = records(renderer, item)["aaaaa1"]
+    assert (rec["state"], rec["color"], rec["mark"]) == ("otvorená", "bad", "lock-open")
+
+
+async def test_domain_defaults(renderer: Renderer, hass: HomeAssistant) -> None:
+    lock = {"id": "aaaaa1", "type": "toggle", "name": "L", "entity": "lock.front_door"}
+    cover = {"id": "aaaaa2", "type": "cover", "name": "C", "entity": "cover.garage_door"}
+    recs = records(renderer, lock, cover)
+    assert (recs["aaaaa1"]["color"], recs["aaaaa1"]["mark"]) == ("ok", "lock")
+    assert (recs["aaaaa2"]["color"], recs["aaaaa2"]["mark"]) == ("ok", "")
+    for state, color, mark in (("unlocked", "bad", "lock-open"), ("jammed", "bad", "lock-open"), ("open", "bad", "lock-open")):
+        hass.states.async_set("lock.front_door", state)
+        rec = records(renderer, lock)["aaaaa1"]
+        assert (rec["color"], rec["mark"]) == (color, mark)
+    for state, color in (("open", "bad"), ("opening", "on"), ("closing", "on")):
+        hass.states.async_set("cover.garage_door", state)
+        assert records(renderer, cover)["aaaaa2"]["color"] == color
+    # A states map or a color turns the domain default off.
+    lock2 = dict(lock, states={"x": {"color": "ok"}})
+    assert records(renderer, lock2)["aaaaa1"]["mark"] == ""
+
+
+async def test_toggle_on_color(renderer: Renderer) -> None:
+    on = {"id": "aaaaa1", "type": "toggle", "name": "A", "entity": "light.kitchen_lights"}
+    off = {"id": "aaaaa2", "type": "toggle", "name": "B", "entity": "light.bed_light"}
+    recs = records(renderer, on, off)
+    assert (recs["aaaaa1"]["color"], recs["aaaaa1"]["on"]) == ("on", True)
+    assert (recs["aaaaa2"]["color"], recs["aaaaa2"]["on"]) == ("muted", False)
+
+
+async def test_group_count_and_color(renderer: Renderer, hass: HomeAssistant) -> None:
+    a = {"id": "aaaaa1", "type": "toggle", "name": "A", "entity": "light.bed_light"}
+    b = {"id": "aaaaa2", "type": "toggle", "name": "B", "entity": "light.kitchen_lights", "visible": "{{ false }}"}
+    c = {"id": "aaaaa3", "type": "toggle", "name": "C", "entity": "switch.decorative_lights", "hidden": True}
+    group = {"id": "ggggg1", "type": "group", "name": "G", "items": [a, b, c]}
+    rec = records(renderer, group)["ggggg1"]
+    # B is on but has visible false, C is on but hidden: the group is muted.
+    assert rec["count"] is True and rec["color"] == "muted" and rec["state"] == "" and rec["raw"] == ""
+    hass.states.async_set("light.bed_light", "on")
+    assert records(renderer, group)["ggggg1"]["color"] == "on"
+    # A group with a state or a color has no count.
+    assert "count" not in records(renderer, dict(group, state="{{ 'x' }}"))["ggggg1"]
+    rec = records(renderer, dict(group, color="{{ 'bad' }}"))["ggggg1"]
+    assert "count" not in rec and rec["color"] == "bad"
+
+
+async def test_icon_order(renderer: Renderer, hass: HomeAssistant) -> None:
+    hass.states.async_set("light.attr", "on", {"icon": "mdi:ceiling-light"})
+    hass.states.async_set("light.badattr", "on", {"icon": "mdi:no-such-icon"})
+    items = [
+        {"id": "aaaaa1", "type": "toggle", "name": "A", "entity": "light.attr", "icon": "mdi:bed"},
+        {"id": "aaaaa2", "type": "toggle", "name": "B", "entity": "light.attr"},
+        {"id": "aaaaa3", "type": "toggle", "name": "C", "entity": "light.badattr"},
+        {"id": "aaaaa4", "type": "action", "name": "D", "tap": {"action": "a.b"}},
+        {"id": "aaaaa5", "type": "toggle", "name": "E", "entity": "light.attr", "icon": "{{ 'mdi:not-there' }}"},
+        {"id": "aaaaa6", "type": "toggle", "name": "F", "entity": "light.attr", "icon": "{{ 'mdi:door' }}"},
+        {"id": "aaaaa7", "type": "info", "name": "G", "entity": "weather.home"},
+        {"id": "aaaaa8", "type": "app", "name": "H", "app": {"target": "music"}},
+    ]
+    recs = records(renderer, *items)
+    assert [recs[i["id"]]["icon"] for i in items] == [
+        "bed", "ceiling-light", "lightbulb", "play", "ceiling-light", "door", "gauge", "home-assistant",
+    ]
+
+
+async def test_group_icon_rule(renderer: Renderer) -> None:
+    plain = {"id": "aaaaa1", "type": "action", "name": "A", "tap": {"action": "a.b"}}
+    lamp = {"id": "aaaaa2", "type": "toggle", "name": "B", "entity": "light.bed_light"}
+    group = {"id": "ggggg1", "type": "group", "name": "G", "items": [plain, lamp]}
+    assert records(renderer, group)["ggggg1"]["icon"] == "lightbulb"
+    group["items"] = [plain]
+    assert records(renderer, group)["ggggg1"]["icon"] == "folder-home"
+    group["icon"] = "mdi:sofa"
+    assert records(renderer, group)["ggggg1"]["icon"] == "sofa"
+
+
+async def test_one_bad_template_breaks_one_item(renderer: Renderer) -> None:
+    bad = {"id": "aaaaa1", "type": "info", "name": "A", "entity": "sensor.outside_temperature", "state": "{{ 1 / 0 }}"}
+    good = {"id": "aaaaa2", "type": "info", "name": "B", "state": "{{ 'fine' }}"}
+    snap = renderer.render_menu(menu_of(bad, good), "r")
+    # The failed field gets its default (7.1) and the record gets error: template.
+    assert snap.records["aaaaa1"]["error"] == "template"
+    assert snap.records["aaaaa1"]["state"] == "15.6 °C"
+    assert "division by zero" in snap.errors["aaaaa1"]
+    assert snap.records["aaaaa2"] == {"state": "fine", "raw": "", "color": "muted", "mark": "", "icon": "gauge"}
+    assert renderer.stats["aaaaa1"].error_class == "TemplateError"
+
+
+async def test_default_state_lines(renderer: Renderer, hass: HomeAssistant) -> None:
+    hass.states.async_set("sensor.word", "sunny")
+    hass.states.async_set("input_number.n", "60.0", {"min": 0, "max": 100, "step": 10, "unit_of_measurement": "%"})
+    hass.states.async_set("light.dark", "unavailable")
+    items = [
+        {"id": "aaaaa1", "type": "action", "name": "A", "entity": "lock.front_door", "tap": {"action": "a.b"}},
+        {"id": "aaaaa2", "type": "toggle", "name": "B", "entity": "lock.front_door"},
+        {"id": "aaaaa3", "type": "info", "name": "C", "entity": "sensor.outside_temperature"},
+        {"id": "aaaaa4", "type": "info", "name": "D", "entity": "sensor.word"},
+        {"id": "aaaaa5", "type": "cover", "name": "E", "entity": "cover.garage_door"},
+        {"id": "aaaaa6", "type": "level", "name": "F", "entity": "input_number.n"},
+        {"id": "aaaaa7", "type": "level", "name": "G", "entity": "light.dark"},
+        {"id": "aaaaa8", "type": "select", "name": "H", "entity": "select.speed"},
+        {"id": "aaaaa9", "type": "app", "name": "I", "app": {"target": "todo"}},
+        {"id": "aaaab1", "type": "toggle", "name": "J", "entity": "light.not_there"},
+    ]
+    recs = records(renderer, *items)
+    got = [(recs[i["id"]]["state"], recs[i["id"]]["raw"]) for i in items]
+    assert got == [
+        ("", "locked"), ("", "locked"), ("15.6 °C", "15.6"), ("", "sunny"), ("", "closed"),
+        ("60 %", "60.0"), ("", "unavailable"), ("ridiculous_speed", "ridiculous_speed"), ("", ""),
+        ("", "unavailable"),
+    ]
+    assert recs["aaaaa6"]["level"] == {"value": 60, "min": 0, "max": 100, "step": 10, "unit": "%"}
+    assert recs["aaaaa7"]["level"]["value"] is None
+
+
+async def test_state_cut_to_64(renderer: Renderer) -> None:
+    item = {"id": "aaaaa1", "type": "info", "name": "A", "state": "{{ 'x' * 100 }}"}
+    assert records(renderer, item)["aaaaa1"]["state"] == "x" * 64
+
+
+async def test_chips_and_card_title(renderer: Renderer) -> None:
+    menu = menu_of(
+        chips=[
+            {"id": "cccc01", "icon": "mdi:lightbulb", "text": "{{ 'abcdefghijklmnop' }}", "color": "{{ 'on' }}"},
+            {"id": "cccc02", "icon": "{{ 'mdi:nope' }}", "text": "x", "color": "pink"},
+            {"id": "cccc03", "icon": "", "text": "{{ 1 / 0 }}", "color": "ok"},
+        ],
+        card={"tiles": [], "title": "{{ 1 / 0 }}"},
+    )
+    snap = renderer.render_menu(menu, "r")
+    assert snap.chips == [
+        {"id": "cccc01", "icon": "lightbulb", "text": "abcdefghijkl", "color": "on"},
+        {"id": "cccc02", "icon": "", "text": "x", "color": "muted"},
+        {"id": "cccc03", "icon": "", "text": "", "color": "muted", "error": "template"},
+    ]
+    assert snap.card_title == ""
+
+
+async def test_hidden_and_preview(renderer: Renderer, example_menu: dict[str, Any]) -> None:
+    group = {"id": "ggggg1", "type": "group", "name": "G", "hidden": True, "items": [
+        {"id": "aaaaa1", "type": "info", "name": "A"},
+    ]}
+    menu = menu_of(group, {"id": "aaaaa2", "type": "info", "name": "B", "hidden": True})
+    assert renderer.render_menu(menu, "r").records == {}
+    snap = renderer.render_menu(menu, "r", include_hidden=True)
+    assert {k: v.get("hidden") for k, v in snap.records.items()} == {"ggggg1": True, "aaaaa1": True, "aaaaa2": True}
+    assert set(snap.timings_ms) == {"ggggg1", "aaaaa1", "aaaaa2"}
+
+
+async def test_type_fields(renderer: Renderer, hass: HomeAssistant) -> None:
+    hass.states.async_set("select.big", "o3", {"options": [f"o{i}" for i in range(25)]})
+    hass.states.async_set("cover.pos", "open", {"current_position": 40})
+    recs = records(
+        renderer,
+        {"id": "aaaaa1", "type": "select", "name": "S", "entity": "select.big"},
+        {"id": "aaaaa2", "type": "cover", "name": "C", "entity": "cover.pos"},
+        {"id": "aaaaa3", "type": "action", "name": "P", "tap": {"action": "a.b"}, "pin": {"mode": "check"}},
+    )
+    assert len(recs["aaaaa1"]["options"]) == 20 and recs["aaaaa1"]["option"] == "o3"
+    assert recs["aaaaa2"]["position"] == 40
+    assert recs["aaaaa3"]["pin"] is True and "pin_locked" not in recs["aaaaa3"]
+
+
+async def test_cache_two_seconds_and_clear_on_save(
+    hass: HomeAssistant, runtime: HaMenuRuntime, example_menu: dict[str, Any]
+) -> None:
+    now = [1000.0]
+    with patch("custom_components.ha_menu.clock.monotonic", side_effect=lambda: now[0]):
+        runtime.renderer.clear()
+        first = runtime.snapshot()
+        assert first.chips[0]["text"] == "5 on"
+        hass.states.async_set("light.bed_light", "on")
+        now[0] += 1.9
+        assert runtime.snapshot() is first
+        now[0] += 0.2
+        second = runtime.snapshot()
+        assert second is not first and second.chips[0]["text"] == "6 on"
+        # A save clears the cache at once.
+        menu = dict(example_menu, title="New")
+        await save_menu(runtime, menu)
+        hass.states.async_set("light.bed_light", "off")
+        third = runtime.snapshot()
+        assert third is not second and third.chips[0]["text"] == "5 on"
