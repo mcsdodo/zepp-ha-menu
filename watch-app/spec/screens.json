@@ -1,5 +1,5 @@
 {
-  "_doc": "Screen mockups for SPEC.md. tools/spec_page.py draws each screen as a round 480 x 480 watch screen. Screen field status: planned, later, built, verified (a badge on the page). Row fields: icon (an MDI name of the app font, SPEC.md \"Row icons\"), name, sub (state line), tone (on|ok|bad|muted|accent|plain), right (toggle-on|toggle-off|chev|spin|check|none), style (normal|confirm|done|error|dim). Names and texts are the watch texts. States are sample values.",
+  "_doc": "Screen mockups for SPEC.md. tools/spec_page.py draws each screen as a round 480 x 480 watch screen. Screen field status: planned (approved, no code yet), built (in the code, the tests pass, on the watch, the operator did not check it yet), verified (the operator saw it work on the watch). The page shows it as a badge. Row fields: icon (an MDI name of the app font, SPEC.md \"Row icons\"), name, sub (state line), tone (on|ok|bad|muted|accent|plain), right (toggle-on|toggle-off|chev|spin|check|none), style (normal|confirm|done|error|dim). Names and texts are the watch texts. States are sample values.",
   "accent": "#ff9933",
   "screens": [
     {
@@ -46,7 +46,7 @@
     {
       "id": "done",
       "name": "Result",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "note": "fresh",
       "scroll": 2,
@@ -96,15 +96,15 @@
         {"icon": "lightbulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
       ],
       "text": [
-        "Each row icon is a glyph of Material Design Icons (MDI), the icon set of HA, from an icon font in the app. The glyph takes the color of the row state, as the icons do now.",
-        "The icon comes from the `icon` attribute of the entity in HA (for example `mdi:garage`), else from the rules of the app (SPEC.md, \"Row icons\"). The PC row gets `desktop-tower` from the new rule for the word `pc`.",
-        "The 5 icons of today change to their MDI shapes: `garage`, `car`, `door`, `television`, `lightbulb`."
+        "Each row icon is a glyph of Material Design Icons (MDI), the icon set of HA, from an icon font in the app. The glyph takes the color of the row state.",
+        "The icon comes from the `icon` attribute of the entity in HA (for example `mdi:garage`), else from the rules of the app (SPEC.md, \"Row icons\"). The PC row gets `desktop-tower` from the rule for the word `pc`.",
+        "By the rules, the rows of `menu.json` use `garage`, `car`, `door`, `desktop-tower`, `television` and `lightbulb`."
       ]
     },
     {
       "id": "offline",
       "name": "Offline",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "banner": "Telefón nedostupný",
       "note": "pred 12 min",
@@ -141,7 +141,7 @@
     {
       "id": "loading",
       "name": "First start",
-      "status": "planned",
+      "status": "built",
       "kind": "loading",
       "title": "Home",
       "text": [
@@ -182,14 +182,14 @@
       "text": [
         "Swipe up on the face to see it. The card shows the first 3 items of `menu.json`: icon, state and name. An open or unlocked item has a red tile. The 4th tile, \"Ďalšie\", opens the app.",
         "A tap on a tile does the action of the item, through the action screen (SPEC.md, \"Shortcut card\"). An item needs 2 taps: the tile tap and 1 tap on the action screen. A door or the PC needs 3 taps: the tile tap and 2 taps on the action screen. A tap on a group opens the group screen. A tap on the title opens the home screen.",
-        "Sizes are assumed: 400 x 264 px. The watch gives the real width, margin and corner radius (`getAppWidgetSize()`)."
+        "The card is 400 x 264 px, with a margin of 40 px and a corner radius of 36 px (measured on the T-Rex 3 Pro with `getAppWidgetSize()`)."
       ]
     },
     {
       "id": "card-old",
       "name": "Shortcut card, old states",
       "kind": "shortcut",
-      "status": "planned",
+      "status": "built",
       "old": true,
       "age": "pred 3 h",
       "tiles": [
@@ -207,7 +207,7 @@
       "id": "card-empty",
       "name": "Shortcut card, no data",
       "kind": "shortcut",
-      "status": "planned",
+      "status": "built",
       "empty": ["Zatiaľ bez údajov", "Ťukni a otvor HA Menu"],
       "text": [
         "Before the first start of the app, or after a cache reset. A tap opens the app."
@@ -242,18 +242,6 @@
         "After 2 taps for \"Auto\" (no confirm): the tile tap, then \"Ťukni ešte 1x\" on the action screen and 1 tap. First \"posielam...\" with a spinner around the icon.",
         "When HA answers: a check, \"hotovo\" and the new state for 1.5 s, then back to the card. The tile shows the new state.",
         "An error: a red x and the text of \"States and errors\" (for example \"HA nedostupný\", \"Bez odpovede\") for 3 s, then back to the card."
-      ]
-    },
-    {
-      "id": "cover",
-      "name": "Garage screen (later)",
-      "kind": "cover",
-      "status": "later",
-      "title": "Garáž",
-      "state": "zatvorená",
-      "text": [
-        "Later, if wanted (open question 4). Up, stop and down for `cover.garage_door`, with the state in large type.",
-        "`menu.json` has no field for this. The screen would open from a long press on the Garáž row, so the file stays the same for the Garmin watch."
       ]
     }
   ]
