@@ -388,3 +388,110 @@ test('the hold after no answer comes from opts.hold_ms of the menu', async () =>
   s.timers.advance(3000)
   assert.equal(s.c.tap(night, 'touch'), 'armed')
 })
+
+test('a CALL answer wins over an older MENU answer; the static fields come from the new menu', async () => {
+  // A cached menu: the start sends MENU. A tap of the ceiling toggle answers
+  // before that MENU (DESIGN.md 8.4, "A CALL answer wins").
+  const s = setup({ cached: { menu: withPhone(fx.menu()), at: 1 }, groupId: 'g5h7hh' })
+  s.c.start()
+  const menuReq = s.reqs[0]
+  assert.equal(menuReq.method, METHODS.MENU)
+  s.timers.advance(100)
+  const ceil = s.c.screen().rows.find((r) => r.id === 'a1z9ii')
+  assert.equal(s.c.tap(ceil, 'touch'), 'sent')
+  const call = last(s.reqs)
+  call.d.resolve({ ok: true, item: { state: '', raw: 'off', color: 'muted', mark: '', icon: 'lightbulb', on: false, confirm: '' } })
+  await flush()
+  const fresh = withPhone(fx.menu())
+  fresh.items[7].items[0].arev = 'ffffffff'
+  menuReq.d.resolve(fresh)
+  await flush()
+  const it = s.st.menu.items[7].items[0]
+  assert.equal(it.on, false, 'the MENU record is older than the CALL answer')
+  assert.equal(it.arev, 'ffffffff', 'the arev comes from the new menu')
+  assert.equal(s.st.menu.items[0].raw, 'closed')
+})
+
+test('the phone strip of a read error with connectStatus() true: the next clock check reads again', async () => {
+  const s = setup()
+  s.c.start()
+  await answer(s, withPhone(fx.menu()))
+  s.timers.advance(REFRESH_MS)
+  await fail(s, { code: 2, message: 'ble' })
+  assert.equal(s.st.link.strip, 'phone')
+  assert.equal(s.c.refreshing(), false)
+  const n = s.reqs.length
+  // the clock of the page (CLOCK_MS): connectStatus() says true
+  s.c.setConnected(true)
+  assert.equal(s.reqs.length, n + 1)
+  assert.equal(last(s.reqs).method, METHODS.STATES)
+  // the strip stays while the read waits, and no "Loading..." shows
+  assert.equal(s.c.head().strip, 'Phone unreachable')
+  assert.doesNotMatch(s.c.head().note, /Loading/)
+  // the phone still does not answer: the strip stays, the next check reads again
+  await fail(s, { code: 1, message: 'shake' })
+  assert.equal(s.st.link.strip, 'phone')
+  s.c.setConnected(true)
+  assert.equal(s.reqs.length, n + 2)
+  await answer(s, withPhone(fx.states()))
+  assert.equal(s.st.link.strip, null)
+  s.timers.advance(REFRESH_MS)
+  assert.equal(s.reqs.length, n + 3, 'the timed refresh runs again')
+})
+
+test('the phone strip of a CALL error with connectStatus() true: the next clock check reads again', async () => {
+  const s = setup()
+  s.c.start()
+  await answer(s, withPhone(fx.menu()))
+  const night = s.c.screen().rows.find((r) => r.id === 'q8w2cc')
+  s.c.tap(night, 'touch')
+  s.timers.advance(700)
+  s.c.tap(night, 'touch')
+  await fail(s, { code: 3, message: 'app closed' })
+  assert.equal(s.st.link.strip, 'phone')
+  const n = s.reqs.length
+  s.c.setConnected(true)
+  assert.equal(s.reqs.length, n + 1)
+  await answer(s, withPhone(fx.states()))
+  assert.equal(s.st.link.strip, null)
+})
+
+test('a STATES answer after a CALL error cleared the menu: MENU at once', async () => {
+  const s = setup()
+  s.c.start()
+  await answer(s, withPhone(fx.menu()))
+  s.timers.advance(REFRESH_MS)
+  const statesReq = last(s.reqs)
+  const ceilRow = s.c.screen().rows.find((r) => r.id === 'q8w2cc')
+  s.c.tap(ceilRow, 'touch')
+  s.timers.advance(700)
+  s.c.tap(ceilRow, 'touch')
+  // the CALL error carries demo: true (the demo was turned on)
+  await fail(s, { code: 'BAD_ITEM', demo: true })
+  assert.equal(s.st.menu, null)
+  const n = s.reqs.length
+  statesReq.d.resolve(withPhone(fx.states()))
+  await flush()
+  assert.equal(s.st.menu, null)
+  assert.equal(s.reqs.length, n + 1)
+  assert.equal(last(s.reqs).method, METHODS.MENU)
+})
+
+test('a STATES answer after a CALL STALE_MENU: MENU at once', async () => {
+  const s = setup()
+  s.c.start()
+  await answer(s, withPhone(fx.menu()))
+  s.timers.advance(REFRESH_MS)
+  const statesReq = last(s.reqs)
+  const night = s.c.screen().rows.find((r) => r.id === 'q8w2cc')
+  s.c.tap(night, 'touch')
+  s.timers.advance(700)
+  s.c.tap(night, 'touch')
+  await fail(s, { code: 'STALE_MENU', rev: 'x' })
+  assert.equal(s.st.link.menuLoaded, false)
+  const n = s.reqs.length
+  statesReq.d.resolve(withPhone(fx.states()))
+  await flush()
+  assert.equal(s.reqs.length, n + 1)
+  assert.equal(last(s.reqs).method, METHODS.MENU)
+})

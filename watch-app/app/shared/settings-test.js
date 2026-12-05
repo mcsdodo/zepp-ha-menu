@@ -168,7 +168,10 @@ export function createTestRunner({ getItem, setItem, run }) {
 
   async function check() {
     const id = getItem(SETTINGS_KEYS.testRequest)
-    if (typeof id !== 'string' || id === '' || id === running) return false
+    if (typeof id !== 'string' || id === '') return false
+    // One test at a time. A newer press while a test runs waits: the end of
+    // that test checks the id again.
+    if (running !== null) return false
     const done = parseTestResult(getItem(SETTINGS_KEYS.testResult))
     if (done && done.id === id) return false
     running = id

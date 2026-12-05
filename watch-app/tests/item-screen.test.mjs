@@ -18,7 +18,8 @@ import {
   pinPageOf,
   statusOf,
   PIN_LEAVE_MS,
-  ITEM_PAGES
+  ITEM_PAGES,
+  lockLeftS
 } from '../app/shared/item-screen.js'
 import { bootSession } from '../app/shared/session.js'
 import { METHODS, CALL_TIMEOUT_MS } from '../app/shared/messages.js'
@@ -314,4 +315,89 @@ test('levelRow and selectRow carry their field', () => {
   assert.deepEqual(levelRow(it, 5).params, { value: 5 })
   assert.deepEqual(selectRow(it, 'a').params, { option: 'a' })
   assert.equal(levelRow(it, 5).exit, true)
+})
+
+test('PIN: the lock of a cached record ages with the cache; an ended lock lets the PIN through', async () => {
+  const m = fx.menu()
+  m.items.find((i) => i.id === ALARM).pin_locked = 300
+  const s = setup(ALARM, {}, m)
+  // the cache is 1 h old (the card opens the pad with no read)
+  s.st.link.at = s.timers.now() - 3600000
+  const pad = createPinPad(Object.assign({}, s.o, { key: ALARM }))
+  assert.equal(pad.view().msg, '')
+  assert.equal(pad.leaving(), false)
+  for (const k of ['1', '2', '3', '4']) pad.press(k, 'key')
+  assert.equal(pad.press('ok', 'key'), 'sent')
+  assert.equal(last(s.reqs).params.pin, '1234')
+  // 4 min old: 1 min is left
+  s.st.link.at = s.timers.now() - 240000
+  const pad2 = createPinPad(Object.assign({}, s.o, { key: ALARM }))
+  assert.equal(pad2.view().msg, 'Locked for 1 min')
+  assert.equal(lockLeftS({ pin_locked: 300 }, 1000, 1000 + 61000), 239)
+  assert.equal(lockLeftS({ pin_locked: 300 }, null, 5000), 300, 'no time: the value as it is')
+  assert.equal(lockLeftS({ pin_locked: 300 }, 9000, 5000), 300, 'the clock moved back: the value as it is')
+  assert.equal(lockLeftS({}, 0, 5000), 0)
+})
+
+test('a pending answer on an item screen reads STATES after "sent"; the screen shows the new record', async () => {
+  const s = setup(GARAGE)
+  let changes = 0
+  const call = createItemCall(Object.assign({}, s.o, { onChange: () => changes++ }))
+  const rows = coverRows(call.item(), tEn)
+  call.press(rows[0])
+  last(s.reqs).d.resolve({ ok: true, pending: true, item: { state: '', raw: 'closed', color: 'ok', mark: '', icon: 'garage', confirm: '', position: null } })
+  await flush()
+  assert.equal(call.status(rows[0].id).text, 'sent')
+  const n = s.reqs.length
+  s.timers.advance(DONE_MS)
+  assert.equal(s.reqs.length, n + 1)
+  const r = last(s.reqs)
+  assert.equal(r.method, METHODS.STATES)
+  assert.deepEqual(r.params, { rev: '3f9c0a1b77e2', ctx: CTX })
+  const before = changes
+  r.d.resolve({ rev: '3f9c0a1b77e2', records: { [GARAGE]: { state: '', raw: 'opening', color: 'bad', mark: '', icon: 'garage-open', confirm: '', position: 20 } } })
+  await flush()
+  assert.equal(call.item().raw, 'opening')
+  assert.ok(changes > before)
+})
+
+test('a pending answer on the level screen: the local value starts again from the read', async () => {
+  const s = setup(LIGHT)
+  const lv = createLevelScreen(s.o)
+  lv.step(-1)
+  assert.equal(lv.send('key'), 'sent')
+  last(s.reqs).d.resolve({ ok: true, pending: true, item: fx.menu().items[4] })
+  await flush()
+  s.timers.advance(DONE_MS)
+  const r = last(s.reqs)
+  assert.equal(r.method, METHODS.STATES)
+  const rec = Object.assign({}, fx.menu().items[4], { state: '90 %', level: { value: 90, min: 0, max: 100, step: 10, unit: '%' } })
+  delete rec.id
+  r.d.resolve({ rev: '3f9c0a1b77e2', records: { [LIGHT]: rec } })
+  await flush()
+  assert.match(lv.view(tEn).text, /90/)
+})
+
+test('a pending answer on an item screen with a STATES 409 reads MENU', async () => {
+  const s = setup(SPEED)
+  const call = createItemCall(s.o)
+  call.press(selectRow(call.item(), 'light_speed'))
+  last(s.reqs).d.resolve({ ok: true, pending: true, item: fx.menu().items[5] })
+  await flush()
+  s.timers.advance(DONE_MS)
+  last(s.reqs).d.reject({ code: 'STALE_MENU', rev: 'x' })
+  await flush()
+  assert.equal(last(s.reqs).method, METHODS.MENU)
+})
+
+test('the PIN pad does not read after a pending answer: it goes back, and the list reads', async () => {
+  const s = setup(ALARM)
+  const pad = createPinPad(Object.assign({}, s.o, { key: ALARM }))
+  for (const k of ['1', '2', '3', '4', 'ok']) pad.press(k, 'key')
+  last(s.reqs).d.resolve({ ok: true, pending: true, item: fx.menu().items[6] })
+  await flush()
+  const n = s.reqs.length
+  s.timers.advance(DONE_MS)
+  assert.equal(s.reqs.length, n)
+  assert.equal(s.ev.backs, 1)
 })

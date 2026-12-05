@@ -16,12 +16,16 @@
 //     failures in a row (link.js afterBackgroundError).
 //   - The first read of the app session is MENU, later reads are STATES. A
 //     STATES 409 (STALE_MENU) reads MENU at once.
-//   - A CALL answer wins: a STATES answer drops the record of each id whose
-//     CALL answer came after the STATES request started (session clock).
+//   - A CALL answer wins: a STATES or MENU answer drops the record of each
+//     id whose CALL answer came after the read started (session clock); for
+//     MENU the record of the current menu stays (session.js menuWithNewer).
+//   - A STATES answer after the menu was cleared, or after a CALL
+//     STALE_MENU, reads MENU at once.
 //   - The demo flag and the Reset cache id of each answer and error can
 //     clear the menu and the cache (cache.js switchOf).
 // The timed refresh stops after the errors of refresh.js STOP_CODES and when
-// Bluetooth is lost. It starts again after SELECT held, a new page, a good
+// Bluetooth is lost. A phone strip of an error while connectStatus() says
+// true counts as a lost Bluetooth: the next setConnected(true) reads again. It starts again after SELECT held, a new page, a good
 // foreground read, or Bluetooth back.
 //
 // opts:
@@ -61,7 +65,8 @@ import {
   callParams,
   afterCallAnswer,
   afterCallFailure,
-  holdOf
+  holdOf,
+  menuWithNewer
 } from './session.js'
 
 export function createListController(opts) {
@@ -74,6 +79,10 @@ export function createListController(opts) {
   // The read that waits: { background, start }.
   let readInfo = null
   let connected = true
+  // The phone strip came from an error (zml code 1, 2 or 3) while
+  // connectStatus() said true. connected is then false, so that the next
+  // setConnected(true) (the clock of the page, onBleChanged) reads again.
+  let phoneErr = false
 
   function changed() {
     if (!dead) opts.onChange()
@@ -95,6 +104,7 @@ export function createListController(opts) {
     timers: timers,
     newRequestId: opts.newRequestId,
     holdMs: () => holdOf(st.menu),
+    holds: st.holds,
     buzz: (kind) => {
       if (opts.buzz) opts.buzz(kind)
     },
@@ -134,6 +144,7 @@ export function createListController(opts) {
   // Bluetooth is lost: the phone strip, the read is dropped, the refresh stops.
   function lost() {
     connected = false
+    phoneErr = false
     reader.abandon()
     readInfo = null
     st.link = afterBle(st.link, false)
@@ -164,6 +175,7 @@ export function createListController(opts) {
           // Every call fails (a bad token, no route to HA, no Bluetooth):
           // the strip, not a row error.
           if (stopsRefresh(err)) refresh.stop()
+          if (st.link.strip === 'phone') phoneFailed()
           actions.cancelConfirm()
           blinkAt = timers.now()
           changed()
@@ -215,7 +227,8 @@ export function createListController(opts) {
         readFailed(info, { code: ERROR_CODES.BAD_MENU, message: 'no items' })
         return
       }
-      st.menu = Object.assign({}, data)
+      // A CALL answer that came after this MENU request started wins.
+      st.menu = menuWithNewer(st, data, info.start)
       st.link = afterGood(st.link, now, true)
     } else {
       if (sw.next === 'menu') {
@@ -227,6 +240,13 @@ export function createListController(opts) {
       }
       if (!data || typeof data !== 'object' || !data.records || typeof data.records !== 'object') {
         readFailed(info, { code: ERROR_CODES.BAD_BODY, message: 'no records' })
+        return
+      }
+      if (!st.menu) {
+        // The menu was cleared while this STATES waited (the demo flag of a
+        // CALL error): the answer has nothing to apply to. MENU now.
+        changed()
+        read(info.background)
         return
       }
       st.menu = applyStates(st.menu, data, st.clock ? st.clock.newerThan(info.start) : [])
@@ -242,6 +262,9 @@ export function createListController(opts) {
     }
     writeSession(st, opts.cache)
     changed()
+    // A CALL STALE_MENU while this STATES waited: MENU now, not after
+    // REFRESH_MS, so that the next tap has the new arev.
+    if (!st.link.menuLoaded) read(info.background)
   }
 
   function onReadError(kind, err) {
@@ -255,14 +278,20 @@ export function createListController(opts) {
     if (switchOf(st.menu, 'error', err).clear) clearAll()
     const now = isConnected()
     const stops = stopsRefresh(err)
-    if (info.background && st.menu) {
+    if (info.background && st.menu && !st.link.strip) {
       st.link = afterBackgroundError(st.link, err, now, stops)
     } else {
+      // A foreground read, or a strip shows already: the error replaces the
+      // strip at once (the count of 2 failures is for a new strip).
       st.link = afterError(st.link, err, now)
       if (st.link.strip) actions.cancelConfirm()
     }
-    if (st.link.strip === 'phone') refresh.stop()
-    else refresh.answered(err)
+    if (st.link.strip === 'phone') {
+      refresh.stop()
+      phoneFailed()
+    } else {
+      refresh.answered(err)
+    }
     changed()
     // STATES of an old menu (STALE_MENU): MENU now (afterError cleared
     // menuLoaded). A MENU never gives STALE_MENU, so this cannot loop.
@@ -277,6 +306,15 @@ export function createListController(opts) {
     changed()
   }
 
+  // The phone strip of an error. If connectStatus() says true, the phone did
+  // not answer (code 1: no shake; 3: the Zepp App is closed): the next
+  // setConnected(true) reads again (DESIGN.md 8.4, "Bluetooth back").
+  function phoneFailed() {
+    if (!isConnected()) return
+    connected = false
+    phoneErr = true
+  }
+
   function setConnected(c) {
     if (dead || c === connected) return
     if (!c) {
@@ -285,6 +323,15 @@ export function createListController(opts) {
       return
     }
     connected = true
+    if (phoneErr) {
+      // Bluetooth was not lost: the strip stays until the answer, and the
+      // read is a background read (no "Loading..." each CLOCK_MS).
+      phoneErr = false
+      refresh.start()
+      read(true)
+      changed()
+      return
+    }
     st.link = afterBle(st.link, true)
     refresh.start()
     read(false)

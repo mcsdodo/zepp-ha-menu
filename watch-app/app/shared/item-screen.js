@@ -14,7 +14,7 @@
 import { METHODS, CALL_TIMEOUT_MS } from './messages.js'
 import { createRowActions, PHASES } from './row-actions.js'
 import { findItem } from './list-model.js'
-import { callParams, afterCallAnswer, afterCallFailure, holdOf, reloadMenu } from './session.js'
+import { callParams, afterCallAnswer, afterCallFailure, holdOf, reloadMenu, reloadStates } from './session.js'
 import { BLE_ERROR, isStale } from './link.js'
 import { errorText, stateText } from './texts.js'
 import {
@@ -70,6 +70,17 @@ export function pinPageOf(row, confirmed) {
 
 function lockedOf(item) {
   return !!item && typeof item.pin_locked === 'number' && item.pin_locked > 0
+}
+
+// The seconds of a PIN lock that are left now. pin_locked is the number of
+// seconds when HA rendered the record, and the cache does not age it. The
+// record is at least as old as the last read (st.link.at), so the time left
+// is pin_locked minus that age. With no time, or a clock that moved back,
+// the value stays as it is. A lock that this misses is safe: HA answers 423.
+export function lockLeftS(item, at, now) {
+  if (!lockedOf(item)) return 0
+  if (typeof at !== 'number' || typeof now !== 'number' || now < at) return item.pin_locked
+  return Math.max(0, Math.ceil(item.pin_locked - (now - at) / 1000))
 }
 
 // The rows of the cover buttons: [{ id, item, button, label, ... }].
@@ -147,6 +158,10 @@ export function statusOf(view, t) {
 //   onExit()   a good result of an item with exit: go to the watch face
 //   onPin(row) a press needs the PIN: open the PIN screen (pinPageOf)
 //   onResult(item), onDone(key), onError(key, err): optional hooks
+//   pendingRead: false for a screen that goes back after the result (the
+//              PIN pad: the list reads at its start). Else a pending answer
+//              reads the states after "sent" (DESIGN.md 8.5, "Results"), and
+//              the new item goes to onResult.
 export function createItemCall(opts) {
   const st = opts.st
   const timers = opts.timers
@@ -181,6 +196,7 @@ export function createItemCall(opts) {
     timers: timers,
     newRequestId: opts.newRequestId,
     holdMs: () => holdOf(st.menu),
+    holds: st.holds,
     buzz: (kind) => {
       if (opts.buzz) opts.buzz(kind)
     },
@@ -191,6 +207,14 @@ export function createItemCall(opts) {
       hook('onResult', findItem(st.menu, opts.id))
     },
     onExit: () => hook('onExit'),
+    onPending: () => {
+      if (dead || opts.pendingRead === false) return
+      reloadStates(st, opts.request, opts.ctx, opts.cache, timers.now).then((ok) => {
+        if (!ok || dead) return
+        hook('onResult', findItem(st.menu, opts.id))
+        hook('onChange')
+      })
+    },
     onDone: (key) => hook('onDone', key),
     onError: (key, err) => hook('onError', key, err)
   })
@@ -321,6 +345,7 @@ export function createPinPad(opts) {
     Object.assign({}, opts, {
       onChange: () => changed(),
       onPin: null,
+      pendingRead: false,
       onDone: () => {
         if (!dead && opts.onBack) opts.onBack()
       },
@@ -361,9 +386,12 @@ export function createPinPad(opts) {
 
   const key = () => opts.key || opts.id
 
-  // The item is locked when the screen opens: its text, then back.
-  if (lockedOf(call.item())) {
-    msg = errorText({ code: 'PIN_LOCKED', retry_after_s: call.item().pin_locked }, t)
+  // The item is locked when the screen opens: its text, then back. The
+  // lock of a cached record ages with the cache (the card opens the pad
+  // with no read).
+  const left = lockLeftS(call.item(), opts.st.link ? opts.st.link.at : null, timers.now())
+  if (left > 0) {
+    msg = errorText({ code: 'PIN_LOCKED', retry_after_s: left }, t)
     leave()
   }
 

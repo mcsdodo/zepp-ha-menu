@@ -170,3 +170,35 @@ test('the runner writes a thrown error as a failed result', async () => {
 test('no test yet: no lines', () => {
   assert.deepEqual(testView(() => null, tEn), { lines: [], state: 'none' })
 })
+
+test('the runner: a second press while a test runs runs the second test once, after the first', async () => {
+  const data = { [SETTINGS_KEYS.testRequest]: 'A' }
+  const runs = []
+  const waits = []
+  const runner = createTestRunner({
+    getItem: (k) => (k in data ? data[k] : null),
+    // A write is a settings change: the Side Service calls check() again.
+    setItem: (k, v) => {
+      data[k] = v
+      runner.check()
+    },
+    run: () => {
+      runs.push(data[SETTINGS_KEYS.testRequest])
+      return new Promise((res) => waits.push(() => res({ lines: [], last: { ok: true, count: 1 } })))
+    }
+  })
+  runner.check()
+  data[SETTINGS_KEYS.testRequest] = 'B'
+  runner.check()
+  await new Promise((r) => setImmediate(r))
+  assert.deepEqual(runs, ['A'], 'B waits while A runs')
+  waits.shift()()
+  await new Promise((r) => setImmediate(r))
+  await new Promise((r) => setImmediate(r))
+  assert.deepEqual(runs, ['A', 'B'])
+  waits.shift()()
+  await new Promise((r) => setImmediate(r))
+  await new Promise((r) => setImmediate(r))
+  assert.deepEqual(runs, ['A', 'B'])
+  assert.equal(parseTestResult(data[SETTINGS_KEYS.testResult]).id, 'B')
+})

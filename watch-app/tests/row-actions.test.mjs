@@ -358,3 +358,41 @@ test('countdownOf and spinAngles', () => {
   assert.deepEqual(countdownOf(0, 3000), { seconds: 1, start: -90, end: -90 })
   assert.deepEqual(spinAngles(500, 270), { start: 180, end: 450 })
 })
+
+test('a locked PIN cover row opens nothing (DESIGN.md 8.5)', () => {
+  const s = setup()
+  const r = rowFor(Object.assign(item('k3f9aa'), { pin: true, pin_locked: 60 }), tEn)
+  assert.equal(r.action, 'screen')
+  assert.equal(s.actions.tap(r, 'touch'), 'locked')
+})
+
+test('the hold stays on the next page (opts.holds of the app session); no call params are kept', async () => {
+  const holds = {}
+  const s = setup({ holdMs: () => 10000, holds })
+  s.actions.tap(row(CEIL), 'touch')
+  s.timers.advance(CALL_TIMEOUT_MS)
+  assert.deepEqual(Object.keys(holds), [CEIL])
+  assert.deepEqual(Object.keys(holds[CEIL]).sort(), ['at', 'error', 'until'])
+  s.timers.advance(3000)
+  s.actions.destroy()
+  // the next page (a group opened and closed): a new controller of the rows
+  const a2 = createRowActions({ timers: s.timers, holds, holdMs: () => 10000, newRequestId: () => 'x', send: () => new Promise(() => {}), onChange: () => {}, onResult: () => {} })
+  assert.equal(a2.view(CEIL).phase, 'error')
+  assert.equal(displayRow(row(CEIL), a2.view(CEIL), tEn).sub, 'No answer')
+  assert.equal(a2.tap(row(CEIL), 'touch'), 'waiting')
+  assert.equal(a2.retry(CEIL), false, 'a hold of an earlier page has no call to send again')
+  a2.clearResults()
+  assert.equal(a2.tap(row(CEIL), 'touch'), 'waiting')
+  s.timers.advance(10000 - 3000)
+  assert.equal(holds[CEIL], undefined)
+  assert.equal(a2.tap(row(CEIL), 'touch'), 'sent')
+})
+
+test('a hold of the app session that ended, or from a clock that moved back, is dropped', () => {
+  const timers = fakeTimers(50000)
+  const holds = { a: { at: 10000, until: 20000, error: { code: 'TIMEOUT' } }, b: { at: 90000, until: 99000, error: { code: 'TIMEOUT' } } }
+  const a = createRowActions({ timers, holds, newRequestId: () => 'x', send: () => new Promise(() => {}), onChange: () => {}, onResult: () => {} })
+  assert.deepEqual(Object.keys(holds), [])
+  assert.equal(a.view('a'), null)
+  assert.equal(a.view('b'), null)
+})

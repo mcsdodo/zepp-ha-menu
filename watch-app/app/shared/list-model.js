@@ -248,7 +248,7 @@ export function chipsOf(menu) {
 }
 
 // The item with the static fields of old and the record rec.
-function withRecord(old, rec) {
+export function withRecord(old, rec) {
   const out = {}
   for (const f of STATIC_FIELDS) {
     if (Object.prototype.hasOwnProperty.call(old, f)) out[f] = old[f]

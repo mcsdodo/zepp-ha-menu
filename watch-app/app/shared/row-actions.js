@@ -7,7 +7,8 @@
 //   - cancels the confirm of another row
 //   - group row: returns 'open' (the page opens the group screen); cover,
 //     level, select and info with history: 'screen'; app: 'app'
-//   - a row whose PIN is locked: 'locked', nothing opens
+//   - a row whose PIN is locked: 'locked', nothing opens (also a cover row:
+//     its screen does not open)
 //   - row with a confirm text: the first tap arms the confirm for CONFIRM_MS.
 //     A second tap on the same row counts only CONFIRM_GAP_MS or more after
 //     the first; an earlier tap is ignored and the confirm stays. The end of
@@ -31,7 +32,9 @@
 //     first on a toggle. So for the hold (opts.holdMs(), the hold_ms of the
 //     menu, default NO_ANSWER_HOLD_MS) the row sends nothing: a tap returns
 //     'waiting', and a refresh does not clear it. onNoAnswer asks the page to
-//     read the states at once.
+//     read the states at once. With opts.holds (an object in the app
+//     session), the hold also stays on the next page: a new page shows the
+//     row as "No answer" until the hold ends.
 //   - other errors: 'error' with the text of errors.js, until the next
 //     refresh (clearResults) or the next tap on the row.
 // buzz(kind) (optional, the haptics option): 'ok' for done, 'error' for an
@@ -104,6 +107,9 @@ export const PHASES = {
 //              the page adds arev and ctx.
 //   newRequestId() -> a new request id (ctx.js makeRequestId)
 //   holdMs()   optional: the hold after "no answer" (opts.hold_ms of the menu)
+//   holds      optional: { <row id>: { at, until, error } }, the holds of the
+//              app session (session.js st.holds). Only the times and the
+//              error, never the params of the call (no PIN digits).
 //   buzz(kind) optional: 'ok' | 'error' (the haptics option)
 //   onChange(id)        the row of id must be drawn again
 //   onResult(id, item)  a new record of the item (from the answer)
@@ -126,6 +132,7 @@ export function createRowActions(opts) {
   // The ids of the calls that were still sending at destroy().
   const orphans = new Set()
   const scroll = { y: 0, anchorY: 0, lastFrameAt: -Infinity, lastDragAt: -Infinity }
+  const holds = opts.holds && typeof opts.holds === 'object' ? opts.holds : null
 
   function changed(id) {
     if (!dead) opts.onChange(id)
@@ -213,18 +220,61 @@ export function createRowActions(opts) {
     e.phase = PHASES.error
     e.error = error
     e.waitState = isNoAnswer(error)
-    if (e.waitState) {
-      // A timer, not the clock: the clock can move back.
-      e.timer = timers.setTimeout(() => {
-        if (dead || calls.get(id) !== e) return
-        e.timer = null
-        e.waitState = false
-      }, holdMs())
-    }
+    if (e.waitState) holdRow(e, id, holdMs(), null)
     buzz('error')
     changed(id)
     if (e.waitState) hook('onNoAnswer', id)
     hook('onError', id, error)
+  }
+
+  // The hold of the row e for ms. A timer, not the clock: the clock can move
+  // back. h: the hold record of the app session that this restores, or null
+  // for a new hold.
+  function holdRow(e, id, ms, h) {
+    let rec = h
+    if (holds && !rec) {
+      const now = timers.now()
+      rec = { at: now, until: now + ms, error: e.error }
+      holds[id] = rec
+    }
+    e.timer = timers.setTimeout(() => {
+      if (holds && holds[id] === rec) delete holds[id]
+      if (dead || calls.get(id) !== e) return
+      e.timer = null
+      e.waitState = false
+    }, ms)
+  }
+
+  // The holds of an earlier page (opts.holds): the row shows "No answer"
+  // and sends nothing until the hold ends. A hold record from a clock that
+  // moved back is dropped (HA answers BUSY while the call runs).
+  function restoreHolds() {
+    if (!holds) return
+    const now = timers.now()
+    for (const id of Object.keys(holds)) {
+      const h = holds[id]
+      const left = h && typeof h.until === 'number' && typeof h.at === 'number' && now >= h.at ? Math.min(h.until - now, holdMs()) : 0
+      if (!(left > 0)) {
+        delete holds[id]
+        continue
+      }
+      seq += 1
+      const e = {
+        phase: PHASES.error,
+        seq: seq,
+        timer: null,
+        error: h.error && typeof h.error === 'object' ? h.error : { code: 'TIMEOUT' },
+        row: null,
+        toggle: false,
+        wasOn: null,
+        wantOn: null,
+        confirmed: false,
+        requestId: '',
+        waitState: true
+      }
+      calls.set(id, e)
+      holdRow(e, id, left, h)
+    }
   }
 
   function itemOf(ans) {
@@ -367,8 +417,9 @@ export function createRowActions(opts) {
     if (confirm && now - confirm.at >= CONFIRM_MS) cancelConfirm()
     if (source === 'touch' && now - scroll.lastDragAt < DRAG_TAP_GUARD_MS) return 'ignored'
     if (confirm && (blocked || confirm.id !== row.id)) cancelConfirm()
-    if (row.action === 'open' || row.action === 'screen' || row.action === 'app') return row.action
+    // A locked PIN opens nothing, also the screen of a cover (DESIGN.md 8.5).
     if (row.locked) return 'locked'
+    if (row.action === 'open' || row.action === 'screen' || row.action === 'app') return row.action
     if (blocked) return 'blocked'
     if (row.action !== 'call') return 'none'
     const e = calls.get(row.id)
@@ -397,7 +448,8 @@ export function createRowActions(opts) {
   function retry(id) {
     if (dead) return false
     const e = calls.get(id)
-    if (!e || e.phase !== PHASES.error || !canRetry(e.error)) return false
+    // A hold of an earlier page has no row: nothing to send again.
+    if (!e || !e.row || e.phase !== PHASES.error || !canRetry(e.error)) return false
     fire(e.row, e.confirmed, e.requestId)
     return true
   }
@@ -468,6 +520,8 @@ export function createRowActions(opts) {
     }
     calls.clear()
   }
+
+  restoreHolds()
 
   return {
     tap: tap,

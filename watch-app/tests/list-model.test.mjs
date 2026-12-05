@@ -14,7 +14,8 @@ import {
   findParent,
   itemPageOf,
   screenShape,
-  STATIC_FIELDS
+  STATIC_FIELDS,
+  withRecord
 } from '../app/shared/list-model.js'
 import { DEFAULT_GLYPH } from '../app/shared/assets.js'
 import { MDI_GLYPHS } from '../app/shared/mdi-glyphs.js'
@@ -183,4 +184,14 @@ test('screenShape: ids, kinds and right slots', () => {
   const s = buildScreen(menu(), 'g5h7hh', tEn)
   assert.equal(screenShape(s), 'a1z9ii:item:r')
   assert.equal(screenShape(null), '')
+})
+
+test('withRecord: the new record replaces the old record whole; the static fields stay', () => {
+  const old = Object.assign({}, fx.menu().items[1], { visible: false, error: 'template' })
+  const out = withRecord(old, { state: '', raw: 'unlocked', color: 'bad', mark: 'lock-open', icon: 'door', on: false, confirm: '' })
+  assert.equal(out.visible, undefined)
+  assert.equal(out.error, undefined)
+  assert.equal(out.raw, 'unlocked')
+  assert.equal(out.arev, 'a1b2c3d4')
+  assert.equal(out.exit, true)
 })

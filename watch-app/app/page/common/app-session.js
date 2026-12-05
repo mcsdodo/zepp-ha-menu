@@ -82,7 +82,8 @@ export function buzzer(st) {
 }
 
 // The screen-on option (DESIGN.md 8.8): the page calls poke(true) at build,
-// and poke() after each key or tap (at most once each 60 s).
+// and poke() after each key or tap (at most once each 60 s). A redraw with
+// no key and no tap calls sync(): it applies only when the option became true.
 export function keepAwake(st) {
   return createKeepAwake({
     on: () => phoneOf(st.menu).screenOn,

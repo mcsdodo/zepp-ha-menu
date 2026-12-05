@@ -20,7 +20,7 @@ import {
   messageOf
 } from '../common/app-session.js'
 import { createCardAction, findItem, CARD_ERROR_MS, CARD_PHASES } from '../../shared/card-action.js'
-import { rowFor } from '../../shared/list-model.js'
+import { rowFor, withRecord } from '../../shared/list-model.js'
 import { countdownOf, spinAngles } from '../../shared/row-actions.js'
 import { METHODS, CALL_TIMEOUT_MS } from '../../shared/messages.js'
 import { BLE_ERROR, isStale } from '../../shared/link.js'
@@ -272,7 +272,8 @@ Page(
         return
       }
       if (v.phase === CARD_PHASES.done) {
-        const now = v.item ? rowFor(Object.assign({}, this.item, v.item), t) : row
+        // The new record replaces the old record whole (DESIGN.md 7.6).
+        const now = v.item ? rowFor(withRecord(this.item, v.item), t) : row
         this.disc(C.disc, ICONS[now.iconTone] || ICONS.plain, now.glyph)
         this.badge('check')
         this.text(0, C.text, row.name)

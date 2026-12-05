@@ -226,8 +226,10 @@ export function listPage({ home }) {
 
     show() {
       const now = Date.now()
-      // The screen-on option is known after the first answer (at most once each 60 s).
-      if (this.awake) this.awake.poke()
+      // The screen-on option is known after the first answer: apply it once
+      // when it becomes true. Only a key or a tap applies it again
+      // (DESIGN.md 8.8), so the screen can turn off.
+      if (this.awake) this.awake.sync()
       const noticeText = this.notice && now < this.notice.until ? this.notice.text : ''
       const head = this.ctl.head(this.pageError || noticeText)
       if (head.setup) {
