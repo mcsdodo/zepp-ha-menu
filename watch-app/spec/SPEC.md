@@ -9,7 +9,7 @@ HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows the H
 ## Goal
 
 - One menu for two watches. A change to `menu.json` changes the Garmin watch and the Amazfit watch.
-- Each action is fast: open the app, tap once (or twice for a door), see the result. From the shortcut card: tap once (3 times for a door).
+- Each action is fast: open the app, tap once (or twice for a door), see the result. From the shortcut card: one tap more, 2 taps (3 for a door).
 - The state is always visible with its age. The app never shows an old state as if it is new.
 - The look follows the watch face: black background, the accent color of the face (orange by default) for "on" and for focus.
 
@@ -41,7 +41,7 @@ The app reads the GarminHomeAssistant format, the same file that the Garmin watc
 | `group` | `name`, "N z M zapnuté" for its toggles, and `>` | opens the group screen with `title` and `items` |
 
 - An item of an other type shows as a grey row with "nepodporované". The app does not stop.
-- `tap_action.confirm` turns on the second-tap confirm (screen "Confirm"). Its text is the question. The second tap counts only 0.6 s or more after the first, so a fast double tap cannot open the door (decided 2026-12-02, see "Decisions"). From the shortcut card, a confirm item needs 3 taps ("Shortcut card").
+- `tap_action.confirm` turns on the second-tap confirm (screen "Confirm"). Its text is the question. The second tap counts only 0.6 s or more after the first, so a fast double tap cannot open the door (decided 2026-12-02, see "Decisions"). From the shortcut card, each item needs one tap more: 2 taps, 3 with a confirm ("Shortcut card").
 - The `content` templates contain emoji (🔒 🔓 ⏸️ 💤 🖥️). The watch font may not draw them. The Side Service removes each emoji from the text and maps it to an icon and a color: 🔒 to a green lock, 🔓 to a red open lock, ⏸️ to a grey pause. Other emoji are removed.
 - A `template` row with `confirm` shows its state, not the hint "ťukni 2x". It still needs 2 taps.
 
@@ -82,12 +82,11 @@ A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a f
 - **Data.** The card draws only from the `localStorage` cache of the app. The card itself sends no message to the phone: the action screen sends the call ("Tap"). The Zepp docs say that cards "cannot display some real-time data through Bluetooth connection". AmazHA says that its card switches a light "without opening the app". Not verified on this watch.
 - **Age.** The age of the states is always in the title line. At 10 min or more, the states are grey.
 - **Tap.** A tap on a tile does the action of the item (changed 2026-12-05 from "opens the app on the item"). The card cannot use Bluetooth, so the tap opens the action screen of the app (screens "Card action, confirm" and "Card action, result"). The action screen sends `CALL` with the `path` and the `rev` of the cache, shows the result, and goes back to the card. ZeppOS-zhue does its card tap the same way (a "quick-toggle" page).
-  - **No confirm** (Garáž, Auto, TV, a toggle): the action screen sends the call at once. The tile tap is the only tap.
-  - **Confirm** (Front door, PC): 3 taps, one more than in the app (decided by the operator 2026-12-05). The tile tap is tap 1. The action screen opens in the confirm state, "Ťukni ešte 2x", with a ring that counts down 3 s. Tap 2 on the screen (or SELECT) changes the text to "Ťukni ešte 1x" and starts the 3 s again. Tap 3 sends the call. Tap 2 and tap 3 each count only 0.6 s or more after the tap before. At the end of the 3 s, the screen goes back to the card with no call.
+  - **Taps.** From the card, an item needs one tap more than in the app (decided by the operator 2026-12-05): 2 taps with no confirm (Garáž, Auto, TV, a toggle), 3 taps with a confirm (Front door, PC). So a single tap on a tile never sends a call.
+  - **How.** The tile tap is tap 1. The action screen opens in the confirm state, "Ťukni ešte 1x" (no confirm) or "Ťukni ešte 2x" (confirm), with the `confirm` text or the item name, and a ring that counts down 3 s. Each tap on the screen (or SELECT) counts down by one and starts the 3 s again. The last tap sends the call. Each tap counts only 0.6 s or more after the tap before. At the end of the 3 s, the screen goes back to the card with no call.
   - **No `tap_action`** (a `template` item without it): the tap opens the app on the item, as before.
   - **Group:** the tap opens the group screen. **Title:** the tap opens the home screen.
   - **Result.** "posielam..." with a spinner, then a check and "hotovo" with the new state for 1.5 s, then back to the card. An error shows a red x and the text of "States and errors" for 3 s, then back to the card. BACK goes back at once. The answer goes into the cache, so the tile shows the new state.
-  - A one-tap action on the card (Garáž stops, Auto locks or unlocks) has no confirm. To add one, set `confirm` in `menu.json`. This also changes the Garmin menu.
 - **Size.** The docs allow a height of 20% to 60% of the screen (96 to 288 px). The card uses 264 px.
 - **First step of the build.** A test card on the watch, because it is not known if this watch shows third-party cards (open question 3). The test also checks the cache, the icon font and a tap on one tile.
 
@@ -186,7 +185,7 @@ The operator decided these on 2026-12-02:
 | Keys | UP and DOWN move a focus ring, SELECT acts on the focused row, SELECT held refreshes the states (changed 2026-12-02 from "SELECT = refresh", to follow the Zepp OS practice: the design guide and the open-source apps ZeppOS-zhue and ZeppOS-HTTP-Buttons) |
 | Confirm | in the row (screen "Confirm"), no dialog |
 | Gap between the two door taps | 0.6 s or more |
-| Confirm from the shortcut card | 3 taps: the tile tap, then 2 taps on the action screen, each 0.6 s or more after the tap before. The 3 s window starts again at each tap that counts. In the app: 2 taps, as before (decided by the operator 2026-12-05) |
+| Taps from the shortcut card | one tap more than in the app: 2 taps for an item with no confirm, 3 taps with a confirm. The tile tap is tap 1; each next tap counts only 0.6 s or more after the tap before, and starts the 3 s window again. In the app: 1 tap, 2 with a confirm, as before (decided by the operator 2026-12-05) |
 | Card tap | a tile tap does the action of the item, through the action screen (changed by the operator 2026-12-05 from "opens the app on the item") |
 | App ID | `1139344`, registered by the operator on the Zepp Open Platform |
 | Row size | 1.2 times the first design: row height 94 px (was 78), a new row each 106 px, icons, texts, pills, checks and the countdown ring all 1.2 times. The row is 400 px wide (was 376): the round screen has no room for 1.2 times. About 3 rows show at a time (decided by the operator 2026-12-02, at the first test on the watch) |

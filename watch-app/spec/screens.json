@@ -181,7 +181,7 @@
       ],
       "text": [
         "Swipe up on the face to see it. The card shows the first 4 items of `menu.json`: icon, state and name. An open or unlocked item has a red tile.",
-        "A tap on a tile does the action of the item, through the action screen (SPEC.md, \"Shortcut card\"). A door or the PC needs 3 taps: the tile tap and 2 taps on the action screen. A tap on a group opens the group screen. A tap on the title opens the home screen.",
+        "A tap on a tile does the action of the item, through the action screen (SPEC.md, \"Shortcut card\"). An item needs 2 taps: the tile tap and 1 tap on the action screen. A door or the PC needs 3 taps: the tile tap and 2 taps on the action screen. A tap on a group opens the group screen. A tap on the title opens the home screen.",
         "Sizes are assumed: 400 x 264 px. The watch gives the real width, margin and corner radius (`getAppWidgetSize()`)."
       ]
     },
@@ -239,7 +239,7 @@
       "sub": "zamknuté",
       "tone": "ok",
       "text": [
-        "After a tap on the tile \"Auto\": it has no confirm, so the call goes at once. First \"posielam...\" with a spinner around the icon.",
+        "After 2 taps for \"Auto\" (no confirm): the tile tap, then \"Ťukni ešte 1x\" on the action screen and 1 tap. First \"posielam...\" with a spinner around the icon.",
         "When HA answers: a check, \"hotovo\" and the new state for 1.5 s, then back to the card. The tile shows the new state.",
         "An error: a red x and the text of \"States and errors\" (for example \"HA nedostupný\", \"Bez odpovede\") for 3 s, then back to the card."
       ]
