@@ -1,11 +1,11 @@
 {
-  "_doc": "Screen mockups for SPEC.md. tools/spec_page.py draws each screen as a round 480 x 480 watch screen. Screen field status: planned (approved, no code yet), built (in the code, the tests pass, on the watch, the operator did not check it yet), verified (the operator saw it work on the watch). The page shows it as a badge. Row fields: icon (an MDI name of the app font, SPEC.md \"Row icons\"), name, sub (state line), tone (on|ok|bad|muted|accent|plain), right (toggle-on|toggle-off|chev|spin|check|none), style (normal|confirm|done|error|dim). Names and texts are the watch texts. States are sample values.",
+  "_doc": "Screen mockups for SPEC.md. tools/spec_page.py draws each screen as a round 480 x 480 watch screen. Screen field status: planned (approved, no code yet), built (in the code, the tests pass, on the watch, the operator did not check it yet), verified (the operator saw it work on the watch). The page shows it as a badge. Screen kinds: list (default), loading, phone, shortcut, action, cover, level, select, pin, history, setup. A list screen can have chips (icon, text, tone), demo (the demo line) and banner (the red strip). Row fields: icon (an MDI name of the app font, SPEC.md \"Row icons\"), name, sub (state line), tone (on|ok|bad|muted|accent|plain), right (toggle-on|toggle-off|chev|spin|check|x|ring|none), style (normal|confirm|done|error|dim). Names and texts are the watch texts. States are sample values.",
   "accent": "#ff9933",
   "screens": [
     {
       "id": "home",
       "name": "Home",
-      "status": "built",
+      "status": "planned",
       "hero": true,
       "title": "Home",
       "note": "fresh",
@@ -18,15 +18,38 @@
         {"icon": "lightbulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
       ],
       "text": [
-        "The first screen. It shows the items of `menu.json` in file order, with the menu `title` on top.",
-        "Each row: an icon, the `name`, a state line, and on the right a toggle pill or `>`. A state from a template uses the color of its emoji: green for locked or closed, red for open, grey for other states.",
-        "A tap on a `template` or `tap` row sends its `tap_action`. A tap on a `group` row opens the group screen."
+        "The first screen. It shows the top-level items of the menu that the HA Menu integration keeps in HA, in menu order, with the menu `title` on top. The picture shows the operator's menu after the import.",
+        "Each row: an icon, the `name`, a state line, and on the right a toggle pill or `>`. HA gives the state text, the color and the mark of each row: green for locked or closed, red for open, grey for other states. The imported rows get them from the emoji of their state template.",
+        "A tap on an `action` row runs its action. A tap on a `group` row opens the group screen. The imported rows keep their icons of today: the import applies the old icon rules once (SPEC.md, \"Row icons\")."
+      ]
+    },
+    {
+      "id": "chips",
+      "name": "Home chips",
+      "status": "planned",
+      "title": "Home",
+      "note": "fresh",
+      "chips": [
+        {"icon": "lightbulb-group", "text": "2 zapnuté", "tone": "on"},
+        {"icon": "garage", "text": "zatvorená", "tone": "ok"},
+        {"icon": "thermometer", "text": "4.5 °C", "tone": "muted"}
+      ],
+      "rows": [
+        {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok", "lead": "lock"},
+        {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock"},
+        {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
+        {"icon": "television", "name": "TV", "sub": "ťukni", "tone": "muted"}
+      ],
+      "text": [
+        "Up to 3 chips on the home screen, above the list. Each chip is an icon and a short text in its color, from templates that the operator writes on the HA page, for example the count of lights that are on.",
+        "A chip shows up to 12 characters. A chip has no tap. The chips come with each refresh of the states. A chip whose template fails is not drawn.",
+        "The operator's menu has no chips after the import. The picture shows sample chips."
       ]
     },
     {
       "id": "confirm",
       "name": "Confirm",
-      "status": "built",
+      "status": "planned",
       "hero": true,
       "title": "Home",
       "note": "fresh",
@@ -39,14 +62,15 @@
       ],
       "text": [
         "For an item with `confirm`. The first tap does not send the call. The row fills with the accent color, shows \"Ťukni znova\" and the `confirm` text, and a ring counts down 3 s. The second tap counts only 0.6 s or more after the first.",
-        "A second tap on the same row in the 3 s sends the call. A tap on another row, a scroll or the end of the 3 s cancels it with no call.",
+        "A second tap on the same row in the 3 s sends the call. A tap on another row, a scroll or the end of the 3 s cancels it with no call. A timed refresh does not cancel it.",
+        "A confirm with a condition (`confirm.when`, for example \"only when the door is locked\") asks only while the condition is true. If HA asks for a confirm that the watch did not show, the row goes into this state and needs one more tap.",
         "No dialog: the confirm stays in the row, under the finger."
       ]
     },
     {
       "id": "done",
       "name": "Result",
-      "status": "built",
+      "status": "planned",
       "title": "Home",
       "note": "fresh",
       "scroll": 2,
@@ -57,15 +81,16 @@
         {"icon": "lightbulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
       ],
       "text": [
-        "After a tap the row shows a spinner and \"posielam...\". The app does not vibrate.",
-        "When HA answers, the row shows a check and \"hotovo\" for 2 s. Then the row shows the new state, read again from HA.",
+        "After a tap the row shows a spinner and \"posielam...\".",
+        "When HA answers, the row shows a check and \"hotovo\" for 2 s, then the new state from the answer. If HA answers that the action still runs, the row shows \"odoslané\" and the watch reads the states at once.",
+        "A buzz on the result only when the phone option \"Vibrovať pri výsledku\" is on. An item with \"Go to the watch face after\" shows \"hotovo\" for 1 s, then the watch face.",
         "Rows work in parallel: a call on one row does not block the others."
       ]
     },
     {
       "id": "group",
       "name": "Group",
-      "status": "built",
+      "status": "planned",
       "hero": true,
       "title": "Kids room",
       "back": true,
@@ -79,14 +104,126 @@
       ],
       "text": [
         "A `group` item opens this screen. The title is the `title` of the group, with a back button.",
-        "Each `toggle` row shows the state of its entity and a pill in the accent color when on. A tap sends `<domain>.toggle`. The pill moves at once, then follows the state that HA returns.",
-        "If HA still has the old state 3 s after the call, the pill goes back and the row shows \"nezmenené\"."
+        "Each `toggle` row shows the state of its entity and a pill in the accent color when on. A tap sends `light.turn_on` or `light.turn_off`, from the state that the row shows. The pill moves at once, then follows the state in the answer.",
+        "HA waits up to 2 s for the new state before it answers. If the state did not change, the pill goes back and the row shows \"nezmenené\"."
+      ]
+    },
+    {
+      "id": "rows-new",
+      "name": "New row types",
+      "status": "planned",
+      "title": "Home",
+      "note": "fresh",
+      "rows": [
+        {"icon": "thermometer", "name": "Vonku", "sub": "4.5 °C", "tone": "muted", "right": "chev"},
+        {"icon": "thermostat", "name": "Kúrenie", "sub": "21.5 °C", "tone": "muted", "right": "chev"},
+        {"icon": "home-switch", "name": "Režim", "sub": "Eco", "tone": "muted", "right": "chev"},
+        {"icon": "play", "name": "Hudba", "sub": "", "tone": "muted", "right": "chev"}
+      ],
+      "text": [
+        "The rows of the new item types, with sample names. `info`: a value with no action; with history, `>` opens the history screen. `level`: the value and its unit, `>` opens the level screen. `select`: the current option, `>` opens the select list. `app`: `>` opens a watch app.",
+        "A `cover` row shows the state and `>`, and opens the cover screen.",
+        "A row with a \"Show only when\" condition is not drawn while the condition is false, and comes back when it is true. A row whose template fails shows \"chyba šablóny\" in grey."
+      ]
+    },
+    {
+      "id": "cover",
+      "name": "Cover screen",
+      "kind": "cover",
+      "status": "planned",
+      "title": "Garáž",
+      "icon": "garage",
+      "state": "zatvorená",
+      "tone": "ok",
+      "buttons": ["open", "stop", "close"],
+      "focus": "stop",
+      "labels": {"open": "Otvoriť", "stop": "Stop", "close": "Zatvoriť"},
+      "text": [
+        "A `cover` row opens this screen: the state in large type (with the position when the cover has one), and the buttons of the item: Otvoriť, Stop, Zatvoriť.",
+        "UP and DOWN move the focus ring, SELECT or a tap presses the button. A confirm or a PIN of the item comes before the call. The screen stays open and shows the new state from the answer.",
+        "The picture shows Garáž as a `cover` item. After the import Garáž is an `action` row that sends `cover.stop_cover`, as now. The operator can change its type on the HA page."
+      ]
+    },
+    {
+      "id": "level",
+      "name": "Level screen",
+      "kind": "level",
+      "status": "planned",
+      "title": "Kúrenie",
+      "value": 21.5,
+      "min": 7,
+      "max": 30,
+      "unit": "°C",
+      "min_text": "7",
+      "max_text": "30",
+      "text": [
+        "A `level` row opens this screen: the value in large type with its unit, and a bar from the minimum to the maximum. For a light: the brightness in %. For a thermostat: the target temperature. Also a fan, a cover or a valve position, a number, and a volume.",
+        "UP and DOWN (or - and + for touch) change the value by one step on the watch. SELECT or OK sends it. BACK goes back with no call.",
+        "The screen shows the new value from the answer. The sample is a thermostat from 7 to 30 °C in steps of 0.5."
+      ]
+    },
+    {
+      "id": "select",
+      "name": "Select list",
+      "kind": "select",
+      "status": "planned",
+      "title": "Režim",
+      "options": ["Auto", "Eco", "Komfort", "Vypnuté"],
+      "chosen": "Eco",
+      "focus": "Komfort",
+      "text": [
+        "A `select` row opens the list of its options (up to 20), with a check on the current option.",
+        "A tap or SELECT sends the option. The check moves after the answer. UP and DOWN move the focus ring."
+      ]
+    },
+    {
+      "id": "pin",
+      "name": "PIN pad",
+      "kind": "pin",
+      "status": "planned",
+      "title": "Zadaj PIN",
+      "digits": 4,
+      "focus": "OK",
+      "text": [
+        "An item with a PIN opens this screen after the tap (and after the confirm, if the item has one). 12 keys: 1 to 9, delete, 0, OK. A PIN has 4 to 8 digits. The digits show as dots.",
+        "UP and DOWN move the focus ring over the keys, SELECT presses. OK sends the call with the PIN.",
+        "HA checks the PIN, or gives it to the action as the code of an alarm panel. The watch never stores the digits."
+      ]
+    },
+    {
+      "id": "pin-wrong",
+      "name": "PIN pad, wrong PIN",
+      "kind": "pin",
+      "status": "planned",
+      "title": "Zadaj PIN",
+      "digits": 0,
+      "msg": "Zlý PIN, ostáva 3",
+      "focus": "1",
+      "text": [
+        "A wrong PIN: \"Zlý PIN, ostáva N\". The digits clear and the screen stays.",
+        "After 5 wrong PINs in a row HA locks the item for 5 min: the screen shows \"Zamknuté na N min\" and goes back to the list. The row shows \"zamknuté\" and a tap opens nothing until the lock ends."
+      ]
+    },
+    {
+      "id": "history",
+      "name": "Sensor history",
+      "kind": "history",
+      "status": "planned",
+      "title": "Vonku",
+      "now": "4.5 °C",
+      "bars": [null, null, 3.1, 3.0, 2.8, 2.6, 2.4, 2.2, 2.1, 2.1, 2.3, 2.6, 2.9, 3.2, 3.4, 3.6, 3.8, 3.9, 4.0, 4.1, 4.2, 4.3, 4.4, 4.5],
+      "min_text": "min 2.1",
+      "max_text": "max 4.5",
+      "span_text": "posledných 6 h",
+      "text": [
+        "An `info` row with history opens this screen: the value now in large type, and 24 bars of 15 min for the last 6 h, the oldest on the left. A step with no value has no bar. The minimum and the maximum are under the bars.",
+        "The screen reads the history once when it opens. It has no timed refresh."
       ]
     },
     {
       "id": "icons",
       "name": "Row icons",
-      "status": "verified",
+      "status": "planned",
       "title": "Home",
       "note": "fresh",
       "rows": [
@@ -97,14 +234,14 @@
       ],
       "text": [
         "Each row icon is a glyph of Material Design Icons (MDI), the icon set of HA, from an icon font in the app. The glyph takes the color of the row state.",
-        "The icon comes from the `icon` attribute of the entity in HA (for example `mdi:garage`), else from the rules of the app (SPEC.md, \"Row icons\"). The PC row gets `desktop-tower` from the rule for the word `pc`.",
-        "By the rules, the rows of `menu.json` use `garage`, `car`, `door`, `desktop-tower`, `television` and `lightbulb`."
+        "The integration chooses the icon: the icon of the item, else the `icon` attribute of the entity, else the icon of the entity domain, else the icon of the item type (SPEC.md, \"Row icons\"). Only names in the app font count.",
+        "The import of the operator's menu gives `garage`, `lock`, `door`, `desktop-tower`, `television` and `lightbulb`."
       ]
     },
     {
       "id": "offline",
       "name": "Offline",
-      "status": "built",
+      "status": "planned",
       "title": "Home",
       "banner": "Telefón nedostupný",
       "note": "pred 12 min",
@@ -117,13 +254,13 @@
       "text": [
         "The cached screen, with the age of the cache under the title and a red strip with the reason: \"Telefón nedostupný\" (no Bluetooth), \"HA nedostupný\" (the phone has no route to HA) or \"Zlý token\" (HTTP 401: every call fails, so it is not a row error).",
         "The rows stay visible but dimmed. A tap sends nothing: the strip blinks.",
-        "The app never shows a cached state without its age."
+        "The app never shows a cached state without its age. The timed refresh stops while there is no Bluetooth, and starts again when it is back."
       ]
     },
     {
       "id": "error",
       "name": "Error in a row",
-      "status": "built",
+      "status": "planned",
       "title": "Home",
       "note": "fresh",
       "rows": [
@@ -133,9 +270,27 @@
         {"icon": "television", "name": "TV", "sub": "Bez odpovede", "tone": "bad", "style": "error", "right": "x"}
       ],
       "text": [
-        "An error stays in its row. The text names the cause: \"Chyba: HTTP 500\" (HA refused the call), \"Bez odpovede\" (no answer in 8 s).",
-        "The row goes back to its state at the next refresh, or after a tap.",
+        "An error stays in its row. The text names the cause, for example \"Chyba: HTTP 500\", \"Bez odpovede\" (no answer in 8 s), \"Akcia zlyhala\" (HA refused the action), \"ešte beží\" (a call of the item still runs). All texts: SPEC.md, \"States and errors\".",
+        "The row goes back to its state at the next refresh, or after a tap. A timed refresh does not clear it.",
         "After \"Bez odpovede\" HA can still do the call, so for 10 s a tap on the row does nothing."
+      ]
+    },
+    {
+      "id": "setup-error",
+      "name": "Setup error",
+      "status": "planned",
+      "title": "Home",
+      "banner": "Nainštaluj HA Menu v HA",
+      "note": "pred 2 min",
+      "rows": [
+        {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok", "lead": "lock"},
+        {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock"},
+        {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
+        {"icon": "television", "name": "TV", "sub": "ťukni", "tone": "muted"}
+      ],
+      "text": [
+        "A setup error shows as a red strip with the cause: \"Zlá adresa\", \"Zlý token\", \"Nainštaluj HA Menu v HA\" (HA has no HA Menu integration), \"Používateľ nemá prístup\" (the user of the token is not in the allowed users), \"Aktualizuj aplikáciu\", \"Aktualizuj HA Menu v HA\".",
+        "The timed refresh stops after one of these errors, so that HA does not block the phone after failed logins. SELECT held tries again."
       ]
     },
     {
@@ -150,28 +305,70 @@
       ]
     },
     {
+      "id": "setup",
+      "name": "Not set up",
+      "kind": "setup",
+      "status": "planned",
+      "title": "Nie je nastavené",
+      "hint": ["Aplikácia Zepp: hodinky, HA Menu,", "Nastavenia. Zadaj adresu HA", "a token."],
+      "button": "Vyskúšať demo",
+      "text": [
+        "When the app has no HA address or no token, and no cache. The hint tells where to set them.",
+        "The row \"Vyskúšať demo\" turns on the demo. The demo never starts by itself."
+      ]
+    },
+    {
+      "id": "demo",
+      "name": "Demo",
+      "status": "planned",
+      "title": "Home",
+      "note": "fresh",
+      "demo": "Demo: nič sa neposiela",
+      "chips": [
+        {"icon": "lightbulb-group", "text": "2 on", "tone": "on"},
+        {"icon": "shield-home", "text": "disarmed", "tone": "muted"}
+      ],
+      "rows": [
+        {"icon": "garage", "name": "Garage", "sub": "zatvorené", "tone": "ok", "right": "chev"},
+        {"icon": "door", "name": "Front door", "sub": "zamknuté", "tone": "ok", "lead": "lock", "right": "toggle-on"},
+        {"icon": "lightbulb", "name": "Kitchen light", "sub": "60 %", "tone": "muted", "right": "chev"},
+        {"icon": "bed", "name": "Goodnight", "sub": "ťukni 2x", "tone": "muted"}
+      ],
+      "text": [
+        "A sample home that the phone answers from: at least one item of each type, a group, 2 chips, a card title and a PIN item (PIN 1234). No request leaves the phone. The sample names and the chip texts are English; the watch translates the states.",
+        "Each screen shows the line \"Demo: nič sa neposiela\". The card shows \"Demo\".",
+        "The demo starts only from \"Vyskúšať demo\" or the phone option \"Demo režim\". A new HA address in the Settings App turns it off."
+      ]
+    },
+    {
       "id": "settings",
       "name": "Settings (phone)",
-      "status": "built",
+      "status": "planned",
       "kind": "phone",
       "fields": [
         ["HA adresa", "https://homeassistant.example.com"],
         ["Druhá adresa", "(prázdne)"],
         ["Token", "eyJhbGciOi... (skrytý)"],
-        ["Menu", "/local/garmin/menu.json"]
+        {"label": "Demo režim", "kind": "toggle", "on": false},
+        {"label": "Vibrovať pri výsledku", "kind": "toggle", "on": false},
+        {"label": "Displej ostane zapnutý", "kind": "toggle", "on": false},
+        {"label": "Vymazať cache", "kind": "button"},
+        {"label": "Test", "kind": "test", "bad": 1},
+        {"label": "Text pre podporu", "kind": "lines", "value": ["HA Menu app 1.0.0 (API 1), watch 10551552", "Integration 1.0.0 (API 1, min 1)", "Last error: none", "Test: address 1 OK, address 2 NETWORK"]}
       ],
-      "result": "OK, 5 položiek",
+      "result": ["Adresa 1: OK, HA Menu 1.0.0, používateľ Watch", "Adresa 2: HA nedostupný", "OK, 6 položiek"],
       "text": [
-        "The Settings App runs in the Zepp App: Profile, the watch, Apps, HA Menu, Settings.",
-        "The token stays on the phone. The watch gets only names, states, icons and item paths.",
-        "\"Test\" gets the menu and runs the state template once, and shows \"OK, N položiek\" or the error."
-      ]
+        "The Settings App runs in the Zepp App: Profile, the watch, Apps, HA Menu, Settings. Its texts follow the phone language; the picture shows Slovak.",
+        "The HA address is empty after the install. The token is a long-lived token of the HA user \"Watch\", from the button \"Make a watch token\" on the HA page. It stays on the phone. The watch gets only names, states, icons and item ids.",
+        "\"Test\" asks each address for the HA Menu version and the user, then reads the menu once: one line for each address and \"OK, N položiek\" or the error. The support text has no address, no token and no names."
+      ],
+      "width": 380
     },
     {
       "id": "card",
       "name": "Shortcut card",
       "kind": "shortcut",
-      "status": "verified",
+      "status": "planned",
       "age": "pred 2 min",
       "tiles": [
         {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
@@ -180,9 +377,28 @@
         {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
       ],
       "text": [
-        "Swipe up on the face to see it. The card shows the first 3 items of `menu.json`: icon, state and name. An open or unlocked item has a red tile. The 4th tile, \"Ďalšie\", opens the app.",
+        "Swipe up on the face to see it. The card shows the 3 tiles that the operator chose on the HA page (after the import: the first 3 items, Garáž, Auto, Front door): icon, state and name. An open or unlocked item has a red tile. The 4th tile, \"Ďalšie\", opens the app.",
         "A tap on a tile does the action of the item, through the action screen (SPEC.md, \"Shortcut card\"). An item needs 2 taps: the tile tap and 1 tap on the action screen. A door or the PC needs 3 taps: the tile tap and 2 taps on the action screen. A tap on a group opens the group screen. A tap on the title opens the home screen.",
         "The card is 400 x 264 px, with a margin of 40 px and a corner radius of 36 px (measured on the T-Rex 3 Pro with `getAppWidgetSize()`)."
+      ]
+    },
+    {
+      "id": "card-title",
+      "name": "Shortcut card, title and tiles from HA",
+      "kind": "shortcut",
+      "status": "planned",
+      "title": "Garáž zatvorená",
+      "age": "pred 2 min",
+      "tiles": [
+        {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
+        {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok"},
+        {"icon": "thermostat", "name": "Kúrenie", "sub": "21.5 °C", "tone": "muted"},
+        {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
+      ],
+      "text": [
+        "On the HA page the operator picks the 3 item tiles (from all levels of the menu) and a card title from a template. The 4th tile \"Ďalšie\" stays.",
+        "The title is as old as the last read of the app, so the age stays next to it. An empty title shows \"HA Menu\".",
+        "A tile of a `cover`, `level`, `select`, `app` item or an `info` item with history opens its screen. A tile of an item with a PIN opens the PIN pad. A tile whose row is not shown now is grey."
       ]
     },
     {
@@ -214,6 +430,40 @@
       ]
     },
     {
+      "id": "card-restart",
+      "name": "Shortcut card, restart",
+      "kind": "shortcut",
+      "status": "planned",
+      "warn": "Reštartuj hodinky",
+      "age": "pred 5 min",
+      "tiles": [
+        {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
+        {"icon": "car", "name": "Auto", "sub": "odomknuté", "tone": "bad"},
+        {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
+        {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
+      ],
+      "text": [
+        "The card compares the build of the app that wrote the cache with its own build. If they differ (a new install while the card ran), the title line shows \"Reštartuj hodinky\" in red, with the age."
+      ]
+    },
+    {
+      "id": "card-demo",
+      "name": "Shortcut card, demo",
+      "kind": "shortcut",
+      "status": "planned",
+      "demo": "Demo",
+      "age": "pred chvíľou",
+      "tiles": [
+        {"icon": "garage", "name": "Garage", "sub": "zatvorené", "tone": "ok"},
+        {"icon": "door", "name": "Front door", "sub": "zamknuté", "tone": "ok"},
+        {"icon": "bed", "name": "Goodnight", "sub": "", "tone": "muted"},
+        {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
+      ],
+      "text": [
+        "In demo mode the card shows \"Demo\" next to the title. Its taps go to the demo, as in the app."
+      ]
+    },
+    {
       "id": "card-confirm",
       "name": "Card action, confirm",
       "kind": "action",
@@ -242,6 +492,22 @@
         "After 2 taps for \"Auto\" (no confirm): the tile tap, then \"Ťukni ešte 1x\" on the action screen and 1 tap. First \"posielam...\" with a spinner around the icon.",
         "When HA answers: a check, \"hotovo\" and the new state for 1.5 s, then back to the card. The tile shows the new state.",
         "An error: a red x and the text of \"States and errors\" (for example \"HA nedostupný\", \"Bez odpovede\") for 3 s, then back to the card."
+      ]
+    },
+    {
+      "id": "card-retry",
+      "name": "Card action, Retry",
+      "kind": "action",
+      "status": "planned",
+      "icon": "garage",
+      "phase": "error",
+      "name_text": "Garáž",
+      "sub": "Bez odpovede",
+      "retry": "Skúsiť znova",
+      "text": [
+        "After \"Bez odpovede\", \"HA nedostupný\", \"Telefón nedostupný\" or \"ešte beží\" on the action screen of the card, the button \"Skúsiť znova\" shows for 5 s.",
+        "A tap on it sends the same call again, with the same request id: if HA already did the first call, it does not do it again, and the screen shows its result.",
+        "Other errors show the red x and the text for 3 s, as now."
       ]
     }
   ]

@@ -126,7 +126,7 @@ def icon(name, x, y, size, color, width=2.0):
 
 
 def text(x, y, s, size, color, weight=400, anchor='start'):
-    return '<text x="%.1f" y="%.1f" font-size="%d" font-weight="%d" fill="%s" text-anchor="%s">%s</text>' % (
+    return '<text x="%.1f" y="%.1f" font-size="%g" font-weight="%d" fill="%s" text-anchor="%s">%s</text>' % (
         x, y, size, weight, color, anchor, esc(s))
 
 
@@ -221,6 +221,31 @@ def row(r, y):
     return ''.join(out)
 
 
+def text_w(s, size, bold=False):
+    """About the width of a text in Inter at this size, px (for the layout of the mockups only)."""
+    return len(str(s)) * size * (0.62 if bold else 0.56)
+
+
+def chips_row(chips, y):
+    """The home chips (SPEC.md, "Home chips"): one line of up to 3 chips, each the glyph and the text
+    in the chip color, on a dark pill. The text gets smaller when the line is wider than the screen
+    at that height."""
+    half = math.sqrt(max(R * R - (y - PAD - R) ** 2, 0)) - 14
+    for size in (18, 17, 16, 15, 14, 13, 12):
+        ws = [22 + 6 + text_w(c['text'], size) + 22 for c in chips]
+        total = sum(ws) + 8 * (len(ws) - 1)
+        if total <= 2 * half:
+            break
+    out, x = [], CX - total / 2
+    for c, w in zip(chips, ws):
+        col = TONE[c.get('tone', 'muted')]
+        out.append('<rect x="%.1f" y="%.1f" width="%.1f" height="34" rx="17" fill="#16181b"/>' % (x, y - 17, w))
+        out.append(row_icon(c['icon'], x + 12, y - 11, 22, col, center=False))
+        out.append(text(x + 40, y + 6, c['text'], size, col, 600))
+        x += w + 8
+    return ''.join(out)
+
+
 def head(s):
     out, y = [], 76
     if s.get('back'):
@@ -230,13 +255,20 @@ def head(s):
         out.append(text(CX, y, s['title'], 30, '#fff', 700, 'middle'))
     y += 28
     note = s.get('note')
+    if s.get('demo'):
+        out.append(text(CX, y + 2, s['demo'], 17, ACC, 600, 'middle'))
+        y += 24
     if s.get('banner'):
-        out.append('<rect x="%.1f" y="%.1f" width="250" height="30" rx="15" fill="#b3261e"/>' % (CX - 125, y - 18))
+        bw = min(max(250, text_w(s['banner'], 17) + 40), 380)
+        out.append('<rect x="%.1f" y="%.1f" width="%d" height="30" rx="15" fill="#b3261e"/>' % (CX - bw / 2, y - 18, bw))
         out.append(text(CX, y + 3, s['banner'], 17, '#fff', 600, 'middle'))
         y += 32
     if note and note != 'fresh':
         out.append(text(CX, y + 2, note, 17, '#9aa0a6', 500, 'middle'))
         y += 22
+    if s.get('chips'):
+        out.append(chips_row(s['chips'], y + 16))
+        y += 44
     return ''.join(out), y + 8
 
 
@@ -258,6 +290,8 @@ def screen_svg(s):
         return frame(cover_body(s), s['name'])
     if kind == 'action':
         return frame(action_body(s), s['name'])
+    if kind in ('level', 'select', 'pin', 'history', 'setup'):
+        return frame(globals()[kind + '_body'](s), s['name'])
     body, y = head(s)
     for r in s['rows']:
         body += row(r, y)
@@ -279,7 +313,15 @@ def shortcut_body(s):
         out.append(text(CX, y0 + 194, s['empty'][1], 21, '#9aa0a6', 500, 'middle'))
         return ''.join(out)
     old = s.get('old')
-    out.append(text(x0 + 30, y0 + 36, 'HA Menu', 20, '#d6d9dc', 600))
+    if s.get('warn'):  # the build of the cache is not the build of the card
+        out.append(text(x0 + 30, y0 + 36, s['warn'], 20, TONE['bad'], 700))
+    else:
+        title = s.get('title', 'HA Menu')
+        out.append(text(x0 + 30, y0 + 36, title, 20, '#d6d9dc', 600))
+        if s.get('demo'):
+            px = x0 + 30 + text_w(title, 20, True) + 18
+            out.append('<rect x="%.1f" y="%.1f" width="62" height="24" rx="12" fill="%s"/>' % (px, y0 + 18, ACC))
+            out.append(text(px + 31, y0 + 36, s['demo'], 16, '#000', 700, 'middle'))
     out.append(text(x0 + w - 30, y0 + 36, s['age'], 20, '#fff' if old else '#9aa0a6', 700 if old else 500, 'end'))
     for i, t in enumerate(s['tiles']):
         tx, ty = x0 + 16 + (i % 2) * 188, y0 + 50 + (i // 2) * 103
@@ -327,6 +369,21 @@ def action_body(s):
         out.append(text(CX, cy + r + 116, s['sub'], 24, '#fff', 500, 'middle'))
         out.append(text(CX, cy + r + 150, '3 s', 20, '#9aa0a6', 500, 'middle'))
         return ''.join(out)
+    if s['phase'] == 'error':
+        c = TONE['bad']
+        out.append('<circle cx="%d" cy="%d" r="%d" fill="#24272b"/>' % (CX, cy, r))
+        out.append(row_icon(s['icon'], CX - 38, cy - 38, 76, '#d6d9dc'))
+        bx, by = CX + 54, cy + 54
+        out.append('<circle cx="%d" cy="%d" r="24" fill="%s" stroke="#000" stroke-width="4"/>' % (bx, by, c))
+        out.append('<path d="M%d %dl14 14M%d %dl-14 14" stroke="#000" stroke-width="5" stroke-linecap="round"/>' % (
+            bx - 7, by - 7, bx + 7, by - 7))
+        out.append(text(CX, cy + r + 62, s['name_text'], 32, '#fff', 700, 'middle'))
+        out.append(text(CX, cy + r + 98, s['sub'], 24, c, 600, 'middle'))
+        if s.get('retry'):
+            bw = max(200, text_w(s['retry'], 24) + 60)
+            out.append('<rect x="%.1f" y="%d" width="%d" height="52" rx="26" fill="%s"/>' % (CX - bw / 2, cy + r + 116, bw, ACC))
+            out.append(text(CX, cy + r + 150, s['retry'], 24, '#000', 700, 'middle'))
+        return ''.join(out)
     c = TONE[s.get('tone', 'muted')]
     out.append('<circle cx="%d" cy="%d" r="%d" fill="#24272b"/>' % (CX, cy, r))
     out.append(row_icon(s['icon'], CX - 38, cy - 38, 76, c))
@@ -341,42 +398,202 @@ def action_body(s):
     return ''.join(out)
 
 
+def back_title(title, y=76):
+    """The title line of a screen with a back chevron (as head() with "back")."""
+    return ('<path d="M%.1f %.1fl-9 10 9 10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" '
+            'stroke-linejoin="round"/>' % (CX - 118, y - 19)) + text(CX + 12, y, title, 27, '#fff', 700, 'middle')
+
+
+def demo_line(s, y=104):
+    return text(CX, y + 2, s['demo'], 17, ACC, 600, 'middle') if s.get('demo') else ''
+
+
 def cover_body(s):
-    out = ['<path d="M%.1f %.1fl-9 10 9 10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>' % (CX - 70, 57),
-           text(CX + 10, 76, s['title'], 30, '#fff', 700, 'middle'),
-           '<circle cx="%d" cy="%d" r="62" fill="#122a1c"/>' % (CX, 186),
-           row_icon('garage', CX - 36, 150, 72, TONE['ok']),
-           text(CX, 292, s['state'], 34, TONE['ok'], 700, 'middle')]
-    for i, (dx, k) in enumerate(((-118, 'up'), (0, 'stop'), (118, 'down'))):
-        bx, by = CX + dx, 382
-        out.append('<circle cx="%d" cy="%d" r="44" fill="%s"/>' % (bx, by, '#2a1513' if k == 'stop' else '#1d2024'))
-        if k == 'stop':
+    """The cover screen (SPEC.md, "Item screens"): the state in large type, and the buttons of the
+    item (open, stop, close) in a row. "focus": the button with the focus ring."""
+    c = TONE[s.get('tone', 'muted')]
+    out = [back_title(s['title']), demo_line(s),
+           '<circle cx="%d" cy="%d" r="54" fill="#24272b"/>' % (CX, 168),
+           row_icon(s.get('icon', 'garage'), CX - 32, 136, 64, c),
+           text(CX, 262, s['state'], 34, c, 700, 'middle')]
+    buttons = s.get('buttons', ['open', 'stop', 'close'])
+    xs = {1: [0], 2: [-66, 66], 3: [-120, 0, 120]}[len(buttons)]
+    for b, dx in zip(buttons, xs):
+        bx, by = CX + dx, 340
+        out.append('<circle cx="%d" cy="%d" r="44" fill="%s"/>' % (bx, by, '#2a1513' if b == 'stop' else '#1d2024'))
+        if b == s.get('focus'):
+            out.append('<circle cx="%d" cy="%d" r="50" fill="none" stroke="%s" stroke-width="4"/>' % (bx, by, ACC))
+        if b == 'stop':
             out.append('<rect x="%d" y="%d" width="28" height="28" rx="5" fill="%s"/>' % (bx - 14, by - 14, TONE['bad']))
         else:
-            d = -1 if k == 'up' else 1
-            out.append('<path d="M%d %dl14 %d 14 %d" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' % (
-                bx - 14, by + 7 * d * -1, 14 * d, -14 * d))
+            d = -1 if b == 'open' else 1  # open: a chevron up; close: a chevron down
+            out.append('<path d="M%d %dl14 %d 14 %d" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" '
+                       'stroke-linejoin="round"/>' % (bx - 14, by - 7 * d, 14 * d, -14 * d))
+        out.append(text(bx, by + 72, s.get('labels', {}).get(b, b), 18, '#9aa0a6', 500, 'middle'))
+    return ''.join(out)
+
+
+def level_body(s):
+    """The level screen (SPEC.md, "Item screens"): the value in large type with the unit, a bar from
+    min to max, - and + for touch, and OK."""
+    lo, hi, v = s['min'], s['max'], s['value']
+    out = [back_title(s['title']), demo_line(s)]
+    vs = s.get('value_text', str(v))
+    out.append(text(CX - 10, 200, vs, 72, '#fff', 700, 'middle'))
+    out.append(text(CX - 10 + text_w(vs, 72, True) / 2 + 8, 200, s['unit'], 30, '#9aa0a6', 600))
+    bx, bw, by = CX - 150, 300, 232
+    out.append('<rect x="%d" y="%d" width="%d" height="12" rx="6" fill="#2a2d31"/>' % (bx, by, bw))
+    out.append('<rect x="%d" y="%d" width="%.1f" height="12" rx="6" fill="%s"/>' % (bx, by, bw * (v - lo) / float(hi - lo), ACC))
+    out.append(text(bx, by + 38, s.get('min_text', str(lo)), 17, '#9aa0a6', 500))
+    out.append(text(bx + bw, by + 38, s.get('max_text', str(hi)), 17, '#9aa0a6', 500, 'end'))
+    for dx, sign in ((-118, '-'), (118, '+')):
+        out.append('<circle cx="%d" cy="%d" r="40" fill="#1d2024"/>' % (CX + dx, 352))
+        out.append('<path d="M%d %dh24%s" stroke="#fff" stroke-width="5" stroke-linecap="round"/>' % (
+            CX + dx - 12, 352, ('M%d %dv24' % (CX + dx, 340)) if sign == '+' else ''))
+    out.append('<circle cx="%d" cy="%d" r="46" fill="%s"/>' % (CX, 352, ACC))
+    out.append(text(CX, 361, s.get('ok', 'OK'), 26, '#000', 700, 'middle'))
+    return ''.join(out)
+
+
+def select_body(s):
+    """The select list (SPEC.md, "Item screens"): the options of the item, a check on the current
+    option, the focus ring on one option."""
+    out = [back_title(s['title']), demo_line(s)]
+    y = 112 + (24 if s.get('demo') else 0)
+    for o in s['options']:
+        chosen, focus = o == s.get('chosen'), o == s.get('focus')
+        out.append('<rect x="%d" y="%d" width="400" height="%d" rx="%d" fill="#16181b" stroke="%s" stroke-width="3"/>' % (
+            PAD + ROW_X, y, k(62), k(20), ACC if focus else 'none'))
+        out.append(text(PAD + ROW_X + 28, y + k(62) / 2 + 9, o, k(23), '#fff' if chosen else '#d6d9dc', 600 if chosen else 500))
+        if chosen:
+            out.append('<path d="M%d %dl10 10 20-21" fill="none" stroke="%s" stroke-width="5" stroke-linecap="round" '
+                       'stroke-linejoin="round"/>' % (PAD + ROW_X + 400 - 58, y + k(62) / 2, ACC))
+        y += k(62) + 12
+    return ''.join(out)
+
+
+def pin_body(s):
+    """The PIN pad (SPEC.md, "Item screens"): the entered digits as dots, an optional message, and
+    12 keys: 1 to 9, delete, 0, OK. "focus": the key with the focus ring."""
+    out = [text(CX, 74, s['title'], 26, '#fff', 700, 'middle')]
+    n = s.get('digits', 0)
+    for i in range(n):
+        out.append('<circle cx="%.1f" cy="%d" r="8" fill="#fff"/>' % (CX + (i - (n - 1) / 2.0) * 26, 106))
+    if not n:
+        out.append('<rect x="%d" y="%d" width="44" height="4" rx="2" fill="#3a3d42"/>' % (CX - 22, 104))
+    if s.get('msg'):
+        out.append(text(CX, 140, s['msg'], 19, TONE['bad'], 600, 'middle'))
+    kw, kh, g, top = 76, 56, 8, 154
+    x0 = CX - (3 * kw + 2 * g) / 2.0
+    keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'OK']
+    for i, key in enumerate(keys):
+        kx, ky = x0 + (i % 3) * (kw + g), top + (i // 3) * (kh + g)
+        fill = ACC if key == 'OK' else '#1d2024'
+        out.append('<rect x="%.1f" y="%d" width="%d" height="%d" rx="18" fill="%s" stroke="%s" stroke-width="4"/>' % (
+            kx, ky, kw, kh, fill, '#fff' if key == s.get('focus') else 'none'))
+        cx, cy = kx + kw / 2.0, ky + kh / 2.0
+        if key == 'del':  # a backspace sign
+            out.append('<path d="M%.1f %.1fh22v20h-22l-10-10z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>'
+                       '<path d="M%.1f %.1fl8 8m0-8l-8 8" stroke="#fff" stroke-width="3" stroke-linecap="round"/>' % (
+                           cx - 8, cy - 10, cx - 1, cy - 4))
+        else:
+            out.append(text(cx, cy + 10, key, 28 if key != 'OK' else 24, '#000' if key == 'OK' else '#fff', 700, 'middle'))
+    return ''.join(out)
+
+
+def history_body(s):
+    """The history screen (SPEC.md, "Item screens"): the value now in large type, 24 bars of 15 min
+    (6 h, the oldest left), an empty place for a bar with no value, min and max under it."""
+    out = [back_title(s['title']), demo_line(s)]
+    out.append(text(CX, 178, s['now'], 54, '#fff', 700, 'middle'))
+    bars = s['bars']
+    vals = [b for b in bars if b is not None]
+    lo, hi = min(vals), max(vals)
+    x0, w, top, bot = CX - 168, 336, 214, 330
+    bw = w / float(len(bars))
+    for i, b in enumerate(bars):
+        if b is None:
+            continue
+        h = 12 + (bot - top - 12) * (b - lo) / float(hi - lo or 1)
+        out.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3" fill="%s"/>' % (
+            x0 + i * bw + 1.5, bot - h, bw - 3, h, ACC if i == len(bars) - 1 else '#5b6168'))
+    out.append('<path d="M%d %dh%d" stroke="#3a3d42" stroke-width="2"/>' % (x0, bot + 2, w))
+    out.append(text(x0 + 10, bot + 36, s['min_text'], 18, '#9aa0a6', 500))
+    out.append(text(x0 + w - 10, bot + 36, s['max_text'], 18, '#9aa0a6', 500, 'end'))
+    out.append(text(CX, bot + 66, s['span_text'], 17, '#6d7379', 500, 'middle'))
+    return ''.join(out)
+
+
+def setup_body(s):
+    """The "Not set up" screen (SPEC.md, "Setup and demo"): the title, the hint, and one row
+    "Try the demo"."""
+    out = [row_icon('home-assistant', CX - 28, 70, 56, '#d6d9dc'),
+           text(CX, 178, s['title'], 30, '#fff', 700, 'middle')]
+    y = 216
+    for line in s['hint']:
+        out.append(text(CX, y, line, 20, '#9aa0a6', 500, 'middle'))
+        y += 28
+    bw = 300
+    out.append('<rect x="%d" y="%d" width="%d" height="%d" rx="%d" fill="#16181b" stroke="%s" stroke-width="3"/>' % (
+        CX - bw / 2, y + 16, bw, k(62), k(20), ACC))
+    out.append(text(CX, y + 16 + k(62) / 2 + 9, s['button'], 24, ACC, 700, 'middle'))
     return ''.join(out)
 
 
 def phone_svg(s):
-    W, H = 300, 520
-    out = ['<svg class="phone" viewBox="0 0 %d %d" role="img" aria-label="%s" font-family="%s">' % (W, H, esc(s['name']), FONT),
-           '<rect x="1" y="1" width="%d" height="%d" rx="38" fill="#0f1113" stroke="#3a3d42" stroke-width="2"/>' % (W - 2, H - 2),
-           '<rect x="%d" y="14" width="80" height="18" rx="9" fill="#000"/>' % (W / 2 - 40),
-           text(24, 74, 'HA Menu', 24, '#fff', 700), text(24, 98, 'Nastavenia', 15, '#9aa0a6', 500)]
-    y = 124
-    for label, value in s['fields']:
-        out.append(text(24, y, label, 13, '#9aa0a6', 600))
-        out.append('<rect x="24" y="%d" width="%d" height="38" rx="10" fill="#1b1e21" stroke="#34383d"/>' % (y + 8, W - 48))
-        out.append(text(36, y + 33, value, 14, '#e6e8ea' if not value.startswith('(') else '#6d7379', 500))
-        y += 66
-    out.append('<rect x="24" y="%d" width="%d" height="44" rx="22" fill="%s"/>' % (y + 4, W - 48, ACC))
-    out.append(text(W / 2, y + 32, 'Test', 17, '#000', 700, 'middle'))
-    out.append('<circle cx="34" cy="%d" r="7" fill="%s"/>' % (y + 78, TONE['ok']))
-    out.append(text(50, y + 83, s['result'], 15, TONE['ok'], 600))
-    out.append('</svg>')
-    return ''.join(out)
+    """The Settings App. A field is [label, value] (a text field) or an object: {"label", "kind":
+    "toggle" with "on", "button", "text" with "value", "lines" with "value" (a list, a multiline
+    field)}. "result": one line or a list of lines under the Test button."""
+    W = s.get('width', 300)
+    fields = [f if isinstance(f, dict) else {'label': f[0], 'kind': 'text', 'value': f[1]} for f in s['fields']]
+    result = s['result'] if isinstance(s['result'], list) else [s['result']]
+    out, y = [], 124
+    for f in fields:
+        kind = f.get('kind', 'text')
+        if kind == 'toggle':
+            out.append(text(24, y + 20, f['label'], 14, '#e6e8ea', 500))
+            on = f.get('on')
+            out.append('<rect x="%d" y="%d" width="40" height="22" rx="11" fill="%s"/><circle cx="%d" cy="%d" r="8" fill="#fff"/>' % (
+                W - 64, y + 5, ACC if on else '#3a3d42', W - 34 if on else W - 54, y + 16))
+            y += 38
+        elif kind == 'button':
+            out.append('<rect x="24" y="%d" width="%d" height="38" rx="19" fill="none" stroke="#34383d"/>' % (y + 2, W - 48))
+            out.append(text(W / 2, y + 26, f['label'], 15, '#e6e8ea', 600, 'middle'))
+            y += 50
+        elif kind == 'test':
+            out.append('<rect x="24" y="%d" width="%d" height="44" rx="22" fill="%s"/>' % (y + 4, W - 48, ACC))
+            out.append(text(W / 2, y + 32, f['label'], 17, '#000', 700, 'middle'))
+            y += 56
+            for i, line in enumerate(result):
+                c = TONE['bad'] if f.get('bad') == i else TONE['ok']
+                out.append('<circle cx="30" cy="%d" r="5" fill="%s"/>' % (y + 8, c))
+                out.append(text(42, y + 13, line, 11.5, c, 600))
+                y += 22
+            y += 22
+        else:
+            lines = f['value'] if kind == 'lines' else [f['value']]
+            out.append(text(24, y, f['label'], 13, '#9aa0a6', 600))
+            h = 38 if kind != 'lines' else 16 + 18 * len(lines)
+            out.append('<rect x="24" y="%d" width="%d" height="%d" rx="10" fill="#1b1e21" stroke="#34383d"/>' % (y + 8, W - 48, h))
+            for i, v in enumerate(lines):
+                out.append(text(36, y + (33 if kind != 'lines' else 30 + 18 * i), v, 14 if kind != 'lines' else 11.5,
+                                '#e6e8ea' if not v.startswith('(') else '#6d7379', 500))
+            if f.get('error'):
+                out.append(text(24, y + h + 26, f['error'], 12, TONE['bad'], 600))
+                y += 18
+            y += h + 28
+    if not any(f.get('kind') == 'test' for f in fields):  # the first design: Test and one result line at the end
+        out.append('<rect x="24" y="%d" width="%d" height="44" rx="22" fill="%s"/>' % (y + 4, W - 48, ACC))
+        out.append(text(W / 2, y + 32, 'Test', 17, '#000', 700, 'middle'))
+        out.append('<circle cx="34" cy="%d" r="7" fill="%s"/>' % (y + 78, TONE['ok']))
+        out.append(text(50, y + 83, result[0], 15, TONE['ok'], 600))
+        y += 120
+    H = max(520, y + 30)
+    head_ = ['<svg class="phone" viewBox="0 0 %d %d" role="img" aria-label="%s" font-family="%s">' % (W, H, esc(s['name']), FONT),
+             '<rect x="1" y="1" width="%d" height="%d" rx="38" fill="#0f1113" stroke="#3a3d42" stroke-width="2"/>' % (W - 2, H - 2),
+             '<rect x="%d" y="14" width="80" height="18" rx="9" fill="#000"/>' % (W / 2 - 40),
+             text(24, 74, 'HA Menu', 24, '#fff', 700), text(24, 98, s.get('subtitle', 'Nastavenia'), 15, '#9aa0a6', 500)]
+    return ''.join(head_ + out + ['</svg>'])
 
 
 def md_inline(s):
@@ -539,11 +756,14 @@ def arch_html():
         cls, t, sub, ''.join('<li>%s</li>' % i for i in items))
     link = lambda t, sub: '<div class="link"><span>%s</span><i></i><small>%s</small></div>' % (t, sub)
     return ('<div class="arch">' +
-            node('T-Rex 3 Pro', 'Device App', ['pages: home, group', 'cache in <code>localStorage</code>', 'sends item <code>path</code> only']) +
+            node('T-Rex 3 Pro', 'Device App', ['pages: home, group, item screens, PIN', 'cache in <code>localStorage</code>',
+                                               'sends the item <code>id</code> only']) +
             link('Bluetooth', 'messaging') +
-            node('Phone', 'Zepp App', ['Side Service: all HTTP', 'Settings App: address, token', 'token stays here']) +
+            node('Phone', 'Zepp App', ['Side Service: all HTTP, demo', 'Settings App: addresses, token, options',
+                                       'token stays here']) +
             link('HTTPS', 'Bearer token') +
-            node('Home Assistant', 'homeassistant.example.com', ['<code>/local/garmin/menu.json</code>', '<code>/api/template</code>', '<code>/api/services/...</code>'], 'ha') +
+            node('Home Assistant', 'integration <code>ha_menu</code>', ['<code>/api/ha_menu/*</code>: menu, states, call, history',
+                                                                         'renders, checks, runs the action', 'HA page "HA Menu": the editor'], 'ha') +
             '</div>')
 
 
@@ -578,7 +798,7 @@ nav.scroll a:hover, nav.scroll a:focus-visible { color: var(--fg); outline: 2px 
 .hero figure { margin: 0; display: grid; gap: 10px; justify-items: center; }
 .hero figcaption { color: var(--muted); font-size: .92rem; }
 svg.watch { width: 100%; max-width: 340px; height: auto; display: block; filter: drop-shadow(0 14px 22px rgba(0,0,0,.5)); }
-svg.phone { width: 100%; max-width: 250px; height: auto; display: block; }
+svg.phone { width: 100%; max-width: 280px; height: auto; display: block; }
 .screens { display: grid; gap: 18px; }
 .scr { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 26px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
 .scr .pic { display: grid; justify-items: center; }
