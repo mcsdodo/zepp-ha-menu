@@ -269,3 +269,28 @@ async def test_remove_entry_with_no_watch_user(
     assert await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert "ha_menu.menu" not in hass_storage
+
+
+async def test_remove_entry_goes_on_after_a_store_error(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    caplog: Any,
+) -> None:
+    """An error on the menu store must not keep the PIN hashes."""
+    from homeassistant.helpers.storage import Store
+
+    await get_runtime(hass).pins.async_set("lit001", "1234")
+    remove = Store.async_remove
+
+    async def failing_remove(self: Store) -> None:
+        if self.key == "ha_menu.menu":
+            raise OSError("disk error")
+        await remove(self)
+
+    with patch.object(Store, "async_remove", failing_remove):
+        assert await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done()
+    assert "ha_menu.secrets" not in hass_storage and "ha_menu.watches" not in hass_storage
+    assert "ha_menu.menu" in hass_storage
+    assert "cannot remove the store ha_menu.menu" in caplog.text

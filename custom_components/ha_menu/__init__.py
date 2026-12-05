@@ -99,5 +99,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: HaMenuConfigEntry) -> N
         for token in list(user.refresh_tokens.values()):
             if token.token_type == TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN and token.client_name == NAME:
                 hass.auth.async_remove_refresh_token(token)
+    # Each store on its own: an error on one must not keep the PIN hashes.
     for key in (STORE_MENU, STORE_SECRETS, STORE_WATCHES):
-        await make_store(hass, key, private=key == STORE_SECRETS).async_remove()
+        try:
+            await make_store(hass, key, private=key == STORE_SECRETS).async_remove()
+        except OSError as exc:
+            _LOGGER.error("HA Menu: cannot remove the store %s: %s", key, exc)

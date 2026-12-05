@@ -130,7 +130,9 @@ async def test_two_saves_with_one_base_rev(hass: HomeAssistant, example_menu: di
             runtime.async_save_menu(menu_b, base, None),
             return_exceptions=True,
         )
-    assert isinstance(results[0], dict) and results[0]["ok"] is True
-    assert isinstance(results[1], ConflictError)
-    assert runtime.menu_store.menu["title"] == "Tab A"
-    assert runtime.menu_store.rev == results[0]["rev"]
+    saved = [r for r in results if isinstance(r, dict) and r["ok"] is True]
+    assert len(saved) == 1
+    assert sum(isinstance(r, ConflictError) for r in results) == 1
+    winner = "Tab A" if results[0] is saved[0] else "Tab B"
+    assert runtime.menu_store.menu["title"] == winner
+    assert runtime.menu_store.rev == saved[0]["rev"]

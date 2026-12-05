@@ -1383,7 +1383,7 @@ Notes:
 
 1. The user of `entry.data["watch_user_id"]`, if HA still has it: remove each refresh token with `token_type == TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN` and `client_name == "HA Menu"` (`hass.auth.async_remove_refresh_token`). The phone then gets 401. Other tokens of that user stay.
 2. The user stays. Reason: the admin can have given it other uses, and `created_user` is not stored. The README tells the admin to delete it in HA, Settings, People, Users.
-3. Remove the 3 stores (6.1) with `Store.async_remove()`: `ha_menu.menu`, `ha_menu.secrets`, `ha_menu.watches`. This also stops a delayed write. A new entry starts with an empty menu. The README tells the admin to export the menu first.
+3. Remove the 3 stores (6.1) with `Store.async_remove()`: `ha_menu.menu`, `ha_menu.secrets`, `ha_menu.watches`. This also stops a delayed write. An error on one store goes to the log, and the other stores are still removed. A new entry starts with an empty menu. The README tells the admin to export the menu first.
 
 ---
 
@@ -1705,7 +1705,7 @@ Run: `cd ha-integration && ~/.cache/ha-integration/venv/bin/python -m pytest tes
 | File | Covers |
 |---|---|
 | `tests/conftest.py` | an autouse fixture that requests `enable_custom_integrations` (read: `pytest_homeassistant/plugins.py` line 1599; without it the test HA does not load a custom integration, inferred); an entry with options, the example menu of 6.10 saved, demo-like states set with `hass.states.async_set`, a non-admin user with a token, an admin |
-| `tests/test_init.py` | setup and unload; views, commands and panel registered once; the static path guard; unload removes the panel; after an unload `GET /api/ha_menu/info` gives 404 `not_installed`; unload, then setup again: the views answer with the new entry data; the manifest key order; removal of the entry (9.4): the "HA Menu" token stops, another token of the user works, the user stays, the 3 stores are gone and no delayed write brings one back |
+| `tests/test_init.py` | setup and unload; views, commands and panel registered once; the static path guard; unload removes the panel; after an unload `GET /api/ha_menu/info` gives 404 `not_installed`; unload, then setup again: the views answer with the new entry data; the manifest key order; removal of the entry (9.4): the "HA Menu" token stops, another token of the user works, the user stays, the 3 stores are gone and no delayed write brings one back; an error on the menu store does not keep the other 2 |
 | `tests/test_config_flow.py` | one entry only; the options flow |
 | `tests/test_store.py` | save, load, the empty start, validate on load, a broken file, the migration hook; 2 saves with one `base_rev` and a slow write: one saves, one gets the conflict |
 | `tests/test_schema.py` | every rule and limit of 6.4 and 6.7, every error code, `rev` and `arev` (a name change keeps `arev`); each format check refuses a value with a final newline |
