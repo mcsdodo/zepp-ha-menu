@@ -131,9 +131,10 @@ test('home in demo mode: MENU with ctx, the rows, the chips, the demo line, the 
   assert.equal(z().requests[0].method, 'MENU')
   assert.deepEqual(Object.keys(z().requests[0].params.ctx).sort(), ['app', 'build', 'src', 'wid'])
   for (const s of ['Garage', 'Front door', 'Goodnight', 'Kitchen', 'Music', 'Demo: nothing is sent']) assert.ok(has(s), s)
-  assert.ok(has('2 of 3 on') || has('of'), 'the group count line')
-  // the chips of the demo
-  assert.ok(texts().filter((t) => t === '1 on' || t === 'armed away' || /on|armed|disarmed/.test(t)).length >= 1)
+  assert.ok(has('1 of 2 on'), 'the group count line')
+  // the chips of the demo: on the screen, not in the list container
+  const chips = live().filter((w) => w.type === 'TEXT' && !w.parent && w.props.text_size === 18).map((w) => w.props.text)
+  assert.deepEqual(chips, ['2 on', 'armed_away'])
   const cached = JSON.parse(z().storage.get('ha-menu.cache'))
   assert.equal(cached.v, 2)
   assert.equal(cached.menu.phone.demo, true)
@@ -286,7 +287,7 @@ test('the card: tiles, the demo pill, a tile tap opens the action screen; 3 taps
   const c = await card()
   assert.ok(has('More'))
   assert.ok(has('Demo'))
-  assert.ok(has('Alarm armed away') || has('HA Menu') || texts().length > 4)
+  assert.ok(has('Alarm armed_away'), 'the card title from the cache')
   const tile = live().find((w) => w.type === 'TEXT' && w.props.text === 'Goodnight')
   assert.ok(tile, 'the tile of the demo card')
   click('Goodnight')
@@ -399,4 +400,17 @@ test('app.json lists each page file, and each page file is listed (DESIGN.md 8.1
   const dirs = readdirSync(join(app, 'page')).filter((d) => existsSync(join(app, 'page', d, 'index.page.js')))
   assert.deepEqual(dirs.map((d) => 'page/' + d + '/index.page').sort(), listed.slice().sort())
   for (const p of ['setup', 'cover', 'level', 'select', 'pin', 'history']) assert.ok(listed.includes('page/' + p + '/index.page'), p)
+})
+
+test('the ring stays on its item when a row above it is hidden (a record with visible: false)', async () => {
+  const page = await open('page/home/index.page.js')
+  for (let i = 0; i < 4; i++) key('DOWN') // Garage, Front door, Goodnight, Outside
+  const st = globalThis.__globalData
+  st.menu = Object.assign({}, st.menu, {
+    items: st.menu.items.map((it) => (it.id === 'dnight' ? { id: it.id, type: it.type, name: it.name, arev: it.arev, visible: false, icon: 'bed' } : it))
+  })
+  page.redraw()
+  assert.ok(!has('Goodnight'))
+  key('SELECT')
+  assert.deepEqual(z().routes[z().routes.length - 1], ['push', { url: 'page/history/index.page', params: JSON.stringify({ id: 'dtemp1' }) }])
 })

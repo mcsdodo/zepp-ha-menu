@@ -264,7 +264,7 @@ export function createListView(opts) {
       }
       return typeof w === 'number' && w > 0 ? w : estimateTextWidth(c.text, CHIPS.size)
     })
-    for (const place of layoutChips(widths, y)) {
+    for (const place of layoutChips(widths)) {
       const c = chips[place.index]
       const color = toneColor(c.tone)
       v.chips.push(

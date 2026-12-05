@@ -14,8 +14,8 @@
 import { METHODS, CALL_TIMEOUT_MS } from './messages.js'
 import { createRowActions, PHASES } from './row-actions.js'
 import { findItem } from './list-model.js'
-import { callParams, afterCallAnswer, afterCallFailure, holdOf } from './session.js'
-import { BLE_ERROR } from './link.js'
+import { callParams, afterCallAnswer, afterCallFailure, holdOf, reloadMenu } from './session.js'
+import { BLE_ERROR, isStale } from './link.js'
 import { errorText, stateText } from './texts.js'
 import {
   COVER_BUTTONS,
@@ -169,6 +169,9 @@ export function createItemCall(opts) {
       (ans) => ans,
       (err) => {
         afterCallFailure(st, err, opts.cache)
+        // The arev of the item is old: read the new menu now. The row shows
+        // "Menu changed"; the next press sends the new arev.
+        if (isStale(err)) reloadMenu(st, opts.request, opts.ctx, opts.cache, timers.now).then(() => hook('onChange'))
         throw err
       }
     )

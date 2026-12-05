@@ -248,6 +248,9 @@ export function listPage({ home }) {
         return
       }
       this.view.setLoading(false)
+      // The item under the ring, from the rows that showed until now.
+      const old = this.screen
+      const ringId = this.nav.index >= 0 && old && old.rows[this.nav.index] ? old.rows[this.nav.index].id : ''
       this.screen = screen
       this.view.setTitle(screen.title)
       this.view.setStatus(screen.rows.length ? '' : t('emptyMenu'))
@@ -259,7 +262,6 @@ export function listPage({ home }) {
         // action does not build the rows again (the ring stays).
         shape: screenShape(screen)
       }
-      const ringId = this.nav.index >= 0 && this.screen.rows[this.nav.index] ? this.screen.rows[this.nav.index].id : ''
       if (this.view.setScreen(shown, now)) {
         // New rows: the ring goes to the row of focus (the card), or stays on
         // its item, else it goes away.

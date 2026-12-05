@@ -224,20 +224,36 @@ test('headLayout: the demo line moves the strip, the note and the list down; chi
 })
 
 test('layoutChips: in order, the first chip that does not fit ends the line, centered', async () => {
-  const { layoutChips, lineWidthAt, chipWidth, CHIPS, LIST } = await import('../app/shared/list-geometry.js')
-  const y = LIST.y
-  const line = lineWidthAt(y + CHIPS.h / 2)
-  assert.ok(line > 300 && line < 400)
-  const two = layoutChips([60, 60], y)
+  const { layoutChips, chipWidth, CHIPS } = await import('../app/shared/list-geometry.js')
+  assert.equal(chipWidth(60), 110)
+  const two = layoutChips([60, 60])
   assert.equal(two.length, 2)
   const total = two[1].x + two[1].w - two[0].x
   assert.equal(total, chipWidth(60) * 2 + CHIPS.gap)
   assert.ok(Math.abs(two[0].x + total / 2 - SCREEN.w / 2) <= 1)
   // the second chip is too wide: the third is not drawn, also when it would fit
-  const cut = layoutChips([60, 400, 10], y)
-  assert.deepEqual(cut.map((c) => c.index), [0])
-  assert.deepEqual(layoutChips([], y), [])
+  assert.deepEqual(layoutChips([60, 400, 10]).map((c) => c.index), [0])
+  assert.deepEqual(layoutChips([]), [])
   // the 3 chips of screens.json "chips" at 18 px do not all fit
   const est = (s) => s.length * 18 * 0.56
-  assert.equal(layoutChips([est('2 zapnuté'), est('zatvorená'), est('4.5 °C')], y).length, 2)
+  assert.equal(layoutChips([est('2 zapnuté'), est('zatvorená'), est('4.5 °C')]).length, 2)
+})
+
+test('layoutChips gives the same cut as the panel preview (ha-integration frontend/model.js chipsThatFit)', async () => {
+  const { layoutChips, estimateTextWidth, CHIPS } = await import('../app/shared/list-geometry.js')
+  const { existsSync } = await import('node:fs')
+  const url = new URL('../../ha-integration/custom_components/ha_menu/frontend/model.js', import.meta.url)
+  if (!existsSync(url)) return
+  const { chipsThatFit } = await import(url.href)
+  const cases = [
+    ['5 on', 'disarmed', '21.5 °C'],
+    ['2 zapnuté', 'zatvorená', '4.5 °C'],
+    ['123456789012', '123456789012', '1'],
+    ['a', 'b', 'c'],
+    ['123456789012', '12345678', '12345678901']
+  ]
+  for (const texts of cases) {
+    const watch = layoutChips(texts.map((t) => estimateTextWidth(t, CHIPS.size))).length
+    assert.equal(watch, chipsThatFit(texts), JSON.stringify(texts))
+  }
 })

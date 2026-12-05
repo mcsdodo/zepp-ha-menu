@@ -189,6 +189,18 @@ test('a BAD_VALUE answer shows "Bad value"; STALE_MENU shows "Menu changed" and 
   await flush()
   assert.equal(call.status(SPEED).text, 'Menu changed')
   assert.equal(s.st.link.menuLoaded, false)
+  // the screen reads the new menu at once, so the next press has the new arev
+  const menuReq = last(s.reqs)
+  assert.equal(menuReq.method, METHODS.MENU)
+  assert.deepEqual(menuReq.params, { ctx: CTX })
+  const fresh = Object.assign(fx.menu(), { phone: { demo: false } })
+  fresh.items.find((i) => i.id === SPEED).arev = 'ffffffff'
+  menuReq.d.resolve(fresh)
+  await flush()
+  assert.equal(s.st.link.menuLoaded, true)
+  assert.ok(s.cache.writes >= 1)
+  call.press(selectRow(call.item(), 'light_speed'))
+  assert.equal(last(s.reqs).params.arev, 'ffffffff')
 })
 
 test('no Bluetooth: no request, "Phone unreachable"', async () => {

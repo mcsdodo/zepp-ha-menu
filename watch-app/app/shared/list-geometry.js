@@ -33,8 +33,12 @@ export const DEMO_LINE = { x: 90, y: 68, w: 300, h: 22, size: 17, shift: 24 }
 
 // The home chips (spec_page.py chips_row()): one line of pills, 34 px high,
 // 8 px apart, above the list. A pill: 12 px, the glyph (22 px), 6 px, the
-// text (18 px), 22 px. With chips the list moves down by CHIPS.shift.
-export const CHIPS = { h: 34, radius: 17, gap: 8, padL: 12, glyph: 22, glyphGap: 6, padR: 22, size: 18, shift: 44, color: 0x16181b }
+// text (18 px), 10 px: the text width plus 50 px. The line is 400 px wide,
+// the width of a row; at the height of the chips the round screen is about
+// as wide. The panel preview of the integration uses the same numbers
+// (ha-integration frontend/model.js CHIP_LINE), so it shows the same cut.
+// With chips the list moves down by CHIPS.shift.
+export const CHIPS = { h: 34, radius: 17, gap: 8, padL: 12, glyph: 22, glyphGap: 6, padR: 10, size: 18, line: 400, shift: 44, color: 0x16181b }
 
 // The positions of the head parts and of the list.
 // o: { strip, demo, chips } (booleans), or a boolean strip (the old form).
@@ -55,31 +59,23 @@ export function headLayout(o) {
   }
 }
 
-// The width of the round screen at the height y, less 14 px on each side.
-export function lineWidthAt(y) {
-  const r = SCREEN.w / 2
-  const dy = y - SCREEN.h / 2
-  return Math.max(0, 2 * (Math.sqrt(Math.max(0, r * r - dy * dy)) - 14))
-}
-
 // The width of one chip pill for a text of this width.
 export function chipWidth(textW) {
-  return CHIPS.padL + CHIPS.glyph + CHIPS.glyphGap + Math.ceil(textW) + CHIPS.padR
+  return CHIPS.padL + CHIPS.glyph + CHIPS.glyphGap + textW + CHIPS.padR
 }
 
 // The chips that fit whole on their line (DESIGN.md 8.5, "Chips"): in
 // order, and the first chip that does not fit ends the line. textWidths:
-// the width of each chip text. y: the top of the line. Returns
-// [{ index, x, w }], centered on the screen.
-export function layoutChips(textWidths, y) {
-  const line = lineWidthAt(y + CHIPS.h / 2)
+// the width of each chip text. Returns [{ index, x, w }], centered on the
+// screen.
+export function layoutChips(textWidths) {
   const out = []
   let total = 0
   for (let i = 0; i < textWidths.length; i++) {
     const w = chipWidth(textWidths[i])
     const next = total + (out.length ? CHIPS.gap : 0) + w
-    if (next > line) break
-    out.push({ index: i, x: 0, w: w })
+    if (next > CHIPS.line) break
+    out.push({ index: i, x: 0, w: Math.ceil(w) })
     total = next
   }
   let x = Math.round(SCREEN.w / 2 - total / 2)

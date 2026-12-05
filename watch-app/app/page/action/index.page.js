@@ -23,8 +23,8 @@ import { createCardAction, findItem, CARD_ERROR_MS, CARD_PHASES } from '../../sh
 import { rowFor } from '../../shared/list-model.js'
 import { countdownOf, spinAngles } from '../../shared/row-actions.js'
 import { METHODS, CALL_TIMEOUT_MS } from '../../shared/messages.js'
-import { BLE_ERROR } from '../../shared/link.js'
-import { callParams, afterCallAnswer, afterCallFailure, phoneOf, paramsOf, str } from '../../shared/session.js'
+import { BLE_ERROR, isStale } from '../../shared/link.js'
+import { callParams, afterCallAnswer, afterCallFailure, reloadMenu, phoneOf, paramsOf, str } from '../../shared/session.js'
 import { ICON_FONT, glyphText, leadSrc, rightSrc } from '../../shared/assets.js'
 
 // The action screen of a card tile (SPEC.md, "Shortcut card", "Tap";
@@ -163,6 +163,9 @@ Page(
         },
         (err) => {
           afterCallFailure(st, err, CACHE)
+          // The arev of the item is old: the new menu goes into the cache, so
+          // the next card tap sends the new arev (SPEC.md, "Menu revision").
+          if (isStale(err)) reloadMenu(st, requester(this), ctx(), CACHE, () => Date.now())
           throw err
         }
       )

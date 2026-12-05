@@ -13,7 +13,8 @@
 //
 // cache: { write(menu, at), clear() } (the page gives the localStorage).
 
-import { initialLink, afterCall, afterCallError } from './link.js'
+import { initialLink, afterCall, afterCallError, afterGood } from './link.js'
+import { METHODS, READ_TIMEOUT_MS } from './messages.js'
 import { applyRecord, findItem } from './list-model.js'
 import { switchOf } from './cache.js'
 import { createCallClock } from './refresh.js'
@@ -77,6 +78,31 @@ export function afterCallFailure(st, err, cache) {
   }
   st.link = afterCallError(st.link, err)
   return false
+}
+
+// One MENU read after a STALE_MENU answer on a page that has no reader (an
+// item screen, the action screen of the card), so that the next call has
+// the new arev (SPEC.md, "Menu revision"). The answer goes into the session
+// and the cache. request(method, params, timeoutMs) -> Promise. Resolves
+// true when the new menu came; an error resolves false.
+export function reloadMenu(st, request, ctx, cache, now) {
+  let p
+  try {
+    p = Promise.resolve(request(METHODS.MENU, { ctx: ctx }, READ_TIMEOUT_MS))
+  } catch (e) {
+    p = Promise.reject(e)
+  }
+  return p.then(
+    (data) => {
+      if (!data || typeof data !== 'object' || !Array.isArray(data.items)) return false
+      if (switchOf(st.menu, 'MENU', data).clear) clearSession(st, cache)
+      st.menu = Object.assign({}, data)
+      st.link = afterGood(st.link, now(), true)
+      writeSession(st, cache)
+      return true
+    },
+    () => false
+  )
 }
 
 // The phone options of the menu (DESIGN.md 8.1 phone block).
