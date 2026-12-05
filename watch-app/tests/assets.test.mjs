@@ -15,7 +15,12 @@ import {
   RIGHTS,
   DEFAULT_GLYPH,
   glyphFor,
-  glyphText
+  glyphText,
+  COVER_SRCS,
+  LEVEL_MINUS_SRC,
+  LEVEL_PLUS_SRC,
+  PIN_DEL_SRC,
+  SELECT_CHECK_SRC
 } from '../app/shared/assets.js'
 import { MDI_GLYPHS } from '../app/shared/mdi-glyphs.js'
 
@@ -27,6 +32,7 @@ test('each image path of the app exists in assets/default.r (tools/make_icons.py
   srcs.push(ICON_FONT)
   for (const lead of LEADS) srcs.push(leadSrc(lead))
   for (const right of RIGHTS) srcs.push(rightSrc(right))
+  srcs.push(...Object.values(COVER_SRCS), LEVEL_MINUS_SRC, LEVEL_PLUS_SRC, PIN_DEL_SRC, SELECT_CHECK_SRC)
   for (const src of srcs) assert.ok(existsSync(path.join(ASSETS, src)), src)
 })
 

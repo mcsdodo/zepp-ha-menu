@@ -15,7 +15,11 @@ import {
   STRIP,
   LOADING,
   DIM_ALPHA,
+  DEMO_LINE,
+  CHIPS,
   headLayout,
+  layoutChips,
+  estimateTextWidth,
   rowTop,
   contentHeight,
   scrollForRow,
@@ -24,7 +28,6 @@ import {
 import { iconBgSrc, glyphText, ICON_FONT, leadSrc, rightSrc, BACK_SRC } from '../../shared/assets.js'
 import { screenShape } from '../../shared/list-model.js'
 import { countdownOf, spinAngles } from '../../shared/row-actions.js'
-import { TEXTS } from '../../shared/texts.js'
 
 // Colors of spec/screens.json and tools/spec_page.py (black background,
 // the accent #ff9933 for "on" and for the focus ring).
@@ -93,9 +96,10 @@ export function showFatal(text) {
 // (shared/link.js headOf).
 //
 // opts: { back: bool, onBack(), onRowTap(index), onScroll(yoffset),
-//         onScrollSet(posY) }
+//         onScrollSet(posY), t }
 //   onScrollSet: the view set the scroll itself (a new build of the list
-//   for the strip), not a drag.
+//   for the strip, the demo line or the chips), not a drag.
+//   t: the text function (shared/i18n.js).
 export function createListView(opts) {
   const v = {
     title: null,
@@ -108,8 +112,11 @@ export function createListView(opts) {
     focusIndex: -1,
     shape: '',
     posY: 0, // the container pos_y: 0, or negative when the list scrolled down
-    layout: headLayout(false), // noteY, listY, listH: they move with the strip
+    layout: headLayout({}), // the head parts and the list move with the strip, the demo line and the chips
+    layoutKey: '{}',
     hasStrip: false,
+    chips: [], // the chip widgets
+    chipsKey: '',
     stripKey: '',
     noteKey: '',
     dim: false,
@@ -206,6 +213,106 @@ export function createListView(opts) {
   v.stripBg.setProperty(hmUI.prop.VISIBLE, false)
   v.stripText.setProperty(hmUI.prop.VISIBLE, false)
   v.stripShown = false
+  // The demo line "Demo: nothing is sent" (DESIGN.md 8.10), hidden when not in demo mode.
+  v.demo = passTouch(
+    hmUI.createWidget(hmUI.widget.TEXT, {
+      x: px(DEMO_LINE.x),
+      y: px(DEMO_LINE.y),
+      w: px(DEMO_LINE.w),
+      h: px(DEMO_LINE.h),
+      color: COLORS.accent,
+      text_size: px(DEMO_LINE.size),
+      align_h: hmUI.align.CENTER_H,
+      align_v: hmUI.align.CENTER_V,
+      text_style: hmUI.text_style.ELLIPSIS,
+      text: ''
+    })
+  )
+  v.demo.setProperty(hmUI.prop.VISIBLE, false)
+  v.demoText = ''
+
+  // The strip moves down under the demo line.
+  function placeStrip() {
+    const y = v.layout.stripY
+    v.stripBg.setProperty(hmUI.prop.MORE, { x: px(STRIP.x), y: px(y), w: px(STRIP.w), h: px(STRIP.h) })
+    v.stripText.setProperty(hmUI.prop.MORE, { x: px(STRIP.x + 8), y: px(y), w: px(STRIP.w - 16), h: px(STRIP.h) })
+  }
+
+  function deleteChips() {
+    for (const w of v.chips) {
+      try {
+        hmUI.deleteWidget(w)
+      } catch (e) {
+        // already gone
+      }
+    }
+    v.chips = []
+  }
+
+  // The home chips (DESIGN.md 8.5, "Chips"): in order, only the chips that
+  // fit whole on the line. measure(text, size): the text width, or null.
+  function drawChips(chips, measure) {
+    deleteChips()
+    if (!chips.length) return
+    const y = v.layout.chipsY
+    const widths = chips.map((c) => {
+      let w = null
+      try {
+        w = measure ? measure(c.text, CHIPS.size) : null
+      } catch (e) {
+        w = null
+      }
+      return typeof w === 'number' && w > 0 ? w : estimateTextWidth(c.text, CHIPS.size)
+    })
+    for (const place of layoutChips(widths, y)) {
+      const c = chips[place.index]
+      const color = toneColor(c.tone)
+      v.chips.push(
+        passTouch(
+          hmUI.createWidget(hmUI.widget.FILL_RECT, {
+            x: px(place.x),
+            y: px(y),
+            w: px(place.w),
+            h: px(CHIPS.h),
+            radius: px(CHIPS.radius),
+            color: CHIPS.color
+          })
+        )
+      )
+      v.chips.push(
+        passTouch(
+          hmUI.createWidget(hmUI.widget.TEXT, {
+            x: px(place.x + CHIPS.padL),
+            y: px(y),
+            w: px(CHIPS.glyph),
+            h: px(CHIPS.h),
+            color: color,
+            text_size: px(CHIPS.glyph),
+            align_h: hmUI.align.CENTER_H,
+            align_v: hmUI.align.CENTER_V,
+            font: ICON_FONT,
+            text: glyphText(c.glyph)
+          })
+        )
+      )
+      const tx = place.x + CHIPS.padL + CHIPS.glyph + CHIPS.glyphGap
+      v.chips.push(
+        passTouch(
+          hmUI.createWidget(hmUI.widget.TEXT, {
+            x: px(tx),
+            y: px(y),
+            w: px(place.x + place.w - tx),
+            h: px(CHIPS.h),
+            color: color,
+            text_size: px(CHIPS.size),
+            align_h: hmUI.align.LEFT,
+            align_v: hmUI.align.CENTER_V,
+            text: c.text
+          })
+        )
+      )
+    }
+  }
 
   function setText(w, text) {
     if (w) w.setProperty(hmUI.prop.TEXT, text || '')
@@ -617,10 +724,16 @@ export function createListView(opts) {
   // again with the same rows (a move of the container with setProperty y is
   // not tested on the watch). The ring comes back on the same row. With no
   // ring, the scroll position comes back, clamped to the new list end.
-  function relayout(strip, now) {
-    if (strip === v.hasStrip) return
-    v.hasStrip = strip
-    v.layout = headLayout(strip)
+  // parts: { strip, demo, chips } (booleans).
+  function relayout(parts, now) {
+    const key = JSON.stringify(parts)
+    if (key === v.layoutKey) return
+    v.layoutKey = key
+    v.hasStrip = !!parts.strip
+    v.layout = headLayout(parts)
+    placeStrip()
+    // the chips are drawn again at their new place
+    v.chipsKey = ''
     if (!v.container) return
     const ring = v.focusIndex
     const shape = v.shape
@@ -699,7 +812,7 @@ export function createListView(opts) {
             text_size: px(L.size),
             align_h: hmUI.align.CENTER_H,
             align_v: hmUI.align.CENTER_V,
-            text: TEXTS.loading
+            text: opts.t ? opts.t('loading') : ''
           })
         ),
         key: ''
@@ -719,9 +832,22 @@ export function createListView(opts) {
     // isError: red text, else grey.
     setNote: setNote,
     // head: shared/link.js headOf(). now: the time for a rebuild.
-    setHead(head, now) {
+    // chips: the home chips (shared/list-model.js chipsOf), [] for none.
+    // measure(text, size): the width of a text (getTextLayout), or null.
+    setHead(head, now, chips, measure) {
       const strip = !!head.strip
-      relayout(strip, now)
+      const list = Array.isArray(chips) ? chips : []
+      relayout({ strip: strip, demo: !!head.demo, chips: list.length > 0 }, now)
+      if (head.demo !== v.demoText) {
+        v.demoText = head.demo || ''
+        setText(v.demo, v.demoText)
+        v.demo.setProperty(hmUI.prop.VISIBLE, !!v.demoText)
+      }
+      const ck = JSON.stringify(list)
+      if (ck !== v.chipsKey) {
+        v.chipsKey = ck
+        drawChips(list, measure)
+      }
       const sk = strip + '|' + head.strip + '|' + head.stripOn
       if (sk !== v.stripKey) {
         v.stripKey = sk

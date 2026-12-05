@@ -1,28 +1,39 @@
 import { BasePage } from '@zeppos/zml/base-page'
 import * as hmUI from '@zos/ui'
-import { px, log as Logger } from '@zos/utils'
+import { px } from '@zos/utils'
 import { back, exit } from '@zos/router'
 import { onKey, KEY_SELECT, KEY_EVENT_CLICK } from '@zos/interaction'
 
-import { readCache, writeCache, phoneConnected } from '../common/cache-store.js'
-import { groupPathOf } from '../common/list-page.js'
+import { phoneConnected } from '../common/cache-store.js'
+import {
+  t,
+  CACHE,
+  TIMERS,
+  logger,
+  session,
+  ctx,
+  newRequestId,
+  requester,
+  buzzer,
+  keepAwake,
+  goWatchFace,
+  messageOf
+} from '../common/app-session.js'
 import { createCardAction, findItem, CARD_ERROR_MS, CARD_PHASES } from '../../shared/card-action.js'
-import { rowFor, applyStates } from '../../shared/list-model.js'
+import { rowFor } from '../../shared/list-model.js'
 import { countdownOf, spinAngles } from '../../shared/row-actions.js'
 import { METHODS, CALL_TIMEOUT_MS } from '../../shared/messages.js'
+import { BLE_ERROR } from '../../shared/link.js'
+import { callParams, afterCallAnswer, afterCallFailure, phoneOf, paramsOf, str } from '../../shared/session.js'
 import { ICON_FONT, glyphText, leadSrc, rightSrc } from '../../shared/assets.js'
-import { TEXTS } from '../../shared/texts.js'
 
 // The action screen of a card tile (SPEC.md, "Shortcut card", "Tap";
-// screens.json "card-confirm", "card-done"). The router params carry the
-// item path: push({ url: 'page/action/index.page', params: '{"path":"2"}' }).
-// The logic is in shared/card-action.js. Sizes follow spec_page.py
-// action_body().
+// screens.json "card-confirm", "card-done", "card-retry"). The router
+// params carry the item id: push({ url: 'page/action/index.page', params:
+// '{"id":"k3f9aa"}' }). The logic is in shared/card-action.js. Sizes follow
+// spec_page.py action_body().
 
-const logger = Logger.getLogger('ha-menu')
 const ANIM_MS = 100
-// zml MessageError code 2 (BLE_CLOSE): errorText() gives "Telefón nedostupný".
-const BLE_CLOSE = { code: 2, message: 'ble disconnect' }
 
 const CX = 240
 const DISC = { cy: 196, r: 74, ring: 92, line: 8, glyph: 76 }
@@ -32,16 +43,16 @@ const LINES = [
   { y: 354, h: 34, size: 24 },
   { y: 392, h: 32, size: 22 }
 ]
+// The Retry button (spec_page.py action_body() 'error' with retry).
+const RETRY = { y: 392, w: 220, h: 52, size: 24 }
+// The demo line, above the disc.
+const DEMO = { y: 60, h: 26, size: 18 }
 const C = {
   bg: 0x000000, disc: 0x24272b, accent: 0xff9933, track: 0x3a2a17,
   text: 0xffffff, muted: 0x9aa0a6, ok: 0x3ddc84, bad: 0xff5a52, ink: 0x000000
 }
 const TONES = { ok: C.ok, bad: C.bad, on: C.accent, muted: 0x8d939a }
 const ICONS = { plain: 0xd6d9dc, ok: C.ok, bad: C.bad, on: C.accent }
-
-function messageOf(e) {
-  return e && e.message ? String(e.message) : String(e)
-}
 
 function leave() {
   try {
@@ -59,7 +70,8 @@ Page(
   BasePage({
     onInit(params) {
       this.life = { dead: false }
-      this.path = groupPathOf(params)
+      this.id = str(paramsOf(params).id)
+      this.demo = false
       this.row = null
       this.item = null
       this.action = null
@@ -73,33 +85,42 @@ Page(
     build() {
       const life = this.life
       try {
-        const cache = readCache()
-        const item = cache ? findItem(cache.menu, this.path) : null
-        const row = item ? rowFor(item) : null
+        const st = session()
+        const item = findItem(st.menu, this.id)
+        const row = item ? rowFor(item, t) : null
         if (!row || row.action !== 'call') {
-          this.showStatic(TEXTS.badItem)
+          this.showStatic(t('badItem'))
           return
         }
         this.row = row
         this.item = item
+        this.demo = phoneOf(st.menu).demo
+        const awake = keepAwake(st)
+        awake.poke(true)
         this.action = createCardAction({
-          timers: {
-            setTimeout: (fn, ms) => setTimeout(fn, ms),
-            clearTimeout: (id) => clearTimeout(id),
-            now: () => Date.now()
-          },
+          timers: TIMERS,
+          t: t,
           confirm: row.confirm,
-          send: () => this.send(cache),
+          exit: row.exit,
+          newRequestId: newRequestId,
+          buzz: buzzer(st),
+          send: (params) => this.send(params),
           onChange: () => this.draw(),
-          onExit: () => {
-            if (!life.dead) leave()
+          onExit: (why) => {
+            if (life.dead) return
+            // exit: the watch face after a good result (DESIGN.md 8.5, "Exit").
+            if (why === 'home') goWatchFace()
+            else leave()
           }
         })
         onKey({
           callback: (key, ev) => {
             if (life.dead) return false
+            awake.poke()
             if (key === KEY_SELECT && ev === KEY_EVENT_CLICK) {
-              this.action.tap()
+              const v = this.action.view()
+              if (v.retry) this.action.retry()
+              else this.action.tap()
               return true
             }
             return false
@@ -108,7 +129,7 @@ Page(
         this.action.start()
         this.draw()
       } catch (e) {
-        this.showStatic(TEXTS.error + ': ' + messageOf(e))
+        this.showStatic(t('error') + ': ' + messageOf(e))
       }
     },
 
@@ -119,34 +140,32 @@ Page(
       if (this.exitTimer !== null) clearTimeout(this.exitTimer)
     },
 
-    // CALL with the path and the menu revision of the cache, never a service
-    // name (SPEC.md, "The watch sends no service names"). A toggle also
-    // sends the state that it shows.
-    send(cache) {
-      if (!phoneConnected()) return Promise.reject(BLE_CLOSE)
-      const params = { path: this.path, rev: cache.menu ? cache.menu.rev : undefined }
-      if (this.row.toggle && typeof this.row.on === 'boolean') params.on = this.row.on
-      return this.request({ method: METHODS.CALL, params: params }, { timeout: CALL_TIMEOUT_MS }).then((ans) => {
-        if (ans && ans.ok && ans.item) this.saveItem(ans.item)
-        return ans
-      })
-    },
-
-    // The new state goes into the cache, so the tile shows it. The other
-    // states keep their age (link.js afterCall).
-    saveItem(item) {
-      try {
-        const cache = readCache()
-        if (!cache || !cache.menu) return
-        const states = {}
-        states[this.path] = item
-        const menu = applyStates(cache.menu, states)
-        writeCache(menu, typeof cache.at === 'number' ? cache.at : Date.now())
-        const st = getApp()._options.globalData
-        if (st && st.booted && st.menu && st.menu.rev === menu.rev) st.menu = applyStates(st.menu, states)
-      } catch (e) {
-        logger.log('card save: ' + messageOf(e))
-      }
+    // CALL with the id, the arev of the item in the cache and the ctx,
+    // never a service name (SPEC.md, "The watch sends no service names"). A
+    // toggle also sends the state that it shows. The new record goes into
+    // the menu and the cache, so the tile shows it; the other states keep
+    // their age (link.js afterCall).
+    send(params) {
+      if (!phoneConnected()) return Promise.reject(BLE_ERROR)
+      const st = session()
+      const p = Object.assign({}, params)
+      if (this.row.toggle && typeof this.row.on === 'boolean') p.on = this.row.on
+      return requester(this)(METHODS.CALL, callParams(st, this.id, p, ctx()), CALL_TIMEOUT_MS).then(
+        (ans) => {
+          if (ans && ans.ok && ans.item) {
+            try {
+              afterCallAnswer(st, this.id, ans.item, Date.now(), CACHE)
+            } catch (e) {
+              logger.log('card save: ' + messageOf(e))
+            }
+          }
+          return ans
+        },
+        (err) => {
+          afterCallFailure(st, err, CACHE)
+          throw err
+        }
+      )
     },
 
     clear() {
@@ -209,7 +228,7 @@ Page(
       if (this.life.dead || !this.action) return
       try {
         const v = this.action.view()
-        const key = JSON.stringify([v.phase, v.left, v.error, v.item])
+        const key = JSON.stringify([v.phase, v.left, v.error, v.item, v.retry, v.text])
         if (key !== this.drawn) {
           this.drawn = key
           this.clear()
@@ -224,6 +243,14 @@ Page(
 
     drawPhase(v) {
       const row = this.row
+      // The demo line (DESIGN.md 8.10).
+      if (this.demo) {
+        this.add(hmUI.widget.TEXT, {
+          x: px(90), y: px(DEMO.y), w: px(300), h: px(DEMO.h), text_size: px(DEMO.size), color: C.accent,
+          align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text_style: hmUI.text_style.ELLIPSIS,
+          text: t('demo')
+        })
+      }
       if (v.phase === CARD_PHASES.confirm) {
         this.anim.track = this.arc(C.track, { start: 0, end: 360 })
         this.anim.count = this.arc(C.accent, countdownOf(v.ringLeft, v.ringTotal))
@@ -238,15 +265,15 @@ Page(
         this.anim.spin = this.arc(C.accent, spinAngles(Date.now()))
         this.disc(C.disc, ICONS[row.iconTone] || ICONS.plain, row.glyph)
         this.text(0, C.text, row.name)
-        this.text(1, C.muted, TEXTS.sending)
+        this.text(1, C.muted, v.text)
         return
       }
       if (v.phase === CARD_PHASES.done) {
-        const now = v.item ? rowFor(Object.assign({}, this.item, v.item)) : row
+        const now = v.item ? rowFor(Object.assign({}, this.item, v.item), t) : row
         this.disc(C.disc, ICONS[now.iconTone] || ICONS.plain, now.glyph)
         this.badge('check')
         this.text(0, C.text, row.name)
-        this.text(1, C.ok, TEXTS.done)
+        this.text(1, C.ok, v.text)
         if (v.item && now.sub) this.stateLine(now)
         return
       }
@@ -254,7 +281,17 @@ Page(
       this.disc(C.disc, ICONS.plain, row.glyph)
       this.badge('x')
       this.text(0, C.text, row.name)
-      this.text(1, C.bad, v.error)
+      this.text(1, C.bad, v.text)
+      // Retry (DESIGN.md 8.7): the same call with the same request_id.
+      if (v.retry) {
+        this.add(hmUI.widget.BUTTON, {
+          x: px(CX - RETRY.w / 2), y: px(RETRY.y), w: px(RETRY.w), h: px(RETRY.h), radius: px(RETRY.h / 2),
+          normal_color: C.accent, press_color: 0xcc7a29, color: C.ink, text_size: px(RETRY.size), text: t('retry'),
+          click_func: () => {
+            if (!this.life.dead && this.action) this.action.retry()
+          }
+        }, true)
+      }
     },
 
     // The new state, with its lead icon (lock, open lock, pause) before it.
@@ -304,7 +341,7 @@ Page(
       }
     },
 
-    // A bad path or a page error: the text, then back to the card.
+    // A bad item id or a page error: the text, then back to the card.
     showStatic(message) {
       logger.log('card action: ' + message)
       try {

@@ -37,12 +37,15 @@ function eventName(ev) {
 // page registers its own callback, and isDead() makes the old callback keep
 // the system default.
 //
-// nav: from createKeyNav() (shared/key-nav.js). onError(e): show the error.
-export function bindKeys(nav, isDead, onError) {
+// nav: from createKeyNav() (shared/key-nav.js), or any object with
+// handle(key, event) -> boolean. onError(e): show the error. onInput():
+// optional, after each key (the screen-on option).
+export function bindKeys(nav, isDead, onError, onInput) {
   onKey({
     callback: (key, ev) => {
       if (isDead()) return false
       try {
+        if (onInput) onInput()
         return nav.handle(keyName(key), eventName(ev))
       } catch (e) {
         onError(e)

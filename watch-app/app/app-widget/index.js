@@ -1,17 +1,27 @@
 import { createWidget, deleteWidget, widget, align, text_style, getAppWidgetSize, setAppWidgetSize } from '@zos/ui'
 import { px, log as Logger } from '@zos/utils'
 import { push } from '@zos/router'
+import * as router from '@zos/router'
 import { LocalStorage } from '@zos/storage'
+import { getText } from '@zos/i18n'
+import { getLanguage } from '@zos/settings'
 
 import { loadCache } from '../shared/cache.js'
+import { findItem } from '../shared/list-model.js'
 import { cardOf } from '../shared/card-model.js'
+import { makeT } from '../shared/i18n.js'
+import { cardTexts } from '../shared/card-texts.js'
+import { appConstantOf } from '../shared/item-screens.js'
 import { ICON_FONT, LOGO_GLYPH, glyphText } from '../shared/assets.js'
-import { TEXTS } from '../shared/texts.js'
 
 // The shortcut card (SPEC.md, "Shortcut card"; screens.json "card",
-// "card-old", "card-empty"). It reads the cache of the app and sends nothing:
-// a tile with a call opens the action screen, and that page sends the CALL
-// (shared/card-action.js).
+// "card-title", "card-old", "card-empty", "card-restart", "card-demo"). It
+// reads the cache of the app and sends nothing: a tile with a call opens
+// the action screen, and that page sends the CALL (shared/card-action.js).
+//
+// Texts: getText of @zos/i18n, with the table of shared/card-texts.js for
+// the language of getLanguage() when getText gives nothing (DESIGN.md 8.9:
+// that getText works in an app widget is not verified).
 //
 // Measured on the T-Rex 3 Pro: w 400, h 264, margin 40,
 // radius 36. x counts from the screen edge (not from the card edge, as the
@@ -20,8 +30,24 @@ import { TEXTS } from '../shared/texts.js'
 
 const logger = Logger.getLogger('ha-menu')
 const HOME_PAGE = 'page/home/index.page'
-const GROUP_PAGE = 'page/group/index.page'
 const ACTION_PAGE = 'page/action/index.page'
+const PIN_PAGE = 'page/pin/index.page'
+const ITEM_PAGES = {
+  cover: 'page/cover/index.page',
+  level: 'page/level/index.page',
+  select: 'page/select/index.page',
+  info: 'page/history/index.page'
+}
+
+function makeCardT() {
+  let table = null
+  try {
+    table = cardTexts(getLanguage())
+  } catch (e) {
+    table = cardTexts(null)
+  }
+  return makeT((key) => getText(key), table)
+}
 
 const CARD = { w: 400, h: 264, margin: 40, radius: 36 }
 const TILE = { x: 16, y: 50, w: 180, h: 95, gap: 8, radius: 24 }
@@ -33,19 +59,55 @@ const TONES = { ok: 0x3ddc84, bad: 0xff5a52, on: 0xff9933, muted: 0x8d939a }
 
 function open(url, params) {
   try {
-    push(params ? { url: url, params: JSON.stringify(params) } : { url: url })
+    push(params ? { url: url, params: typeof params === 'string' ? params : JSON.stringify(params) } : { url: url })
   } catch (e) {
     logger.log('card push: ' + (e && e.message))
   }
 }
 
-// A tile tap does the action of the item (SPEC.md, "Shortcut card", "Tap").
-// This tap is tap 1: the action needs 2 taps, 3 with a confirm.
-function openTile(t) {
-  if (t.act === 'home') open(HOME_PAGE)
-  else if (t.group) open(GROUP_PAGE, { path: t.path })
-  else if (t.act === 'call') open(ACTION_PAGE, { path: t.path })
-  else open(HOME_PAGE, { focus: t.path })
+// An app tile (DESIGN.md 8.5, "App row"): launchApp in try / catch. If it
+// fails, the app opens on the item.
+function launch(tile, cache) {
+  const item = cache ? findItem(cache.menu, tile.id) : null
+  const name = appConstantOf(item)
+  const appId = name ? router[name] : undefined
+  if (typeof appId === 'number') {
+    try {
+      router.launchApp({ appId: appId, native: true })
+      return
+    } catch (e) {
+      logger.log('card launchApp: ' + (e && e.message))
+    }
+  }
+  open(tile.page ? tile.page.url : HOME_PAGE, tile.page ? tile.page.params : null)
+}
+
+// A tile tap (SPEC.md, "Shortcut card", "Tap"; DESIGN.md 8.7). This tap is
+// tap 1: an action or a toggle needs 2 taps, 3 with a confirm (the action
+// screen counts them). A PIN item opens the PIN pad; a group, a cover, a
+// level, a select and an info item with history open their screen.
+function openTile(tile, cache) {
+  switch (tile.act) {
+    case 'home':
+      open(HOME_PAGE)
+      return
+    case 'call':
+      open(ACTION_PAGE, { id: tile.id })
+      return
+    case 'pin':
+      open(PIN_PAGE, { id: tile.id, key: tile.id, confirmed: false })
+      return
+    case 'screen':
+      open(ITEM_PAGES[tile.type] || HOME_PAGE, { id: tile.id })
+      return
+    case 'app':
+      launch(tile, cache)
+      return
+    default:
+      // 'group' and 'open' carry their page (card-model.js).
+      if (tile.page) open(tile.page.url, tile.page.params)
+      else open(HOME_PAGE)
+  }
 }
 
 AppWidget({
@@ -90,7 +152,10 @@ AppWidget({
   draw() {
     try {
       // A new LocalStorage each time: the app writes the cache in another page.
-      const card = cardOf(loadCache(new LocalStorage()), Date.now())
+      const cache = loadCache(new LocalStorage())
+      this.cache = cache
+      if (!this.t) this.t = makeCardT()
+      const card = cardOf(cache, Date.now(), this.t)
       const key = JSON.stringify(card)
       if (this.widgets.length && key === this.drawn) return
       this.drawn = key
@@ -116,21 +181,38 @@ AppWidget({
   drawEmpty(x0) {
     const center = { align_h: align.CENTER_H }
     this.text(x0, 40, CARD.w, 72, 64, C.title, glyphText(LOGO_GLYPH), Object.assign({ font: ICON_FONT }, center))
-    this.text(x0 + 16, 132, CARD.w - 32, 36, 26, C.text, TEXTS.cardEmpty, center)
-    this.text(x0 + 16, 172, CARD.w - 32, 30, 21, C.muted, TEXTS.cardEmptyHint, center)
+    this.text(x0 + 16, 132, CARD.w - 32, 36, 26, C.text, this.t('cardEmpty'), center)
+    this.text(x0 + 16, 172, CARD.w - 32, 30, 21, C.muted, this.t('cardEmptyHint'), center)
   },
 
+  // The title line: the card title from HA, else "HA Menu", with the age
+  // (DESIGN.md 8.7). A cache of another build: "Restart the watch" in red in
+  // the title line (screens.json "card-restart"). Demo: the pill "Demo"
+  // after the title (screens.json "card-demo").
   drawTiles(x0, card) {
-    this.text(x0 + 30, 14, 160, 30, 20, C.title, TEXTS.appName)
-    this.text(x0 + 200, 14, 170, 30, 20, card.old ? C.text : C.muted, card.age, { align_h: align.RIGHT })
+    const ageW = 150
+    if (card.restart) {
+      this.text(x0 + 30, 14, CARD.w - 60 - ageW, 30, 20, TONES.bad, this.t('restartWatch'))
+    } else {
+      const titleW = CARD.w - 60 - ageW - (card.demo ? 72 : 0)
+      this.text(x0 + 30, 14, titleW, 30, 20, C.title, card.title)
+      if (card.demo) {
+        const pw = 62
+        const px0 = x0 + 30 + titleW + 8
+        this.add(widget.FILL_RECT, { x: px(px0), y: px(17), w: px(pw), h: px(24), radius: px(12), color: TONES.on })
+        this.text(px0, 15, pw, 28, 16, 0x000000, this.t('cardDemo'), { align_h: align.CENTER_H })
+      }
+    }
+    this.text(x0 + CARD.w - 30 - ageW, 14, ageW, 30, 20, card.old ? C.text : C.muted, card.age, { align_h: align.RIGHT })
     card.tiles.forEach((t, i) => {
       const x = x0 + TILE.x + (i % 2) * (TILE.w + TILE.gap)
       const y = TILE.y + Math.floor(i / 2) * (TILE.h + TILE.gap)
       const tone = TONES[t.tone] || TONES.muted
-      this.button(x, y, TILE.w, TILE.h, TILE.radius, t.bad ? C.bad : C.tile, C.press, () => openTile(t))
+      this.button(x, y, TILE.w, TILE.h, TILE.radius, t.bad ? C.bad : C.tile, C.press, () => openTile(t, this.cache))
       this.text(x + 14, y + 12, 36, 36, 34, t.tone === 'muted' ? C.title : tone, glyphText(t.glyph), { font: ICON_FONT })
       this.text(x + 56, y + 15, TILE.w - 64, 30, 19, tone, t.sub)
-      this.text(x + 14, y + 53, TILE.w - 22, 32, 21, C.text, t.name)
+      // A tile whose row is not shown now is grey (DESIGN.md 8.7).
+      this.text(x + 14, y + 53, TILE.w - 22, 32, 21, t.grey ? C.muted : C.text, t.name)
     })
   }
 })

@@ -111,6 +111,12 @@ export const PHASES = {
 //   onPending(id)       optional: after 'sent': read the states now
 //   onExit(id)          optional: a good result of an exit item: go to the
 //                       watch face
+//   onDone(id)          optional: the 'done' or 'sent' text of a row with
+//                       no exit ended (an item screen goes back)
+//   onError(id, error)  optional: a call ended with an error (not CONFIRM)
+//                       or with 'unchanged' ({ code: 'UNCHANGED' })
+// A row can carry params: { field: value } that go into the CALL as they
+// are (value, option, button, pin, confirmed of an item screen).
 export function createRowActions(opts) {
   const timers = opts.timers
   let dead = false
@@ -125,10 +131,10 @@ export function createRowActions(opts) {
     if (!dead) opts.onChange(id)
   }
 
-  function hook(name, id) {
+  function hook(name, id, arg) {
     if (dead || typeof opts[name] !== 'function') return
     try {
-      opts[name](id)
+      opts[name](id, arg)
     } catch (e) {
       // a hook error must not stop the row
     }
@@ -218,6 +224,7 @@ export function createRowActions(opts) {
     buzz('error')
     changed(id)
     if (e.waitState) hook('onNoAnswer', id)
+    hook('onError', id, error)
   }
 
   function itemOf(ans) {
@@ -275,10 +282,14 @@ export function createRowActions(opts) {
       later(e, id, DONE_MS, () => {
         end()
         hook('onPending', id)
+        hook('onDone', id)
       })
     } else if (e.toggle && e.wasOn !== null && it && typeof it.on === 'boolean' && it.on === e.wasOn) {
       e.phase = PHASES.unchanged
       buzz('error')
+      changed(id)
+      hook('onError', id, { code: 'UNCHANGED' })
+      return
     } else {
       e.phase = PHASES.done
       buzz('ok')
@@ -288,7 +299,10 @@ export function createRowActions(opts) {
           hook('onExit', id)
         })
       } else {
-        later(e, id, DONE_MS, end)
+        later(e, id, DONE_MS, () => {
+          end()
+          hook('onDone', id)
+        })
       }
     }
     changed(id)
@@ -317,7 +331,9 @@ export function createRowActions(opts) {
     calls.set(id, e)
     changed(id)
     // A toggle sends the on that it shows (DESIGN.md 4.6, "Toggle service").
-    const params = { request_id: e.requestId }
+    const params = {}
+    if (row.params && typeof row.params === 'object') Object.assign(params, row.params)
+    params.request_id = e.requestId
     if (wasOn !== null) params.on = wasOn
     if (confirmed) params.confirmed = true
     let p

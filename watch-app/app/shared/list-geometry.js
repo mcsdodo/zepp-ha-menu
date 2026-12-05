@@ -26,10 +26,75 @@ export const STRIP = { x: 115, y: 72, w: 250, h: 30, radius: 15, size: 17, color
 export const NOTE_UNDER_STRIP_Y = 104
 export const LIST_UNDER_STRIP_Y = 126
 
-// The positions of the note line and of the list, with or without a strip.
-export function headLayout(strip) {
-  const listY = strip ? LIST_UNDER_STRIP_Y : LIST.y
-  return { noteY: strip ? NOTE_UNDER_STRIP_Y : NOTE.y, listY: listY, listH: SCREEN.h - listY }
+// The demo line "Demo: nothing is sent" under the title (spec_page.py
+// head(): 17 px, the accent color). It moves the strip, the note line and
+// the list down by DEMO_LINE.shift.
+export const DEMO_LINE = { x: 90, y: 68, w: 300, h: 22, size: 17, shift: 24 }
+
+// The home chips (spec_page.py chips_row()): one line of pills, 34 px high,
+// 8 px apart, above the list. A pill: 12 px, the glyph (22 px), 6 px, the
+// text (18 px), 22 px. With chips the list moves down by CHIPS.shift.
+export const CHIPS = { h: 34, radius: 17, gap: 8, padL: 12, glyph: 22, glyphGap: 6, padR: 22, size: 18, shift: 44, color: 0x16181b }
+
+// The positions of the head parts and of the list.
+// o: { strip, demo, chips } (booleans), or a boolean strip (the old form).
+// Returns { demoY, stripY, noteY, chipsY, listY, listH }.
+export function headLayout(o) {
+  const opts = o && typeof o === 'object' ? o : { strip: !!o }
+  const strip = !!opts.strip
+  const d = opts.demo ? DEMO_LINE.shift : 0
+  const chipsY = (strip ? LIST_UNDER_STRIP_Y : LIST.y) + d
+  const listY = chipsY + (opts.chips ? CHIPS.shift : 0)
+  return {
+    demoY: DEMO_LINE.y,
+    stripY: STRIP.y + d,
+    noteY: (strip ? NOTE_UNDER_STRIP_Y : NOTE.y) + d,
+    chipsY: chipsY,
+    listY: listY,
+    listH: SCREEN.h - listY
+  }
+}
+
+// The width of the round screen at the height y, less 14 px on each side.
+export function lineWidthAt(y) {
+  const r = SCREEN.w / 2
+  const dy = y - SCREEN.h / 2
+  return Math.max(0, 2 * (Math.sqrt(Math.max(0, r * r - dy * dy)) - 14))
+}
+
+// The width of one chip pill for a text of this width.
+export function chipWidth(textW) {
+  return CHIPS.padL + CHIPS.glyph + CHIPS.glyphGap + Math.ceil(textW) + CHIPS.padR
+}
+
+// The chips that fit whole on their line (DESIGN.md 8.5, "Chips"): in
+// order, and the first chip that does not fit ends the line. textWidths:
+// the width of each chip text. y: the top of the line. Returns
+// [{ index, x, w }], centered on the screen.
+export function layoutChips(textWidths, y) {
+  const line = lineWidthAt(y + CHIPS.h / 2)
+  const out = []
+  let total = 0
+  for (let i = 0; i < textWidths.length; i++) {
+    const w = chipWidth(textWidths[i])
+    const next = total + (out.length ? CHIPS.gap : 0) + w
+    if (next > line) break
+    out.push({ index: i, x: 0, w: w })
+    total = next
+  }
+  let x = Math.round(SCREEN.w / 2 - total / 2)
+  for (const c of out) {
+    c.x = x
+    x += c.w + CHIPS.gap
+  }
+  return out
+}
+
+// An estimate of the width of a text, when the watch cannot measure it
+// (getTextLayout fails): 0.56 of the size for each character
+// (spec_page.py text_w()).
+export function estimateTextWidth(text, size) {
+  return String(text || '').length * size * 0.56
 }
 
 // The first start screen (spec_page.py screen_svg() 'loading'): a ring of

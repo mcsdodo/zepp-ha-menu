@@ -184,7 +184,8 @@ test('scrollForRow with the list under the strip', async () => {
   const l = headLayout(true)
   assert.equal(l.listY, LIST_UNDER_STRIP_Y)
   assert.equal(l.listH, SCREEN.h - LIST_UNDER_STRIP_Y)
-  assert.deepEqual(headLayout(false), { noteY: 68, listY: LIST.y, listH: LIST.h })
+  const plain = headLayout(false)
+  assert.deepEqual([plain.noteY, plain.listY, plain.listH], [68, LIST.y, LIST.h])
   // The row is in the middle of the screen, also with the list lower.
   const y = l.listY + rowTop(3) + ROW.h / 2 - scrollForRow(3, 5, l.listY)
   assert.equal(y, SCREEN.h / 2)
@@ -207,4 +208,36 @@ test('review zepp F4: clampScroll keeps a scroll position inside the list after 
   assert.equal(clampScroll(100, 0, strip), 0, 'no rows: no scroll')
   // The ends agree with scrollForRow.
   assert.equal(clampScroll(99999, n, strip), scrollForRow(n - 1, n, strip))
+})
+
+test('headLayout: the demo line moves the strip, the note and the list down; chips move the list', async () => {
+  const { headLayout, DEMO_LINE, CHIPS, STRIP, LIST_UNDER_STRIP_Y } = await import('../app/shared/list-geometry.js')
+  const a = headLayout({ demo: true })
+  assert.equal(a.stripY, STRIP.y + DEMO_LINE.shift)
+  assert.equal(a.noteY, 68 + DEMO_LINE.shift)
+  assert.equal(a.listY, LIST.y + DEMO_LINE.shift)
+  const b = headLayout({ strip: true, demo: true, chips: true })
+  assert.equal(b.chipsY, LIST_UNDER_STRIP_Y + DEMO_LINE.shift)
+  assert.equal(b.listY, b.chipsY + CHIPS.shift)
+  assert.equal(b.listH, SCREEN.h - b.listY)
+  assert.ok(b.demoY + DEMO_LINE.h <= b.stripY)
+})
+
+test('layoutChips: in order, the first chip that does not fit ends the line, centered', async () => {
+  const { layoutChips, lineWidthAt, chipWidth, CHIPS, LIST } = await import('../app/shared/list-geometry.js')
+  const y = LIST.y
+  const line = lineWidthAt(y + CHIPS.h / 2)
+  assert.ok(line > 300 && line < 400)
+  const two = layoutChips([60, 60], y)
+  assert.equal(two.length, 2)
+  const total = two[1].x + two[1].w - two[0].x
+  assert.equal(total, chipWidth(60) * 2 + CHIPS.gap)
+  assert.ok(Math.abs(two[0].x + total / 2 - SCREEN.w / 2) <= 1)
+  // the second chip is too wide: the third is not drawn, also when it would fit
+  const cut = layoutChips([60, 400, 10], y)
+  assert.deepEqual(cut.map((c) => c.index), [0])
+  assert.deepEqual(layoutChips([], y), [])
+  // the 3 chips of screens.json "chips" at 18 px do not all fit
+  const est = (s) => s.length * 18 * 0.56
+  assert.equal(layoutChips([est('2 zapnuté'), est('zatvorená'), est('4.5 °C')], y).length, 2)
 })

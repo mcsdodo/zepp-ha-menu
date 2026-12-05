@@ -54,3 +54,12 @@ export function rightSrc(right) {
 export const LOGO_GLYPH = 0xe0fd
 
 export const BACK_SRC = 'icons/back.png'
+
+// The images of the item screens (tools/make_icons.py): the cover buttons,
+// "-" and "+" of the level screen, and the delete key of the PIN pad.
+export const COVER_SRCS = { open: 'icons/cover-open.png', stop: 'icons/cover-stop.png', close: 'icons/cover-close.png' }
+export const COVER_SIZES = { open: { w: 32, h: 20 }, stop: { w: 28, h: 28 }, close: { w: 32, h: 20 } }
+export const LEVEL_MINUS_SRC = 'icons/level-minus.png'
+export const LEVEL_PLUS_SRC = 'icons/level-plus.png'
+export const PIN_DEL_SRC = 'icons/pin-del.png'
+export const SELECT_CHECK_SRC = 'icons/select-check.png'

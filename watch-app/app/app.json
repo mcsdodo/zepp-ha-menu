@@ -26,7 +26,13 @@
           "pages": [
             "page/home/index.page",
             "page/group/index.page",
-            "page/action/index.page"
+            "page/action/index.page",
+            "page/setup/index.page",
+            "page/cover/index.page",
+            "page/level/index.page",
+            "page/select/index.page",
+            "page/pin/index.page",
+            "page/history/index.page"
           ]
         },
         "app-side": {

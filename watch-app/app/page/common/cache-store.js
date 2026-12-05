@@ -1,7 +1,7 @@
 import { LocalStorage } from '@zos/storage'
 import { connectStatus } from '@zos/ble'
 
-import { loadCache, saveCache } from '../../shared/cache.js'
+import { loadCache, saveCache, clearCache } from '../../shared/cache.js'
 
 // The localStorage of the app (API_LEVEL 3.0 class, LocalStorage doc;
 // permission device:os.local_storage in app.json). One instance for the app
@@ -28,6 +28,17 @@ export function writeCache(menu, at) {
     return false
   }
 }
+
+export function dropCache() {
+  try {
+    return clearCache(getStorage())
+  } catch (e) {
+    return false
+  }
+}
+
+// The cache of shared/session.js: { write(menu, at), clear() }.
+export const CACHE_IO = { write: writeCache, clear: dropCache }
 
 // connectStatus() of @zos/ble (API_LEVEL 2.0): true when the phone is
 // connected. If the call fails, the page assumes a connection, so that a

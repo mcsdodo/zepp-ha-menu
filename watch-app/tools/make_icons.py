@@ -26,6 +26,15 @@ shared/assets.js):
   toggle-on.png, toggle-off.png                               67 x 38: the toggle pill
   chev.png                                                    19 x 31: ">" of a group row
   back.png                                                    16 x 28: "<" in the group title
+  cover-open.png, cover-close.png                             32 x 20: the chevrons of the
+                                                              cover buttons (cover_body())
+  cover-stop.png                                              28 x 28: the red square of stop
+  level-minus.png, level-plus.png                             28 x 28: "-" and "+" of the
+                                                              level screen (level_body())
+  pin-del.png                                                 36 x 26: the delete key of the
+                                                              PIN pad (pin_body())
+  select-check.png                                            34 x 26: the check of the
+                                                              current option (select_body())
 
 Only Pillow is needed (no SVG library on this host). The script draws the SVG
 path subset of the icons (M L H V A Z, relative and absolute, circle, rect with
@@ -309,6 +318,32 @@ def make_all(out):
     # "<": head() with back: M(CX-118, y-19) l-9 10 9 10, white, stroke 3.5.
     back = [([(13, 4), (4, 14), (13, 24)], False)]
     save(stroke_layer(back, 16, 28, 1.0, 0, 0, '#ffffff', 3.5), 'back.png')
+
+    # Cover buttons: cover_body() draws a chevron M(bx-14, by-7d) l14 14d 14 -14d,
+    # white, stroke 4.5 (open: up, close: down), and stop a 28 px square rx 5
+    # in the bad color.
+    up = [([(2, 17), (16, 3), (30, 17)], False)]
+    down = [([(2, 3), (16, 17), (30, 3)], False)]
+    save(stroke_layer(up, 32, 20, 1.0, 0, 0, '#ffffff', 4.5), 'cover-open.png')
+    save(stroke_layer(down, 32, 20, 1.0, 0, 0, '#ffffff', 4.5), 'cover-close.png')
+    save(fill_layer(28, 28, TONE['bad'], lambda d, c: d.rounded_rectangle((0, 0, 28 * SS - 1, 28 * SS - 1), radius=5 * SS, fill=c)),
+         'cover-stop.png')
+
+    # Level "-" and "+": level_body() draws a 24 px line, white, stroke 5.
+    minus = [([(2, 14), (26, 14)], False)]
+    plus = minus + [([(14, 2), (14, 26)], False)]
+    save(stroke_layer(minus, 28, 28, 1.0, 0, 0, '#ffffff', 5), 'level-minus.png')
+    save(stroke_layer(plus, 28, 28, 1.0, 0, 0, '#ffffff', 5), 'level-plus.png')
+
+    # PIN delete key: pin_body() draws a backspace sign: M(cx-8, cy-10) h22 v20
+    # h-22 l-10 -10 z and an x, white, stroke 3.
+    dele = [([(12, 3), (34, 3), (34, 23), (12, 23), (2, 13), (12, 3)], True),
+            ([(19, 9), (27, 17)], False), ([(27, 9), (19, 17)], False)]
+    save(stroke_layer(dele, 36, 26, 1.0, 0, 0, '#ffffff', 3), 'pin-del.png')
+
+    # Select check: select_body() draws M(x, y) l10 10 20-21 in the accent, stroke 5.
+    tick = [([(3, 13), (13, 23), (31, 3)], False)]
+    save(stroke_layer(tick, 34, 26, 1.0, 0, 0, ACC, 5), 'select-check.png')
     return files
 
 

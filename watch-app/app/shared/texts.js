@@ -133,32 +133,3 @@ export function errorText(err, t) {
       return t('error')
   }
 }
-
-// The Slovak texts of the pages of the earlier message contract. Only the
-// old pages (page/, app-widget/) import this table. The pages of the new
-// contract use t() with the .po keys, and then this table goes.
-export const TEXTS = {
-  loading: 'Načítavam...',
-  unsupported: 'nepodporované',
-  phoneUnavailable: 'Telefón nedostupný',
-  haUnavailable: 'HA nedostupný',
-  badToken: 'Zlý token',
-  noAnswer: 'Bez odpovede',
-  tapHint: 'ťukni',
-  tapHintConfirm: 'ťukni 2x',
-  toggleOn: 'zapnuté',
-  toggleOff: 'vypnuté',
-  tapAgain: 'Ťukni znova',
-  sending: 'posielam...',
-  done: 'hotovo',
-  unchanged: 'nezmenené',
-  badItem: 'Chybná položka',
-  menuChanged: 'Menu sa zmenilo',
-  badMenu: 'Chybné menu',
-  emptyMenu: 'Menu je prázdne',
-  error: 'Chyba',
-  appName: 'HA Menu',
-  cardEmpty: 'Zatiaľ bez údajov',
-  cardEmptyHint: 'Ťukni a otvor HA Menu',
-  cardMore: 'Ďalšie'
-}
