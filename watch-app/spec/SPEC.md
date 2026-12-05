@@ -78,14 +78,14 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 
 A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a fast way into one item, with the last known state.
 
-- **Content.** The first 4 items of `menu.json`, in file order. To change the tiles, change the order in `menu.json`. This also changes the Garmin menu. An item with no state shows only its icon and its name. A group shows "2 z 5".
+- **Content.** 4 tiles: the first 3 items of `menu.json`, in file order, and a 4th tile "HA Menu" that opens the home screen of the app (changed 2026-12-05 from "the first 4 items"). To change the 3 item tiles, change the order in `menu.json`. This also changes the Garmin menu. An item with no state shows only its icon and its name. A group shows "2 z 5".
 - **Data.** The card draws only from the `localStorage` cache of the app. The card itself sends no message to the phone: the action screen sends the call ("Tap"). The Zepp docs say that cards "cannot display some real-time data through Bluetooth connection". AmazHA says that its card switches a light "without opening the app". Not verified on this watch.
 - **Age.** The age of the states is always in the title line. At 10 min or more, the states are grey.
 - **Tap.** A tap on a tile does the action of the item (changed 2026-12-05 from "opens the app on the item"). The card cannot use Bluetooth, so the tap opens the action screen of the app (screens "Card action, confirm" and "Card action, result"). The action screen sends `CALL` with the `path` and the `rev` of the cache, shows the result, and goes back to the card. ZeppOS-zhue does its card tap the same way (a "quick-toggle" page).
   - **Taps.** From the card, an item needs one tap more than in the app (decided by the operator 2026-12-05): 2 taps with no confirm (Garáž, Auto, TV, a toggle), 3 taps with a confirm (Front door, PC). So a single tap on a tile never sends a call.
   - **How.** The tile tap is tap 1. The action screen opens in the confirm state, "Ťukni ešte 1x" (no confirm) or "Ťukni ešte 2x" (confirm), with the `confirm` text or the item name, and a ring that counts down 3 s. Each tap on the screen (or SELECT) counts down by one and starts the 3 s again. The last tap sends the call. Each tap counts only 0.6 s or more after the tap before. At the end of the 3 s, the screen goes back to the card with no call.
   - **No `tap_action`** (a `template` item without it): the tap opens the app on the item, as before.
-  - **Group:** the tap opens the group screen. **Title:** the tap opens the home screen.
+  - **Group:** the tap opens the group screen. **Tile "HA Menu" and title:** one tap opens the home screen. It sends no call, so it needs no second tap.
   - **Result.** "posielam..." with a spinner, then a check and "hotovo" with the new state for 1.5 s, then back to the card. An error shows a red x and the text of "States and errors" for 3 s, then back to the card. BACK goes back at once. The answer goes into the cache, so the tile shows the new state.
 - **Size.** The docs allow a height of 20% to 60% of the screen (96 to 288 px). The card uses 264 px.
 - **First step of the build.** A test card on the watch, because it is not known if this watch shows third-party cards (open question 3). The test also checks the cache, the icon font and a tap on one tile.
@@ -187,6 +187,7 @@ The operator decided these on 2026-12-02:
 | Gap between the two door taps | 0.6 s or more |
 | Taps from the shortcut card | one tap more than in the app: 2 taps for an item with no confirm, 3 taps with a confirm. The tile tap is tap 1; each next tap counts only 0.6 s or more after the tap before, and starts the 3 s window again. In the app: 1 tap, 2 with a confirm, as before (decided by the operator 2026-12-05) |
 | Card tap | a tile tap does the action of the item, through the action screen (changed by the operator 2026-12-05 from "opens the app on the item") |
+| Card tiles | the first 3 items of `menu.json`, and a 4th tile "HA Menu" that opens the app (decided by the operator 2026-12-05) |
 | App ID | `1139344`, registered by the operator on the Zepp Open Platform |
 | Row size | 1.2 times the first design: row height 94 px (was 78), a new row each 106 px, icons, texts, pills, checks and the countdown ring all 1.2 times. The row is 400 px wide (was 376): the round screen has no room for 1.2 times. About 3 rows show at a time (decided by the operator 2026-12-02, at the first test on the watch) |
 | App icon | the Home Assistant logo (the `home-assistant` glyph of Material Design Icons), white on a circle of `#18bcf2`, the Home Assistant blue, as AmazHA has it. [tools/make_app_icon.py](../tools/make_app_icon.py) makes it (decided by the operator 2026-12-02, at the first test on the watch) |
