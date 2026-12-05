@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HA Menu editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;family=Roboto+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#111318}
+a{color:#4fc3f7}a:hover{color:#81d4fa}
+input,select,textarea{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #111318; color: #e3e5e8; font-family: Roboto, system-ui, sans-serif; font-size: 14px; display: flex; flex-wrap: wrap">
+
+<nav aria-label="Home Assistant sidebar" style="flex: 0 0 220px; background: #16191e; border-right: 1px solid #262a31; padding: 16px 0; display: flex; flex-direction: column; gap: 2px">
+<div style="padding: 4px 20px 16px; font-size: 20px; font-weight: 500">Home Assistant</div>
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="6">
+<a href="#" style="display: flex; align-items: center; gap: 16px; padding: 10px 20px; color: {{n.color}}; background: {{n.bg}}; text-decoration: none; border-radius: 0 24px 24px 0; margin-right: 12px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+<span>{{n.label}}</span>
+</a>
+</sc-for>
+</nav>
+
+<main style="flex: 999 1 900px; min-width: 0; display: flex; flex-direction: column">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 14px 28px; border-bottom: 1px solid #262a31; background: #16191e">
+<h1 style="margin: 0; font-size: 22px; font-weight: 500">HA Menu</h1>
+<div role="tablist" aria-label="Sections" style="display: flex; gap: 4px; flex-wrap: wrap">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button role="tab" aria-selected="{{t.on}}" style="height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: {{t.bg}}; color: {{t.color}}; font-weight: 500; cursor: pointer">{{t.label}}</button>
+</sc-for>
+</div>
+<div style="margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap">
+<button style="height: 40px; padding: 0 16px; border: 1px solid #3a3f48; border-radius: 20px; background: transparent; color: #e3e5e8">Import file</button>
+<button style="height: 40px; padding: 0 16px; border: 1px solid #3a3f48; border-radius: 20px; background: transparent; color: #e3e5e8">Export file</button>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; padding: 24px 28px; align-items: flex-start">
+
+<section aria-label="Menu items" style="flex: 1 1 300px; max-width: 360px; background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 500">Home menu</h2>
+<span style="color: #9aa0a6; font-size: 13px">6 items, drag to sort</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="6">
+<button style="display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 8px; border-radius: 12px; border: 1px solid {{it.border}}; background: {{it.bg}}; color: #e3e5e8; text-align: left; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b717b" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"></path></svg>
+<span style="flex: 0 0 36px; height: 36px; border-radius: 18px; background: #262a31; display: flex; align-items: center; justify-content: center; color: {{it.tone}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+<span style="font-weight: 500">{{it.name}}</span>
+<span style="color: {{it.tone}}; font-size: 13px">{{it.sub}}</span>
+</span>
+<span style="font-size: 12px; color: #9aa0a6; border: 1px solid #3a3f48; border-radius: 10px; padding: 2px 8px; white-space: nowrap">{{it.kind}}</span>
+<sc-if value="{{it.card}}" hint-placeholder-val="{{ false }}"><span title="On the shortcut card" style="color: #4fc3f7; display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="On the card" role="img"><path d="M12 17v5M8 3h8l-1 6 3 3H6l3-3z"></path></svg></span></sc-if>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; gap: 8px; padding: 12px 4px 4px; flex-wrap: wrap">
+<button style="flex: 1 1 auto; height: 44px; border: 0; border-radius: 22px; background: #03a9f4; color: #00121c; font-weight: 500">Add item</button>
+<button style="flex: 1 1 auto; height: 44px; border: 1px solid #3a3f48; border-radius: 22px; background: transparent; color: #e3e5e8">Add from an area</button>
+</div>
+</section>
+
+<section aria-label="Item editor" style="flex: 2 1 420px; min-width: 0; background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 20px 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 44px; height: 44px; border-radius: 22px; background: #13301f; color: #3ddc84; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12M7 21v-8h10v8M7 16h10"></path></svg></span>
+<h2 style="margin: 0; font-size: 20px; font-weight: 500">Garáž</h2>
+<span style="margin-left: auto; color: #9aa0a6; font-size: 13px">State and action</span>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Name on the watch
+<input value="Garáž" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Icon
+<input value="mdi:garage" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px; grid-column: 1 / -1">Entity
+<input value="cover.garage_door  (Garage door, Garáž)" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
+</label>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<h3 style="margin: 0; font-size: 15px; font-weight: 500">State line</h3>
+<div role="radiogroup" aria-label="State line source" style="display: flex; border: 1px solid #3a3f48; border-radius: 18px; overflow: hidden">
+<button role="radio" aria-checked="false" style="height: 36px; padding: 0 14px; border: 0; background: transparent; color: #9aa0a6">From the state</button>
+<button role="radio" aria-checked="true" style="height: 36px; padding: 0 14px; border: 0; background: #0b3a52; color: #4fc3f7; font-weight: 500">Template</button>
+</div>
+</div>
+<pre style="margin: 0; padding: 12px 14px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; font-family: 'Roboto Mono', monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: #c9d1d9">{{tpl}}</pre>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #9aa0a6">
+<span>Live preview</span>
+<span style="padding: 4px 10px; border-radius: 12px; background: #13301f; color: #3ddc84; font-weight: 500">zatvorená</span>
+<span>Color</span>
+<span style="padding: 4px 10px; border-radius: 12px; border: 1px solid #3a3f48; color: #e3e5e8">ok when closed, bad when open</span>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Tap
+<select style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px"><option>Open the cover screen (up, stop, down)</option></select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Long press
+<select style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px"><option>cover.stop_cover</option></select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Safety
+<select style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px"><option>None</option><option>Confirm with 2 taps</option><option>PIN</option></select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Shortcut card
+<select style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px"><option>Tile 1</option></select>
+</label>
+</div>
+<p style="margin: 0; color: #9aa0a6; font-size: 13px">The watch sends only the item id. HA runs the action and checks the safety rule.</p>
+</section>
+
+<aside aria-label="Watch preview" style="flex: 1 1 300px; max-width: 360px; display: flex; flex-direction: column; gap: 14px; align-items: center">
+<div style="width: 312px; height: 312px; border-radius: 50%; background: #2a2d33; padding: 8px; box-sizing: border-box">
+<div style="width: 296px; height: 296px; border-radius: 50%; background: #000; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding-top: 30px; box-sizing: border-box; gap: 7px">
+<div style="color: #fff; font-weight: 700; font-size: 17px; margin-bottom: 4px">Home</div>
+<sc-for list="{{watch}}" as="w" hint-placeholder-count="3">
+<div style="width: 236px; height: 52px; border-radius: 16px; background: {{w.bg}}; display: flex; align-items: center; gap: 10px; padding: 0 12px; box-sizing: border-box; border: 2px solid {{w.ring}}">
+<span style="flex: 0 0 32px; height: 32px; border-radius: 16px; background: #24272b; display: flex; align-items: center; justify-content: center; color: {{w.tone}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{w.d}}"></path></svg></span>
+<span style="display: flex; flex-direction: column; min-width: 0">
+<span style="color: #fff; font-weight: 700; font-size: 14px">{{w.name}}</span>
+<span style="color: {{w.tone}}; font-size: 12px">{{w.sub}}</span>
+</span>
+</div>
+</sc-for>
+</div>
+</div>
+<div style="text-align: center; color: #9aa0a6; font-size: 13px; line-height: 1.5">Live preview, rendered by HA now.<br>The focus ring shows the item in the editor.</div>
+<div style="width: 100%; background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 500">Watches</div>
+<div style="display: flex; justify-content: space-between; gap: 8px; color: #9aa0a6; font-size: 13px"><span>T-Rex 3 Pro</span><span style="color: #3ddc84">menu 7f3a, 2 min ago</span></div>
+<div style="color: #9aa0a6; font-size: 13px">A saved change reaches the watch at its next refresh.</div>
+</div>
+</aside>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      garage: 'M3 21V9l9-6 9 6v12M7 21v-8h10v8M7 16h10',
+      car: 'M5 16l1.5-5h11L19 16M4 16h16v3H4zM7 19v2M17 19v2',
+      door: 'M6 21V3h12v18M4 21h16M14 12h.01',
+      tv: 'M3 6h18v11H3zM8 21h8M12 17v4',
+      pc: 'M7 3h10v18H7zM10 7h4M10 11h4',
+      bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.5 1 2.5h6c0-1 .4-1.9 1-2.5A6 6 0 0 0 12 3z',
+      home: 'M3 11l9-8 9 8M5 10v10h14V10',
+      bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
+      map: 'M9 4l6 2 5-2v14l-5 2-6-2-5 2V6z',
+      list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+      gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2'
+    };
+    const ok = '#3ddc84', bad = '#ff5a52', on = '#ff9933', mute = '#9aa0a6';
+    const nav = [
+      ['Overview', P.home], ['Energy', P.bolt], ['Map', P.map], ['HA Menu', P.list, true], ['Settings', P.gear]
+    ].map(([label, d, sel]) => ({ label, d, color: sel ? '#4fc3f7' : '#c4c7cc', bg: sel ? '#0b3a52' : 'transparent' }));
+    const tabs = ['Menu', 'Shortcut card', 'Watches', 'Settings'].map((label, i) => ({
+      label, on: i === 0 ? 'true' : 'false', bg: i === 0 ? '#0b3a52' : 'transparent', color: i === 0 ? '#4fc3f7' : '#c4c7cc'
+    }));
+    const items = [
+      { name: 'Garáž', sub: 'zatvorená', tone: ok, d: P.garage, kind: 'Cover', card: true, sel: true },
+      { name: 'Auto', sub: 'zamknuté', tone: ok, d: P.car, kind: 'Lock', card: true },
+      { name: 'Front door', sub: 'zatvorené, 2 taps', tone: mute, d: P.door, kind: 'Action', card: true },
+      { name: 'PC', sub: 'beží, 2 taps', tone: mute, d: P.pc, kind: 'Action' },
+      { name: 'TV', sub: 'tap to turn off', tone: mute, d: P.tv, kind: 'Action' },
+      { name: 'Kids room', sub: '2 of 5 on', tone: on, d: P.bulb, kind: 'Group' }
+    ].map((it) => Object.assign({}, it, {
+      card: !!it.card,
+      bg: it.sel ? '#0b2a3a' : 'transparent',
+      border: it.sel ? '#03a9f4' : 'transparent'
+    }));
+    const watch = [
+      { name: 'Garáž', sub: 'zatvorená', tone: ok, d: P.garage, ring: on, bg: '#16181b' },
+      { name: 'Auto', sub: 'zamknuté', tone: ok, d: P.car, ring: 'transparent', bg: '#16181b' },
+      { name: 'Front door', sub: 'zatvorené', tone: mute, d: P.door, ring: 'transparent', bg: '#16181b' },
+      { name: 'PC', sub: 'beží', tone: mute, d: P.pc, ring: 'transparent', bg: '#16181b' }
+    ];
+    const tpl = "{% if is_state('cover.garage_door', 'open') %}otvorená\n{% elif is_state('cover.garage_door', 'closed') %}zatvorená\n{% else %}{{ states('cover.garage_door') }}{% endif %}";
+    return { nav, tabs, items, watch, tpl };
+  }
+}
+</script>
+</body>
+</html>
