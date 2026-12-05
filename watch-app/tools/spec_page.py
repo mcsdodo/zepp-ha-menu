@@ -1,24 +1,34 @@
 """HA Menu: the specification page (the artifact, link in ha-app/CLAUDE.md).
 
-    python3 -I ha-app/tools/spec_page.py [OUT.html] [--compare REF]
+    python3 -I ha-app/tools/spec_page.py [OUT.html] [--compare REF] [--out DIR] [--check]
 
 Default OUT: ~/.cache/ha-app/spec.html (outside the repository).
 --compare REF adds the section "Proposed changes" at the top: the spec text and the screens
-that differ from commit REF (normally the tag ha-app-approved), before and after.
+              that differ from commit REF (normally the tag ha-app-approved), before and after.
+              A status change is not a proposed change: a screen with only a new status or a new
+              screenshot is not listed, and a SPEC.md line that differs only in a status cell is
+              not listed. If nothing else differs, the page has no "Proposed changes" section.
+--out DIR     also writes DIR/index.html (the same page), for example the session scratchpad.
+--check       makes the page in memory and writes nothing. Exit 0 if the page builds.
 
 Sources, all in ha-app/spec/ (the source of truth):
   - SPEC.md       the text. Markers on their own line: <!-- hero -->, <!-- screens -->, <!-- arch -->.
-                  A table cell that is only a status word (planned, later, built, verified)
+                  A table cell that is only a status word (planned, built, verified)
                   shows as a badge.
   - screens.json  the screen mockups. This script draws each one as a round 480 x 480 watch
                   screen in SVG. Coordinates are screen pixels; the bezel adds PAD on each side.
-                  "status" of a screen: planned, later, built, verified.
+                  "status" of a screen: planned, built, verified.
   - shots/<id>.png  optional: a screenshot of the built screen from the watch or the simulator.
                   The page shows it beside the mockup of the screen with the same id.
 Row icons are glyphs of the app font ha-app/app/assets/default.r/fonts/mdi.ttf, by the MDI name
 in ha-app/app/shared/mdi-glyphs.js (tools/make_icon_font.py makes both). Needs fontTools.
 Edit those files, not the page. Publish OUT to the artifact URL in ha-app/CLAUDE.md.
+
+Statuses: planned (approved, no code yet), built (in the code, the tests pass, on the watch, the
+operator did not check it yet), verified (the operator saw it work on the watch). The script refuses
+any other status in the current spec. "later" is accepted only in an old spec that --compare reads.
 """
+import argparse
 import base64
 import difflib
 import html
@@ -40,14 +50,18 @@ SCREENS = os.path.join(APP, 'spec', 'screens.json')
 SHOTS = os.path.join(APP, 'spec', 'shots')
 MDI_TTF = os.path.join(APP, 'app', 'assets', 'default.r', 'fonts', 'mdi.ttf')
 MDI_JS = os.path.join(APP, 'app', 'shared', 'mdi-glyphs.js')
-ARGS = sys.argv[1:]
-COMPARE = None
-if '--compare' in ARGS:
-    i = ARGS.index('--compare')
-    COMPARE = ARGS[i + 1]
-    del ARGS[i:i + 2]
-OUT = ARGS[0] if ARGS else '~/.cache/ha-app/spec.html'
-STATUS = ('planned', 'later', 'built', 'verified')
+_ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+_ap.add_argument('out', nargs='?', default='~/.cache/ha-app/spec.html', help='the page (default: %(default)s)')
+_ap.add_argument('--compare', metavar='REF', help='show the differences to this commit as "Proposed changes"')
+_ap.add_argument('--out', dest='out_dir', metavar='DIR', help='also write DIR/index.html')
+_ap.add_argument('--check', action='store_true', help='make the page in memory, write nothing')
+ARGV = _ap.parse_args()
+COMPARE = ARGV.compare
+OUT = ARGV.out
+STATUS = ('planned', 'built', 'verified')  # an old spec that --compare reads can also have "later"
+# A Markdown table cell that is only a status word. "later" is here so that the check finds it.
+STATUS_CELL = re.compile(r'(?<=\|)[ \t]*(planned|built|verified|later)[ \t]*(?=\|)')
+REFUSED = 'Allowed statuses: %s. A feature that is not approved goes to ha-app/IDEA_POOL.md, not on the spec.' % ', '.join(STATUS)
 
 DATA = json.load(open(SCREENS, encoding='utf-8'))
 ACC = DATA['accent']
@@ -122,10 +136,9 @@ def frame(body, label):
         d, d, esc(label), FONT, cid, CX, CX, R, CX, CX, CX - 1, CX, CX, R, cid, body)
 
 
-# The rows are 1.2 times the first design (decided by the operator
-# 2026-12-02, at the first test on the watch: rows, icons and texts).
+# The rows (rows, icons and texts) are 1.2 times the first design.
 # k(n) is a size of the first design, times ROW_K, rounded. The row width
-# cannot grow 1.2 times on the round screen: it is 400 px (was 376).
+# cannot grow 1.2 times on the round screen: it is 400 px.
 # ha-app/app/shared/list-geometry.js and tools/make_icons.py use the same
 # numbers.
 ROW_K = 1.2
@@ -382,8 +395,20 @@ def screens_html():
 
 
 def badge(status):
-    assert status in STATUS, 'unknown status %r, use one of %s' % (status, STATUS)
+    assert status in STATUS, 'unknown status %r. %s' % (status, REFUSED)
     return '<span class="badge %s">%s</span>' % (status, status)
+
+
+def check_statuses(md):
+    """The current spec has only the statuses of STATUS: in screens.json and in the SPEC.md table cells."""
+    bad = ['screens.json, screen %r: %r' % (s.get('id'), s['status'])
+           for s in DATA['screens'] if 'status' in s and s['status'] not in STATUS]
+    bad += ['screens.json, screen %r: "later": true' % s.get('id') for s in DATA['screens'] if 'later' in s]
+    for n, line in enumerate(md.splitlines(), 1):
+        if line.lstrip().startswith('|'):
+            bad += ['SPEC.md line %d: %r' % (n, m.group(1)) for m in STATUS_CELL.finditer(line)
+                    if m.group(1) not in STATUS]
+    assert not bad, 'refused status in the current spec: %s. %s' % ('; '.join(bad), REFUSED)
 
 
 # ---- proposed changes (--compare REF) ----
@@ -400,6 +425,22 @@ def sections(md):
         head, _, rest = p.partition('\n')
         out.append((head.strip(), rest))
     return out
+
+
+def no_status(line):
+    """The line with each status cell of a table replaced: a change of status only is not a change."""
+    return STATUS_CELL.sub(' STATUS ', line) if line.lstrip().startswith('|') else line
+
+
+def without_status_changes(old, new):
+    """old, with each line that differs from its line in new only in status cells replaced by the
+    line of new. The diff of the result against new shows only the changes that are not a status."""
+    ol, nl = old.splitlines(), new.splitlines()
+    sm = difflib.SequenceMatcher(None, [no_status(x) for x in ol], [no_status(x) for x in nl], autojunk=False)
+    out = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        out.extend(nl[j1:j2] if tag == 'equal' else ol[i1:i2])
+    return '\n'.join(out)
 
 
 def text_diff(old, new):
@@ -426,10 +467,11 @@ def compare_html(ref):
     text_parts = []
     for h in names:
         a, b = old_s.get(h, ''), new_s.get(h, '')
-        if a != b:
-            what = 'new section' if h not in old_s else ('removed section' if h not in new_s else 'changed')
+        what = 'new section' if h not in old_s else ('removed section' if h not in new_s else 'changed')
+        rows = text_diff(without_status_changes(a, b), b)
+        if rows or what != 'changed':
             text_parts.append('<div class="dsec"><h3>%s <small>%s</small></h3><div class="diff">%s</div></div>' % (
-                esc(h), what, text_diff(a, b)))
+                esc(h), what, rows))
 
     def norm(s):
         """The status with its default; an old spec marked a later screen with "later": true."""
@@ -440,15 +482,17 @@ def compare_html(ref):
     olds = {s['id']: norm(s) for s in old_screens}
     news = {s['id']: norm(s) for s in DATA['screens']}
     ids = [s['id'] for s in DATA['screens']] + [i for i in olds if i not in news]
-    # A screen differs in its picture (all fields but name, status and text), its text, or its status.
-    # Only a picture change gets the before / after pair; the other two are a diff and one line.
+    # A screen differs in its picture (all fields but name, status and text), its name or its text.
+    # A new status or a new screenshot (shots/) is not a proposed change: the screen is not listed.
+    # Only a picture change gets the before / after pair; a name is one line, a text is a diff.
     pic_of = lambda s: json.dumps({k: v for k, v in s.items() if k not in ('name', 'status', 'text')}, sort_keys=True)
     cell = lambda s, cap: ('<figure>%s<figcaption>%s</figcaption></figure>' % (screen_svg(s), cap) if s is not None
                            else '<figure class="none"><div>%s</div></figure>' % cap)
     scr_parts = []
     for i in ids:
         a, b = olds.get(i), news.get(i)
-        if a is not None and b is not None and json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True):
+        if (a is not None and b is not None and pic_of(a) == pic_of(b) and a.get('name') == b.get('name')
+                and a.get('text') == b.get('text')):
             continue
         what = 'new screen' if a is None else ('removed screen' if b is None else 'changed')
         body = []
@@ -457,17 +501,17 @@ def compare_html(ref):
                 cell(a, 'Approved (%s)' % short if a is not None else 'not in the approved spec'),
                 cell(b, 'Proposed' if b is not None else 'removed')))
         if a is not None and b is not None:
-            if a.get('status', 'planned') != b.get('status', 'planned'):
-                body.append('<p>Status: %s to %s</p>' % (badge(a.get('status', 'planned')), badge(b.get('status', 'planned'))))
+            if a.get('name') != b.get('name'):
+                body.append('<p>Name: %s to %s</p>' % (esc(a.get('name')), esc(b.get('name'))))
             if a.get('text') != b.get('text'):
                 body.append('<div class="diff">%s</div>' % text_diff('\n'.join(a.get('text', [])), '\n'.join(b.get('text', []))))
         scr_parts.append('<div class="dscr"><h3>%s <small>%s</small></h3>%s</div>' % (esc((b or a)['name']), what, ''.join(body)))
 
     n = len(text_parts) + len(scr_parts)
-    out.append('<section class="cmp" id="proposed"><h2 id="proposed-changes">Proposed changes</h2>')
     if not n:
-        out.append('<p>No difference to the approved spec, commit <code>%s</code>.</p></section>' % short)
-        return ''.join(out)
+        print('no proposed changes against %s (%s)' % (ref, short))
+        return ''
+    out.append('<section class="cmp" id="proposed"><h2 id="proposed-changes">Proposed changes</h2>')
     out.append('<p class="cmphead"><b>Not approved yet.</b> %d change%s against the approved spec, commit <code>%s</code>: '
                '%d text section%s, %d screen%s. The rest of the page already shows the proposal.</p>' % (
                    n, '' if n == 1 else 's', short, len(text_parts), '' if len(text_parts) == 1 else 's',
@@ -535,7 +579,6 @@ svg.phone { width: 100%; max-width: 250px; height: auto; display: block; }
 .scr .txt { display: grid; gap: 10px; align-content: start; }
 .badge { font: 600 .75rem var(--body); border-radius: 999px; padding: 2px 9px; vertical-align: middle; white-space: nowrap; }
 .badge.planned { color: var(--fg); background: #2f3338; }
-.badge.later { color: #000; background: #9aa0a6; }
 .badge.built { color: #000; background: var(--accent); }
 .badge.verified { color: #000; background: #3ddc84; }
 .scr .pic { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
@@ -582,6 +625,7 @@ tr:last-child td { border-bottom: 0; }
 
 def build():
     src = open(SPEC, encoding='utf-8').read()
+    check_statuses(src)
     marks = {'hero': hero_html(), 'screens': screens_html(), 'arch': arch_html()}
     for k in marks:
         src = src.replace('<!-- %s -->' % k, 'MARK%sMARK' % k.upper())
@@ -598,10 +642,11 @@ def build():
         hid = re.sub(r'[^a-z0-9]+', '-', h.lower()).strip('-')
         body = body.replace('<h2>%s</h2>' % h, '<h2 id="%s">%s</h2>' % (hid, h), 1)
     links = [(re.sub(r'[^a-z0-9]+', '-', h.lower()).strip('-'), h) for h in h2s]
-    if COMPARE:
+    cmp = compare_html(COMPARE) if COMPARE else ''
+    if cmp:
         links.insert(0, ('proposed-changes', 'Proposed changes'))
     nav = '<nav class="scroll">%s</nav>' % ''.join('<a href="#%s">%s</a>' % l for l in links)
-    body = body.replace('</h1>', '</h1>' + nav + (compare_html(COMPARE) if COMPARE else ''), 1)
+    body = body.replace('</h1>', '</h1>' + nav + cmp, 1)
     body = body.replace('<p>Status:', '<p class="status">Status:', 1)
     body = re.sub(r'<td>(%s)</td>' % '|'.join(STATUS), lambda m: '<td>%s</td>' % badge(m.group(1)), body)
     page = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
@@ -611,9 +656,14 @@ def build():
             '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">'
             '<style>%s</style></head><body><main class="wrap">%s</main></body></html>') % (CSS, body)
     assert title
-    os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
-    open(OUT, 'w', encoding='utf-8').write(page)
-    print('wrote %s (%d bytes, %d screens)' % (OUT, len(page), len(DATA['screens'])))
+    if ARGV.check:
+        print('check ok (%d bytes, %d screens), wrote nothing' % (len(page), len(DATA['screens'])))
+        return
+    outs = [OUT] + ([os.path.join(ARGV.out_dir, 'index.html')] if ARGV.out_dir else [])
+    for out in outs:
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+        open(out, 'w', encoding='utf-8').write(page)
+        print('wrote %s (%d bytes, %d screens)' % (out, len(page), len(DATA['screens'])))
 
 
 if __name__ == '__main__':
