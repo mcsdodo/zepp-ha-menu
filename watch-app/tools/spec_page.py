@@ -237,6 +237,8 @@ def screen_svg(s):
         return frame(shortcut_body(s), s['name'])
     if kind == 'cover':
         return frame(cover_body(s), s['name'])
+    if kind == 'action':
+        return frame(action_body(s), s['name'])
     body, y = head(s)
     for r in s['rows']:
         body += row(r, y)
@@ -289,6 +291,34 @@ def card_body(s):
         out.append(text(tx + 46, ty + 33, t['sub'], 15, c, 500))
         out.append(text(tx + 14, ty + 72, t['name'], 18, '#fff', 600))
     out.append(text(CX, y0 + h + 44, 'Upraviť', 20, '#9aa0a6', 500, 'middle'))
+    return ''.join(out)
+
+
+def action_body(s):
+    """The action screen that a card tap opens (SPEC.md, "Shortcut card", "Tap").
+    phase: confirm (accent circle, countdown ring) or done (check badge, new state)."""
+    cy, r = 196, 74
+    out = []
+    if s['phase'] == 'confirm':
+        out.append('<circle cx="%d" cy="%d" r="%d" fill="none" stroke="#3a2a17" stroke-width="8"/>' % (CX, cy, r + 18))
+        out.append(arc(CX, cy, r + 18, 0, 240, ACC, 8))
+        out.append('<circle cx="%d" cy="%d" r="%d" fill="%s"/>' % (CX, cy, r, ACC))
+        out.append(row_icon(s['icon'], CX - 38, cy - 38, 76, '#000'))
+        out.append(text(CX, cy + r + 76, s['name_text'], 34, ACC, 700, 'middle'))
+        out.append(text(CX, cy + r + 116, s['sub'], 24, '#fff', 500, 'middle'))
+        out.append(text(CX, cy + r + 150, '3 s', 20, '#9aa0a6', 500, 'middle'))
+        return ''.join(out)
+    c = TONE[s.get('tone', 'muted')]
+    out.append('<circle cx="%d" cy="%d" r="%d" fill="#24272b"/>' % (CX, cy, r))
+    out.append(row_icon(s['icon'], CX - 38, cy - 38, 76, c))
+    bx, by = CX + 54, cy + 54
+    out.append('<circle cx="%d" cy="%d" r="24" fill="%s" stroke="#000" stroke-width="4"/>' % (bx, by, TONE['ok']))
+    out.append('<path d="M%d %dl8 8 15-16" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" '
+               'stroke-linejoin="round"/>' % (bx - 12, by))
+    out.append(text(CX, cy + r + 70, s['name_text'], 32, '#fff', 700, 'middle'))
+    out.append(text(CX, cy + r + 110, 'hotovo', 24, TONE['ok'], 600, 'middle'))
+    out.append(icon('lock', CX - 80, cy + r + 128, 22, c, 2.6))
+    out.append(text(CX + 12, cy + r + 147, s['sub'], 24, c, 500, 'middle'))
     return ''.join(out)
 
 

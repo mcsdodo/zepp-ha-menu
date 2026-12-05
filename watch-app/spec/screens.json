@@ -33,13 +33,13 @@
       "scroll": 2,
       "rows": [
         {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock"},
-        {"icon": "door", "name": "Ťukni znova", "sub": "Open the front door?", "tone": "plain", "style": "confirm", "right": "ring"},
+        {"icon": "door", "name": "Ťukni ešte 2x", "sub": "Open the front door?", "tone": "plain", "style": "confirm", "right": "ring"},
         {"icon": "television", "name": "TV", "sub": "ťukni", "tone": "muted"},
         {"icon": "lightbulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
       ],
       "text": [
-        "For an item with `confirm`. The first tap does not send the call. The row fills with the accent color, shows \"Ťukni znova\" and the `confirm` text, and a ring counts down 3 s. The second tap counts only 0.6 s or more after the first.",
-        "A second tap on the same row in the 3 s sends the call. A tap on another row, a scroll or the end of the 3 s cancels it with no call.",
+        "For an item with `confirm`: 3 taps. The first tap does not send the call. The row fills with the accent color, shows \"Ťukni ešte 2x\" and the `confirm` text, and a ring counts down 3 s. The second tap changes the text to \"Ťukni ešte 1x\" and starts the 3 s again. The third tap sends the call.",
+        "The second and the third tap each count only 0.6 s or more after the tap before. An earlier tap is ignored, and the confirm stays. A tap on another row, a scroll or the end of the 3 s cancels it with no call.",
         "No dialog: the confirm stays in the row, under the finger."
       ]
     },
@@ -181,7 +181,7 @@
       ],
       "text": [
         "Swipe up on the face to see it. The card shows the first 4 items of `menu.json`: icon, state and name. An open or unlocked item has a red tile.",
-        "A tap on a tile opens the app on that item. It never sends the call, so an accidental tap cannot open a door. A tap on a group opens the group screen. A tap on the title opens the home screen.",
+        "A tap on a tile does the action of the item, through the action screen (SPEC.md, \"Shortcut card\"). A door or the PC needs 3 taps: the tile tap and 2 taps on the action screen. A tap on a group opens the group screen. A tap on the title opens the home screen.",
         "Sizes are assumed: 400 x 264 px. The watch gives the real width, margin and corner radius (`getAppWidgetSize()`)."
       ]
     },
@@ -211,6 +211,37 @@
       "empty": ["Zatiaľ bez údajov", "Ťukni a otvor HA Menu"],
       "text": [
         "Before the first start of the app, or after a cache reset. A tap opens the app."
+      ]
+    },
+    {
+      "id": "card-confirm",
+      "name": "Card action, confirm",
+      "kind": "action",
+      "status": "planned",
+      "icon": "door",
+      "phase": "confirm",
+      "name_text": "Ťukni ešte 2x",
+      "sub": "Open the front door?",
+      "text": [
+        "After a tap on the tile \"Front door\" of the card. The tile tap is tap 1, so the screen opens in the confirm state, with the accent color and a ring that counts down 3 s.",
+        "The full screen is the tap area. Tap 2 changes the text to \"Ťukni ešte 1x\". Tap 3 sends the call. Each tap counts only 0.6 s or more after the tap before. SELECT works as a tap.",
+        "At the end of the 3 s, or on BACK, the screen goes back to the card with no call."
+      ]
+    },
+    {
+      "id": "card-done",
+      "name": "Card action, result",
+      "kind": "action",
+      "status": "planned",
+      "icon": "car",
+      "phase": "done",
+      "name_text": "Auto",
+      "sub": "zamknuté",
+      "tone": "ok",
+      "text": [
+        "After a tap on the tile \"Auto\": it has no confirm, so the call goes at once. First \"posielam...\" with a spinner around the icon.",
+        "When HA answers: a check, \"hotovo\" and the new state for 1.5 s, then back to the card. The tile shows the new state.",
+        "An error: a red x and the text of \"States and errors\" (for example \"HA nedostupný\", \"Bez odpovede\") for 3 s, then back to the card."
       ]
     },
     {

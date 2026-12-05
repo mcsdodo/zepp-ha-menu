@@ -9,7 +9,7 @@ HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows the H
 ## Goal
 
 - One menu for two watches. A change to `menu.json` changes the Garmin watch and the Amazfit watch.
-- Each action is fast: open the app, tap once (or twice for a door), see the result.
+- Each action is fast: open the app or swipe to the shortcut card, tap once (3 times for a door), see the result.
 - The state is always visible with its age. The app never shows an old state as if it is new.
 - The look follows the watch face: black background, the accent color of the face (orange by default) for "on" and for focus.
 
@@ -36,14 +36,14 @@ The app reads the GarminHomeAssistant format, the same file that the Garmin watc
 | Type | Row shows | Tap |
 |---|---|---|
 | `template` | `name`, and `content` rendered by HA as the state line | `tap_action` if it is present, else nothing |
-| `tap` | `name`, and the hint "ťukni" ("ťukni 2x" if `confirm` is set) | `tap_action` |
+| `tap` | `name`, and the hint "ťukni" ("ťukni 3x" if `confirm` is set) | `tap_action` |
 | `toggle` | `name`, the state of `entity`, a toggle pill | `<domain>.toggle` on `entity` |
 | `group` | `name`, "N z M zapnuté" for its toggles, and `>` | opens the group screen with `title` and `items` |
 
 - An item of an other type shows as a grey row with "nepodporované". The app does not stop.
-- `tap_action.confirm` turns on the second-tap confirm (screen "Confirm"). Its text is the question. The second tap counts only 0.6 s or more after the first, so a fast double tap cannot open the door (decided 2026-12-02, see "Decisions").
+- `tap_action.confirm` turns on the 3-tap confirm (screen "Confirm"). Its text is the question. The first tap and the second tap do not send the call. The third tap sends it. The second and the third tap each count only 0.6 s or more after the tap before, so a fast double tap or triple tap cannot open the door (changed 2026-12-05 from 2 taps, see "Decisions").
 - The `content` templates contain emoji (🔒 🔓 ⏸️ 💤 🖥️). The watch font may not draw them. The Side Service removes each emoji from the text and maps it to an icon and a color: 🔒 to a green lock, 🔓 to a red open lock, ⏸️ to a grey pause. Other emoji are removed.
-- A `template` row with `confirm` shows its state, not the hint "ťukni 2x". It still needs 2 taps.
+- A `template` row with `confirm` shows its state, not the hint "ťukni 3x". It still needs 3 taps.
 
 ### Row icons
 
@@ -79,9 +79,15 @@ The watch screen is round, 480 x 480 px. The pictures use the real items of `men
 A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a fast way into one item, with the last known state.
 
 - **Content.** The first 4 items of `menu.json`, in file order. To change the tiles, change the order in `menu.json`. This also changes the Garmin menu. An item with no state shows only its icon and its name. A group shows "2 z 5".
-- **Data.** The card reads only the `localStorage` cache of the app. It sends no message to the phone. The Zepp docs say that cards "cannot display some real-time data through Bluetooth connection". AmazHA says that its card switches a light "without opening the app". Not verified on this watch.
+- **Data.** The card draws only from the `localStorage` cache of the app. The card itself sends no message to the phone: the action screen sends the call ("Tap"). The Zepp docs say that cards "cannot display some real-time data through Bluetooth connection". AmazHA says that its card switches a light "without opening the app". Not verified on this watch.
 - **Age.** The age of the states is always in the title line. At 10 min or more, the states are grey.
-- **Tap.** A tile opens the app with the list at that item and the focus ring on it. The app then reads the new states. SELECT or a tap on the row sends the call, with the confirm step if the item has one.
+- **Tap.** A tap on a tile does the action of the item (changed 2026-12-05 from "opens the app on the item"). The card cannot use Bluetooth, so the tap opens the action screen of the app (screens "Card action, confirm" and "Card action, result"). The action screen sends `CALL` with the `path` and the `rev` of the cache, shows the result, and goes back to the card. ZeppOS-zhue does its card tap the same way (a "quick-toggle" page).
+  - **No confirm** (Garáž, Auto, TV, a toggle): the action screen sends the call at once. The tile tap is the only tap.
+  - **Confirm** (Front door, PC): the tile tap is tap 1. The action screen opens in the confirm state, "Ťukni ešte 2x". Tap 2 and tap 3 on the screen (or SELECT) send the call, with the rules of "Menu file". At the end of the 3 s, the screen goes back to the card with no call.
+  - **No `tap_action`** (a `template` item without it): the tap opens the app on the item, as before.
+  - **Group:** the tap opens the group screen. **Title:** the tap opens the home screen.
+  - **Result.** "posielam..." with a spinner, then a check and "hotovo" with the new state for 1.5 s, then back to the card. An error shows a red x and the text of "States and errors" for 3 s, then back to the card. BACK goes back at once. The answer goes into the cache, so the tile shows the new state.
+  - A one-tap action on the card (Garáž stops, Auto locks or unlocks) has no confirm. To add one, set `confirm` in `menu.json`. This also changes the Garmin menu.
 - **Size.** The docs allow a height of 20% to 60% of the screen (96 to 288 px). The card uses 264 px.
 - **First step of the build.** A test card on the watch, because it is not known if this watch shows third-party cards (open question 3). The test also checks the cache, the icon font and a tap on one tile.
 
@@ -93,7 +99,7 @@ A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a f
 | Swipe up or down | scroll the list |
 | UP or DOWN key | move a focus ring to the previous or next row, and scroll the list so that the row is visible. The first press puts the ring on the first row. Held: the ring moves fast. With touch only, no ring shows, except after a tap on the shortcut card. |
 | Swipe right, BACK key | go back one screen; on the home screen, close the app |
-| SELECT key | act on the row with the focus ring, the same as a tap on it. A `confirm` row needs 2 presses, 0.6 s or more apart, as for 2 taps. With no ring: nothing. |
+| SELECT key | act on the row with the focus ring, the same as a tap on it. A `confirm` row needs 3 presses, each 0.6 s or more after the one before, as for 3 taps. With no ring: nothing. |
 | SELECT key, held | refresh the states now |
 | Shortcut button (watch setting) | opens the app; set it in Settings > Preferences > Shortcut Buttons (to test: a third-party app may not be in the list) |
 
@@ -179,7 +185,8 @@ The operator decided these on 2026-12-02:
 | Watch text language | Slovak, as in `menu.json` |
 | Keys | UP and DOWN move a focus ring, SELECT acts on the focused row, SELECT held refreshes the states (changed 2026-12-02 from "SELECT = refresh", to follow the Zepp OS practice: the design guide and the open-source apps ZeppOS-zhue and ZeppOS-HTTP-Buttons) |
 | Confirm | in the row (screen "Confirm"), no dialog |
-| Gap between the two door taps | 0.6 s or more |
+| Confirm taps | 3 taps, each 0.6 s or more after the one before. The 3 s window starts again at each tap that counts (changed by the operator 2026-12-05 from 2 taps) |
+| Card tap | a tile tap does the action of the item, through the action screen (changed by the operator 2026-12-05 from "opens the app on the item") |
 | App ID | `1139344`, registered by the operator on the Zepp Open Platform |
 | Row size | 1.2 times the first design: row height 94 px (was 78), a new row each 106 px, icons, texts, pills, checks and the countdown ring all 1.2 times. The row is 400 px wide (was 376): the round screen has no room for 1.2 times. About 3 rows show at a time (decided by the operator 2026-12-02, at the first test on the watch) |
 | App icon | the Home Assistant logo (the `home-assistant` glyph of Material Design Icons), white on a circle of `#18bcf2`, the Home Assistant blue, as AmazHA has it. [tools/make_app_icon.py](../tools/make_app_icon.py) makes it (decided by the operator 2026-12-02, at the first test on the watch) |
