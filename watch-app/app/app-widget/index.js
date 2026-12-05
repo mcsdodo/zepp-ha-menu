@@ -9,7 +9,9 @@ import { ICON_FONT, LOGO_GLYPH, glyphText } from '../shared/assets.js'
 import { TEXTS } from '../shared/texts.js'
 
 // The shortcut card (SPEC.md, "Shortcut card"; screens.json "card",
-// "card-old", "card-empty"). It reads the cache of the app and sends nothing.
+// "card-old", "card-empty"). It reads the cache of the app and sends nothing:
+// a tile with a call opens the action screen, and that page sends the CALL
+// (shared/card-action.js).
 //
 // Measured on the T-Rex 3 Pro (2026-12-03): w 400, h 264, margin 40,
 // radius 36. x counts from the screen edge (not from the card edge, as the
@@ -19,6 +21,7 @@ import { TEXTS } from '../shared/texts.js'
 const logger = Logger.getLogger('ha-menu')
 const HOME_PAGE = 'page/home/index.page'
 const GROUP_PAGE = 'page/group/index.page'
+const ACTION_PAGE = 'page/action/index.page'
 
 const CARD = { w: 400, h: 264, margin: 40, radius: 36 }
 const TILE = { x: 16, y: 50, w: 180, h: 95, gap: 8, radius: 24 }
@@ -36,8 +39,11 @@ function open(url, params) {
   }
 }
 
+// A tile tap does the action of the item (SPEC.md, "Shortcut card", "Tap").
+// A confirm item counts this tap as tap 1 of 3 on the action screen.
 function openTile(t) {
   if (t.group) open(GROUP_PAGE, { path: t.path })
+  else if (t.act === 'call') open(ACTION_PAGE, { path: t.path })
   else open(HOME_PAGE, { focus: t.path })
 }
 

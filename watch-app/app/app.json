@@ -23,7 +23,7 @@
     "default": {
       "module": {
         "page": {
-          "pages": ["page/home/index.page", "page/group/index.page"]
+          "pages": ["page/home/index.page", "page/group/index.page", "page/action/index.page"]
         },
         "app-side": {
           "path": "app-side/index"

@@ -15,6 +15,7 @@ export const TEXTS = {
   toggleOff: 'vypnuté', // spec (screen "Group")
   unavailable: 'nedostupné', // new in M2: HA state "unavailable"
   tapAgain: 'Ťukni znova', // spec (screen "Confirm")
+  tapMore: 'Ťukni ešte ', // spec (screen "Card action, confirm"): "Ťukni ešte 2x"
   sending: 'posielam...', // spec (screen "Result")
   done: 'hotovo', // spec (screen "Result")
   unchanged: 'nezmenené', // spec (screen "Group")

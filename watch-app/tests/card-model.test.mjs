@@ -54,3 +54,14 @@ test('states with no time count as old; no cache gives null', () => {
   assert.equal(cardOf(null, at), null)
   assert.equal(cardOf({ at, menu: { items: [] } }, at), null)
 })
+
+test('each tile has its action kind: call, open or none', () => {
+  const its = [
+    { path: '0', type: 'template', name: 'Garáž', action: true },
+    { path: '1', type: 'template', name: 'Stav' },
+    { path: '2', type: 'tap', name: 'Dvere', action: true, confirm: 'Otvoriť?' },
+    { path: '3', type: 'group', name: 'Svetlá', items: [] }
+  ]
+  const c = cardOf({ at, menu: { items: its } }, at)
+  assert.deepEqual(c.tiles.map((t) => t.act), ['call', 'none', 'call', 'open'])
+})
