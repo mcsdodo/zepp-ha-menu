@@ -177,7 +177,7 @@
         {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
         {"icon": "car", "name": "Auto", "sub": "odomknuté", "tone": "bad"},
         {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
-        {"icon": "home-assistant", "name": "HA Menu", "sub": "otvoriť", "tone": "muted"}
+        {"icon": "home-assistant", "name": "HA Menu", "sub": "ďalšie", "tone": "muted"}
       ],
       "text": [
         "Swipe up on the face to see it. The card shows the first 3 items of `menu.json`: icon, state and name. An open or unlocked item has a red tile. The 4th tile, \"HA Menu\", opens the app.",
@@ -196,7 +196,7 @@
         {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
         {"icon": "car", "name": "Auto", "sub": "odomknuté", "tone": "bad"},
         {"icon": "door", "name": "Front door", "sub": "zatvorené", "tone": "muted"},
-        {"icon": "home-assistant", "name": "HA Menu", "sub": "otvoriť", "tone": "muted"}
+        {"icon": "home-assistant", "name": "HA Menu", "sub": "ďalšie", "tone": "muted"}
       ],
       "text": [
         "You will see this one most often. The card shows the states of the last time the app was open. It does not read HA.",
