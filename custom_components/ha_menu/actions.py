@@ -10,6 +10,7 @@ the guard and replay entries, so 2 requests cannot both pass.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, field
 import logging
 import re
@@ -53,7 +54,7 @@ from .domains import (
     toggle_service,
 )
 from .pin import PinResult
-from .render import phone_item, truth
+from .render import Renderer, phone_item, truth
 from .schema import item_arev
 
 if TYPE_CHECKING:
@@ -260,8 +261,10 @@ class CallManager:
         option: Any,
         button: Any,
         code: str | None,
+        renderer: Renderer | None = None,
     ) -> Resolved | Answer:
         """Step 11: the service of the item (DESIGN.md 6.6) and its data."""
+        renderer = renderer or self.runtime.renderer
         itype = item["type"]
         entity = item.get("entity", "")
         state: State | None = self.hass.states.get(entity) if entity else None
@@ -272,8 +275,8 @@ class CallManager:
             tap = item.get("tap") or {}
             variables = {"item_id": item["id"], "user_id": user_id, "user_name": user_name}
             try:
-                target = self.runtime.renderer.render_value(tap["target"], variables) if "target" in tap else None
-                data = self.runtime.renderer.render_value(tap.get("data") or {}, variables)
+                target = renderer.render_value(tap["target"], variables) if "target" in tap else None
+                data = renderer.render_value(tap.get("data") or {}, variables)
             except TemplateError as exc:
                 return error(422, "template_error", _detail(exc))
             except Exception as exc:  # noqa: BLE001
@@ -336,8 +339,12 @@ class CallManager:
         context: Context,
         deadline: float,
         pin_mode: str | None,
+        record: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
     ) -> Answer:
-        """The task of step 12, with step 13 and 14. It never raises."""
+        """The task of step 12, with step 13 and 14. It never raises.
+
+        record: the render of the answer record; default the shared renderer.
+        """
         try:
             await self.hass.services.async_call(
                 resolved.domain,
@@ -358,7 +365,7 @@ class CallManager:
             await self.runtime.pins.async_good(item["id"])
         if item.get("type") == "toggle" and resolved.sent_on is not None:
             await self._toggle_wait(item["entity"], resolved.sent_on, deadline)
-        return 200, {"ok": True, "item": self._record_now(item)}
+        return 200, {"ok": True, "item": (record or self._record_now)(item)}
 
     @staticmethod
     def pin_answer(res: PinResult) -> Answer:
@@ -537,7 +544,7 @@ class CallManager:
         finally:
             self._fire(item, req.user_id, req.request_id, result_kind, context)
 
-    # ---------------------------------------------------------------- hook for ha_menu/test_call (step 2)
+    # ---------------------------------------------------------------- ha_menu/test_call
 
     async def async_run_direct(
         self,
@@ -552,27 +559,36 @@ class CallManager:
         budget_ms: int = BUDGET_DEFAULT_MS,
         test: bool = True,
     ) -> tuple[Answer, bool, float]:
-        """Steps 7 and 11 to 14 with no confirm, no replay, no guard.
+        """Steps 7 and 11 to 14 with no confirm, no PIN check, no replay, no guard.
 
+        For ha_menu/test_call (DESIGN.md 5.2): the item is a draft. It renders
+        with its own Renderer, so a draft record never goes into the shared
+        cache or the render stats. In PIN mode code the digits go into the
+        data, but a wrong code does not count for the lockout (502).
         Returns (answer, pending, duration_ms). Fires ha_menu_action with
-        "test": true. For ha_menu/test_call (DESIGN.md 5.2).
+        "test": true.
         """
         start = clock.monotonic()
         refused = self.check_type_fields(item, value, option, button)
         if refused is not None:
             return refused, False, 0.0
+        renderer = Renderer(self.hass, self.runtime.pins.locked_left)
+
+        def record(it: dict[str, Any]) -> dict[str, Any]:
+            return renderer.render_item(it)[0]
+
         pin_cfg = item.get("pin") if isinstance(item.get("pin"), dict) else {}
-        pin_mode = pin_cfg.get("mode") if pin_cfg.get("mode") == "code" else None
+        code = pin if pin_cfg.get("mode") == "code" and isinstance(pin, str) else None
         resolved = self.resolve(
             item, user_id=user_id, user_name=user_name, on=None, value=value, option=option, button=button,
-            code=pin if pin_mode == "code" else None,
+            code=code, renderer=renderer,
         )
         if not isinstance(resolved, Resolved):
             return resolved, False, 0.0
         context = Context(user_id=user_id)
         deadline = start + clamp_budget(budget_ms) / 1000 - DEADLINE_MARGIN_S
         task = self.hass.async_create_background_task(
-            self._execute(item, resolved, context, deadline, pin_mode), f"ha_menu test {item.get('id')}"
+            self._execute(item, resolved, context, deadline, None, record), f"ha_menu test {item.get('id')}"
         )
         finished, _ = await asyncio.wait({task}, timeout=max(deadline - clock.monotonic(), 0))
         duration = (clock.monotonic() - start) * 1000
@@ -581,7 +597,7 @@ class CallManager:
             self._fire(item, user_id, None, "ok" if status == 200 else "failed", context, test=test)
             return (status, body), False, duration
         self._fire(item, user_id, None, "pending", context, test=test)
-        return (200, {"ok": True, "pending": True, "item": self._record_now(item)}), True, duration
+        return (200, {"ok": True, "pending": True, "item": record(item)}), True, duration
 
     def api_answer(self) -> dict[str, int]:
         return {"api": API, "api_min": API_MIN}

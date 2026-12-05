@@ -8,8 +8,9 @@ Setup order of an entry:
    with no loaded entry each view answers 404 not_installed (DESIGN.md 4.1).
 3. The stores load (menu, secrets, Watches records).
 
-Hooks for step 2 (websocket commands, static path, panel): see
-_async_register_once() and the panel lines in setup and unload.
+The panel (DESIGN.md 11.1) is added after the load and removed on unload.
+The static path of the panel files is registered once per HA run, with the
+other parts of step 2.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from . import http_api, icons
+from . import http_api, icons, panel, websocket_api
 from .const import DATA_ENTRY, DATA_REGISTERED, DOMAIN
 from .runtime import HaMenuRuntime
 
@@ -28,17 +29,19 @@ _LOGGER = logging.getLogger(__name__)
 type HaMenuConfigEntry = ConfigEntry[HaMenuRuntime]
 
 
-def _async_register_once(hass: HomeAssistant) -> None:
+async def _async_register_once(hass: HomeAssistant) -> None:
     """Register what lives for the whole HA run: once, with the guard flag.
 
-    Step 2 adds here: the websocket commands of DESIGN.md 5 and the static
+    The 5 phone views, the websocket commands of DESIGN.md 5 and the static
     path of the panel files (DESIGN.md 11.1).
     """
     data = hass.data[DOMAIN]
     if data[DATA_REGISTERED]:
         return
-    http_api.async_register_views(hass)
     data[DATA_REGISTERED] = True
+    http_api.async_register_views(hass)
+    websocket_api.async_register_commands(hass)
+    await panel.async_register_static_path(hass)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: HaMenuConfigEntry) -> bool:
@@ -48,20 +51,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: HaMenuConfigEntry) -> bo
     runtime = HaMenuRuntime(hass, entry)
     data[DATA_ENTRY] = runtime
     # Register before the load, so a request in the load gets 503, not 404.
-    _async_register_once(hass)
+    await _async_register_once(hass)
     try:
         await runtime.async_load()
+        await panel.async_register_panel(hass)
     except Exception:
         data[DATA_ENTRY] = None
+        panel.async_remove_panel(hass)
         raise
-    # Step 2: register the panel here (DESIGN.md 11.1).
     entry.runtime_data = runtime
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HaMenuConfigEntry) -> bool:
-    """Unload: the views stay and answer 404 not_installed."""
-    # Step 2: remove the panel here (frontend.async_remove_panel).
+    """Unload: the views and commands stay and answer not_installed."""
+    panel.async_remove_panel(hass)
     data = hass.data.get(DOMAIN)
     if data is not None and data.get(DATA_ENTRY) is entry.runtime_data:
         data[DATA_ENTRY] = None

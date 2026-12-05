@@ -1,4 +1,4 @@
-"""Setup and unload (DESIGN.md 4.1, 15.2). The panel parts come with step 2."""
+"""Setup and unload (DESIGN.md 4.1, 11.1, 15.2)."""
 
 from __future__ import annotations
 
@@ -127,3 +127,81 @@ async def test_unload_writes_the_watches(
     assert "ha_menu.watches" not in hass_storage
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert "u1:0badc0de" in hass_storage["ha_menu.watches"]["data"]["watches"]
+
+
+# ---------------------------------------------------------------- step 2: panel, static path, commands
+
+
+async def test_panel_registered_and_removed(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    from homeassistant.components.frontend import DATA_PANELS
+
+    from custom_components.ha_menu import panel
+
+    registered = hass.data[DATA_PANELS]["ha-menu"]
+    assert registered.require_admin is True
+    assert registered.sidebar_title == "HA Menu" and registered.sidebar_icon == "mdi:watch"
+    assert registered.config_panel_domain == DOMAIN
+    custom = registered.config["_panel_custom"]
+    assert custom["name"] == "ha-menu-panel"
+    assert custom["module_url"] == "/ha_menu_static/1.0.0/ha-menu-panel.js" == panel.MODULE_URL
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert "ha-menu" not in hass.data[DATA_PANELS]
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "ha-menu" in hass.data[DATA_PANELS]
+
+
+async def test_static_path_and_its_guard(hass: HomeAssistant, entry: MockConfigEntry, hass_client: Any) -> None:
+    from custom_components.ha_menu import panel
+
+    client = await hass_client()
+    resp = await client.get("/ha_menu_static/1.0.0/icons.json")
+    assert resp.status == 200
+    assert "Cache-Control" not in resp.headers  # cache_headers=False
+    # A second registration of the same path raises RuntimeError in aiohttp: caught.
+    await panel.async_register_static_path(hass)
+    assert (await client.get("/ha_menu_static/1.0.0/icons.json")).status == 200
+
+
+async def test_static_path_with_no_frontend_folder(hass: HomeAssistant, entry: MockConfigEntry, tmp_path: Any) -> None:
+    """The panel builder may not have written its files yet: no failure."""
+    from custom_components.ha_menu import panel
+
+    with (
+        patch.object(panel, "FRONTEND_DIR", tmp_path / "missing"),
+        patch.object(panel, "STATIC_URL", "/ha_menu_static/test-missing"),
+    ):
+        await panel.async_register_static_path(hass)
+        await panel.async_register_panel(hass)
+
+
+async def test_commands_registered_once(hass: HomeAssistant, entry: MockConfigEntry, hass_ws_client: Any) -> None:
+    from custom_components.ha_menu import panel, websocket_api
+
+    with (
+        patch.object(websocket_api, "async_register_commands") as commands,
+        patch.object(panel, "async_register_static_path") as static,
+    ):
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    commands.assert_not_called()
+    static.assert_not_called()
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "ha_menu/info"})
+    msg = await ws.receive_json()
+    assert msg["success"] and msg["result"]["entry_id"] == entry.entry_id
+
+
+async def test_failed_setup_removes_the_panel(hass: HomeAssistant, states: None) -> None:
+    from homeassistant.components.frontend import DATA_PANELS
+
+    from custom_components.ha_menu import panel
+
+    config_entry = MockConfigEntry(domain=DOMAIN, data={}, options={})
+    config_entry.add_to_hass(hass)
+    with patch.object(panel.panel_custom, "async_register_panel", side_effect=ValueError("x")):
+        assert not await hass.config_entries.async_setup(config_entry.entry_id)
+    assert "ha-menu" not in hass.data.get(DATA_PANELS, {})
+    assert hass.data[DOMAIN][DATA_ENTRY] is None
