@@ -31,6 +31,7 @@ export const TEXTS = {
   agePrefix: 'pred ', // spec: "pred 12 min"
   cardEmpty: 'Zatiaľ bez údajov', // spec (screen "Shortcut card, no data")
   cardEmptyHint: 'Ťukni a otvor HA Menu', // spec (the same screen)
+  cardMore: 'Ďalšie', // spec (screen "Shortcut card"): the tile that opens the app
   testRunning: 'Testujem...', // new in M4: Settings App, Test
   testOk: 'OK, ' // spec: "OK, N položiek"
 }

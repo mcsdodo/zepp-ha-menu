@@ -7,13 +7,17 @@
 //   old:   the states are OLD_MS or older (or have no time): no colors
 //   tile:  { path, group, name, sub, tone, bad, glyph, act }
 //   act:   'call' (a tap opens the action screen, which sends the call),
-//          'open' (a group) or 'none' (a tap opens the app on the item)
+//          'open' (a group), 'none' (a tap opens the app on the item) or
+//          'home' (the tile "Ďalšie": a tap opens the home screen)
+// The tiles: the first CARD_ITEMS items of the menu, then the tile "Ďalšie"
+// (decided by the operator 2026-12-05).
 
 import { rowFor, ROW_KINDS } from './list-model.js'
 import { ageText, TEXTS } from './texts.js'
+import { LOGO_GLYPH } from './assets.js'
 
 export const OLD_MS = 10 * 60 * 1000
-export const CARD_TILES = 4
+export const CARD_ITEMS = 3
 
 // The state line of a tile. The hint "ťukni" of a tap item does not show:
 // the tile is too small for it. A group shows only "2 z 5".
@@ -39,6 +43,18 @@ function tileOf(item, old) {
   }
 }
 
+// The tile that opens the app. It has no state, so it is grey.
+const MORE_TILE = {
+  path: '',
+  group: false,
+  name: TEXTS.cardMore,
+  sub: TEXTS.appName,
+  tone: 'muted',
+  bad: false,
+  glyph: LOGO_GLYPH,
+  act: 'home'
+}
+
 export function cardOf(cache, now) {
   if (!cache || !cache.menu || !cache.menu.items.length) return null
   const age = cache.at === null ? null : now - cache.at
@@ -46,6 +62,6 @@ export function cardOf(cache, now) {
   return {
     age: age === null ? '' : ageText(age),
     old: old,
-    tiles: cache.menu.items.slice(0, CARD_TILES).map((it) => tileOf(it, old))
+    tiles: cache.menu.items.slice(0, CARD_ITEMS).map((it) => tileOf(it, old)).concat([MORE_TILE])
   }
 }

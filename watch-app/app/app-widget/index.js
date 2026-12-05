@@ -42,7 +42,8 @@ function open(url, params) {
 // A tile tap does the action of the item (SPEC.md, "Shortcut card", "Tap").
 // This tap is tap 1: the action needs 2 taps, 3 with a confirm.
 function openTile(t) {
-  if (t.group) open(GROUP_PAGE, { path: t.path })
+  if (t.act === 'home') open(HOME_PAGE)
+  else if (t.group) open(GROUP_PAGE, { path: t.path })
   else if (t.act === 'call') open(ACTION_PAGE, { path: t.path })
   else open(HOME_PAGE, { focus: t.path })
 }
