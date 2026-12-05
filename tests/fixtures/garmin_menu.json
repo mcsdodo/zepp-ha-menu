@@ -1,0 +1,103 @@
+{
+  "$schema": "https://raw.githubusercontent.com/house-of-abbey/GarminHomeAssistant/main/config.schema.json",
+  "title": "A home with a very long title text",
+  "items": [
+    {
+      "entity": "cover.garage_door",
+      "name": "Garage",
+      "type": "template",
+      "content": "{% if is_state('cover.garage_door', 'open') %}🔓 open{% elif is_state('cover.garage_door', 'closed') %}🔒 closed{% else %}⏸️ {{ states('cover.garage_door') }}{% endif %}",
+      "tap_action": {"service": "cover.stop_cover", "data": {"entity_id": "cover.garage_door"}}
+    },
+    {
+      "entity": "light.porch",
+      "name": "Porch (off)",
+      "type": "toggle",
+      "enabled": false
+    },
+    {
+      "entity": "lock.car",
+      "name": "Car",
+      "type": "template",
+      "content": "{% if is_state('lock.car', 'locked') %}🔒 locked{% else %}🔓 unlocked{% endif %}",
+      "tap_action": {"service": "script.car_lock_toggle", "data": {"lock_entity_id": "lock.car"}}
+    },
+    {
+      "entity": "camera.front_gate",
+      "name": "Open the gate",
+      "type": "template",
+      "content": "{% if is_state('binary_sensor.gate_contact', 'on') %}open{% else %}closed{% endif %}",
+      "tap_action": {"service": "script.open_front_door", "data": {"door_id": 1}, "confirm": "Open the front gate?"}
+    },
+    {
+      "entity": "button.pc_sleep",
+      "name": "PC",
+      "type": "template",
+      "content": "{% if is_state('button.pc_sleep', 'unavailable') %}💤 asleep{% else %}🖥️ awake{% endif %}",
+      "tap_action": {"service": "button.press", "data": {"entity_id": "button.pc_sleep"}, "confirm": "Put the PC to sleep now and also lock its screen?"}
+    },
+    {
+      "name": "TV",
+      "type": "tap",
+      "content": "ignored",
+      "tap_action": {"service": "script.tv_mode", "data": {"mode": "Off"}}
+    },
+    {
+      "entity": "sensor.outside_temperature",
+      "name": "Outside",
+      "type": "template",
+      "content": "{{ states('sensor.outside_temperature') }} °C"
+    },
+    {
+      "name": "Humidity",
+      "type": "info",
+      "content": "{{ states('sensor.humidity') }} %"
+    },
+    {
+      "entity": "light.desk",
+      "name": "Desk",
+      "type": "toggle",
+      "tap_action": {"confirm": true}
+    },
+    {
+      "entity": "climate.hvac",
+      "name": "Heating",
+      "type": "toggle"
+    },
+    {
+      "name": "Bedroom lights",
+      "title": "Bedroom",
+      "type": "group",
+      "content": "dropped",
+      "items": [
+        {"entity": "light.bed_left", "name": "left", "type": "toggle"},
+        {"entity": "light.bed_right", "name": "right", "type": "toggle", "enabled": false}
+      ]
+    },
+    {
+      "name": "Unknown type",
+      "type": "numeric",
+      "entity": "input_number.level"
+    },
+    {
+      "name": "Fan switch",
+      "type": "tap",
+      "tap_action": {"action": "switch.turn_on", "data": {"entity_id": "switch.fan"}, "confirm": true, "pin": true}
+    },
+    {
+      "entity": "light.desk_lamp",
+      "type": "toggle"
+    },
+    {
+      "entity": "switch.a_switch_with_a_very_long_name",
+      "name": "A switch with a name that is far too long for the watch",
+      "type": "toggle"
+    },
+    {
+      "name": "Broken action",
+      "type": "template",
+      "content": "text",
+      "tap_action": {"service": "not a service", "confirm": "Sure?"}
+    }
+  ]
+}
