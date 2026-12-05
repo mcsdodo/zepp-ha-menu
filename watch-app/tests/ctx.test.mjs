@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
 import { watchKey, makeCtx, makeRequestId, APP_VERSION, APP_BUILD } from '../app/shared/ctx.js'
-import { HEADER_FORMATS } from '../app/shared/ha-client.js'
+import { HEADER_FORMATS, headersFor } from '../app/shared/ha-client.js'
 
 const APP_JSON = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app', 'app.json'), 'utf8'))
 
@@ -24,7 +24,8 @@ test('makeCtx: the header values pass the format check of the integration', () =
   assert.ok(HEADER_FORMATS.src.test(String(c.src)))
   assert.ok(HEADER_FORMATS.wid.test(c.wid))
   assert.ok(HEADER_FORMATS.app.test(c.app))
-  assert.equal(makeCtx(null).src, 0)
+  assert.equal(makeCtx(null).src, null)
+  assert.equal(headersFor('t', makeCtx(null), false)['X-HA-Menu-Device'], undefined, 'no header for an unknown model')
 })
 
 test('makeRequestId: <wid>-<now base 36>-<6 characters>, within the pattern of DESIGN.md 4.6', () => {

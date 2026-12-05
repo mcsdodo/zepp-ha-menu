@@ -21,10 +21,12 @@ export function watchKey(uuid) {
 }
 
 // params.ctx of a request. info: the result of getDeviceInfo(), or null.
-// A watch with no uuid gets the key of '' (all such watches share it).
+// A watch with no uuid gets the key of '' (all such watches share it). An
+// unknown deviceSource is null: the Side Service then sends no
+// X-HA-Menu-Device header, and HA stores the model as unknown.
 export function makeCtx(info) {
   const i = info && typeof info === 'object' ? info : {}
-  const src = typeof i.deviceSource === 'number' && isFinite(i.deviceSource) ? i.deviceSource : 0
+  const src = typeof i.deviceSource === 'number' && isFinite(i.deviceSource) && i.deviceSource > 0 ? i.deviceSource : null
   return { src: src, wid: watchKey(i.uuid), app: APP_VERSION, build: APP_BUILD }
 }
 
