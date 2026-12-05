@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watches tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0;background:#111318}
+a{color:#4fc3f7}a:hover{color:#81d4fa}
+button{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 560px; background: #111318; color: #e3e5e8; font-family: Roboto, system-ui, sans-serif; font-size: 14px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 14px 28px; border-bottom: 1px solid #262a31; background: #16191e">
+<h1 style="margin: 0; font-size: 22px; font-weight: 500">HA Menu</h1>
+<nav aria-label="Sections" style="display: flex; gap: 4px; flex-wrap: wrap">
+<a href="Main.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; color: #c4c7cc; display: flex; align-items: center; text-decoration: none; font-weight: 500">Menu</a>
+<a href="Card.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; color: #c4c7cc; display: flex; align-items: center; text-decoration: none; font-weight: 500">Shortcut card</a>
+<a href="Watches.dc.html" aria-current="page" style="height: 40px; padding: 0 16px; border-radius: 20px; background: #0b3a52; color: #4fc3f7; display: flex; align-items: center; text-decoration: none; font-weight: 500">Watches</a>
+<a href="Settings.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; color: #c4c7cc; display: flex; align-items: center; text-decoration: none; font-weight: 500">Settings</a>
+</nav>
+</header>
+<div style="padding: 28px; display: flex; flex-direction: column; gap: 16px; max-width: 1240px">
+<p style="margin: 0; color: #9aa0a6">Each phone that called HA Menu. A saved change reaches a watch at its next refresh: every 8 s while a list shows.</p>
+<div style="overflow-x: auto; background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px">
+<table style="width: 100%; border-collapse: collapse; min-width: 760px">
+<thead><tr style="color: #9aa0a6; font-size: 13px; text-align: left">
+<th style="padding: 12px 16px; font-weight: 500">HA user</th><th style="padding: 12px 16px; font-weight: 500">Watch</th><th style="padding: 12px 16px; font-weight: 500">App version</th><th style="padding: 12px 16px; font-weight: 500">Menu</th><th style="padding: 12px 16px; font-weight: 500">Last call</th><th style="padding: 12px 16px; font-weight: 500">Last error</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="2">
+<tr style="border-top: 1px solid #2c3038">
+<td style="padding: 14px 16px">{{r.user}}</td>
+<td style="padding: 14px 16px">{{r.model}}</td>
+<td style="padding: 14px 16px; white-space: nowrap">{{r.app}}</td>
+<td style="padding: 14px 16px; color: {{r.revColor}}; white-space: nowrap">{{r.rev}}</td>
+<td style="padding: 14px 16px; white-space: nowrap">{{r.last}}</td>
+<td style="padding: 14px 16px; color: {{r.errColor}}">{{r.err}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center">
+<button style="height: 44px; padding: 0 20px; border: 1px solid #3a3f48; border-radius: 22px; background: transparent; color: #e3e5e8">Download diagnostics</button>
+<span style="color: #9aa0a6; font-size: 13px">No address, no token and no names in the file. Attach it to a GitHub issue.</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const rows = [
+      { user: 'Watch', model: 'T-Rex 3 Pro 48mm', app: '1.0.0 (API 1)', rev: '7f3a, current', revColor: '#3ddc84', last: '2 min ago', err: 'none', errColor: '#9aa0a6' },
+      { user: 'Watch (Mária)', model: 'Balance 2', app: '0.9.2 (API 1)', rev: 'c21e, old', revColor: '#ff9933', last: '3 days ago', err: 'Menu sa zmenilo', errColor: '#ff5a52' }
+    ];
+    return { rows };
+  }
+}
+</script>
+</body>
+</html>

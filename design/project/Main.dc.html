@@ -12,14 +12,14 @@
 <style>
 body{margin:0;background:#111318}
 a{color:#4fc3f7}a:hover{color:#81d4fa}
-input,select,textarea{font:inherit}
+input,select,textarea,button{font:inherit}
 </style>
 </helmet>
-<div style="min-height: 1000px; background: #111318; color: #e3e5e8; font-family: Roboto, system-ui, sans-serif; font-size: 14px; display: flex; flex-wrap: wrap">
+<div style="min-height: 1080px; background: #111318; color: #e3e5e8; font-family: Roboto, system-ui, sans-serif; font-size: 14px; display: flex; flex-wrap: wrap">
 
 <nav aria-label="Home Assistant sidebar" style="flex: 0 0 220px; background: #16191e; border-right: 1px solid #262a31; padding: 16px 0; display: flex; flex-direction: column; gap: 2px">
 <div style="padding: 4px 20px 16px; font-size: 20px; font-weight: 500">Home Assistant</div>
-<sc-for list="{{nav}}" as="n" hint-placeholder-count="6">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
 <a href="#" style="display: flex; align-items: center; gap: 16px; padding: 10px 20px; color: {{n.color}}; background: {{n.bg}}; text-decoration: none; border-radius: 0 24px 24px 0; margin-right: 12px">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
 <span>{{n.label}}</span>
@@ -32,7 +32,7 @@ input,select,textarea{font:inherit}
 <h1 style="margin: 0; font-size: 22px; font-weight: 500">HA Menu</h1>
 <div role="tablist" aria-label="Sections" style="display: flex; gap: 4px; flex-wrap: wrap">
 <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
-<button role="tab" aria-selected="{{t.on}}" style="height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: {{t.bg}}; color: {{t.color}}; font-weight: 500; cursor: pointer">{{t.label}}</button>
+<a href="{{t.href}}" role="tab" aria-selected="{{t.on}}" style="height: 40px; padding: 0 16px; border-radius: 20px; background: {{t.bg}}; color: {{t.color}}; font-weight: 500; display: flex; align-items: center; text-decoration: none">{{t.label}}</a>
 </sc-for>
 </div>
 <div style="margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap">
@@ -43,14 +43,15 @@ input,select,textarea{font:inherit}
 
 <div style="display: flex; flex-wrap: wrap; gap: 20px; padding: 24px 28px; align-items: flex-start">
 
-<section aria-label="Menu items" style="flex: 1 1 300px; max-width: 360px; background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 12px">
+<div style="flex: 1 1 300px; max-width: 360px; display: flex; flex-direction: column; gap: 20px">
+<section aria-label="Menu items" style="background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 12px">
 <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 12px">
 <h2 style="margin: 0; font-size: 16px; font-weight: 500">Home menu</h2>
-<span style="color: #9aa0a6; font-size: 13px">6 items, drag to sort</span>
+<span style="color: #9aa0a6; font-size: 13px">7 items, drag to sort</span>
 </div>
 <div style="display: flex; flex-direction: column; gap: 4px">
-<sc-for list="{{items}}" as="it" hint-placeholder-count="6">
-<button style="display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 8px; border-radius: 12px; border: 1px solid {{it.border}}; background: {{it.bg}}; color: #e3e5e8; text-align: left; cursor: pointer">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="7">
+<button style="display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 8px; border-radius: 12px; border: 1px solid {{it.border}}; background: {{it.bg}}; color: #e3e5e8; text-align: left; cursor: pointer; opacity: {{it.op}}">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b717b" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"></path></svg>
 <span style="flex: 0 0 36px; height: 36px; border-radius: 18px; background: #262a31; display: flex; align-items: center; justify-content: center; color: {{it.tone}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg></span>
 <span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
@@ -58,7 +59,7 @@ input,select,textarea{font:inherit}
 <span style="color: {{it.tone}}; font-size: 13px">{{it.sub}}</span>
 </span>
 <span style="font-size: 12px; color: #9aa0a6; border: 1px solid #3a3f48; border-radius: 10px; padding: 2px 8px; white-space: nowrap">{{it.kind}}</span>
-<sc-if value="{{it.card}}" hint-placeholder-val="{{ false }}"><span title="On the shortcut card" style="color: #4fc3f7; display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="On the card" role="img"><path d="M12 17v5M8 3h8l-1 6 3 3H6l3-3z"></path></svg></span></sc-if>
+<span style="color: {{it.markColor}}; display: flex; width: 16px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.mark}}"></path></svg></span>
 </button>
 </sc-for>
 </div>
@@ -68,22 +69,38 @@ input,select,textarea{font:inherit}
 </div>
 </section>
 
+<section aria-label="Home chips" style="background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 500">Home chips</h2><span style="color: #9aa0a6; font-size: 13px">up to 3, templates</span></div>
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #15181c; border: 1px solid #2c3038">
+<span style="color: {{c.color}}; display: flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.d}}"></path></svg></span>
+<span style="flex: 1 1 auto; min-width: 0; font-family: 'Roboto Mono', monospace; font-size: 12px; color: #9aa0a6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{c.tpl}}</span>
+<span style="color: {{c.color}}; font-weight: 500; white-space: nowrap">{{c.out}}</span>
+</div>
+</sc-for>
+</section>
+</div>
+
 <section aria-label="Item editor" style="flex: 2 1 420px; min-width: 0; background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 20px 24px; display: flex; flex-direction: column; gap: 20px">
-<div style="display: flex; align-items: center; gap: 12px">
-<span style="width: 44px; height: 44px; border-radius: 22px; background: #13301f; color: #3ddc84; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12M7 21v-8h10v8M7 16h10"></path></svg></span>
-<h2 style="margin: 0; font-size: 20px; font-weight: 500">Garáž</h2>
-<span style="margin-left: auto; color: #9aa0a6; font-size: 13px">State and action</span>
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<span style="width: 44px; height: 44px; border-radius: 22px; background: #13301f; color: #3ddc84; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16l1.5-5h11L19 16M4 16h16v3H4zM7 19v2M17 19v2"></path></svg></span>
+<h2 style="margin: 0; font-size: 20px; font-weight: 500">Auto</h2>
+<div role="radiogroup" aria-label="Item type" style="margin-left: auto; display: flex; border: 1px solid #3a3f48; border-radius: 18px; overflow: hidden; flex-wrap: wrap">
+<sc-for list="{{types}}" as="ty" hint-placeholder-count="6">
+<button role="radio" aria-checked="{{ty.on}}" style="height: 34px; padding: 0 12px; border: 0; background: {{ty.bg}}; color: {{ty.color}}; font-weight: 500">{{ty.label}}</button>
+</sc-for>
+</div>
 </div>
 
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
-<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Name on the watch
-<input value="Garáž" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Name on the watch (4 of 32)
+<input value="Auto" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
 </label>
-<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Icon
-<input value="mdi:garage" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Icon (names in the watch font)
+<input value="mdi:car" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
 </label>
-<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px; grid-column: 1 / -1">Entity
-<input value="cover.garage_door  (Garage door, Garáž)" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px; grid-column: 1 / -1">Entity for the state
+<input value="lock.car_lock  (Auto zámok, Garáž)" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
 </label>
 </div>
 
@@ -91,43 +108,71 @@ input,select,textarea{font:inherit}
 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
 <h3 style="margin: 0; font-size: 15px; font-weight: 500">State line</h3>
 <div role="radiogroup" aria-label="State line source" style="display: flex; border: 1px solid #3a3f48; border-radius: 18px; overflow: hidden">
-<button role="radio" aria-checked="false" style="height: 36px; padding: 0 14px; border: 0; background: transparent; color: #9aa0a6">From the state</button>
-<button role="radio" aria-checked="true" style="height: 36px; padding: 0 14px; border: 0; background: #0b3a52; color: #4fc3f7; font-weight: 500">Template</button>
+<button role="radio" aria-checked="true" style="height: 34px; padding: 0 14px; border: 0; background: #0b3a52; color: #4fc3f7; font-weight: 500">From the state</button>
+<button role="radio" aria-checked="false" style="height: 34px; padding: 0 14px; border: 0; background: transparent; color: #9aa0a6">Template</button>
 </div>
 </div>
-<pre style="margin: 0; padding: 12px 14px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; font-family: 'Roboto Mono', monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: #c9d1d9">{{tpl}}</pre>
-<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #9aa0a6">
-<span>Live preview</span>
-<span style="padding: 4px 10px; border-radius: 12px; background: #13301f; color: #3ddc84; font-weight: 500">zatvorená</span>
-<span>Color</span>
-<span style="padding: 4px 10px; border-radius: 12px; border: 1px solid #3a3f48; color: #e3e5e8">ok when closed, bad when open</span>
+<div style="border: 1px solid #2c3038; border-radius: 10px; overflow: hidden">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 8px 12px; background: #15181c; color: #9aa0a6; font-size: 12px"><span>HA state</span><span>Text on the watch</span><span>Color</span><span>Mark</span></div>
+<sc-for list="{{smap}}" as="m" hint-placeholder-count="2">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 10px 12px; border-top: 1px solid #2c3038; align-items: center">
+<span style="font-family: 'Roboto Mono', monospace; font-size: 13px">{{m.state}}</span>
+<span>{{m.text}}</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 6px; background: {{m.hex}}"></span>{{m.color}}</span>
+<span style="color: #9aa0a6">{{m.mark}}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; color: #9aa0a6; font-size: 13px"><span>Live preview</span><span style="padding: 4px 10px; border-radius: 12px; background: #13301f; color: #3ddc84; font-weight: 500">zamknuté</span></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 500">Tap</h3>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Action
+<input value="script.car_lock_toggle" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Data (values take templates)
+<input value="lock_entity_id: lock.car_lock" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px; font-family: 'Roboto Mono', monospace">
+</label>
 </div>
 </div>
 
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
-<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Tap
-<select style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px"><option>Open the cover screen (up, stop, down)</option></select>
-</label>
-<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Long press
-<select style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px"><option>cover.stop_cover</option></select>
-</label>
-<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Safety
-<select style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px"><option>None</option><option>Confirm with 2 taps</option><option>PIN</option></select>
-</label>
-<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Shortcut card
-<select style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px"><option>Tile 1</option></select>
-</label>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 500">Safety</h3>
+<div role="radiogroup" aria-label="Safety" style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{safety}}" as="s" hint-placeholder-count="4">
+<button role="radio" aria-checked="{{s.on}}" style="height: 38px; padding: 0 14px; border-radius: 19px; border: 1px solid {{s.border}}; background: {{s.bg}}; color: {{s.color}}">{{s.label}}</button>
+</sc-for>
 </div>
-<p style="margin: 0; color: #9aa0a6; font-size: 13px">The watch sends only the item id. HA runs the action and checks the safety rule.</p>
+<pre style="margin: 0; padding: 10px 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; font-family: 'Roboto Mono', monospace; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; color: #c9d1d9">{{confirmTpl}}</pre>
+<div style="color: #9aa0a6; font-size: 13px">Now: <span style="color: #e3e5e8">true</span>. The watch asks "Odomknúť?" before it unlocks. A lock asks nothing.</div>
+</div>
+
+<div style="display: flex; gap: 10px 24px; flex-wrap: wrap; color: #c4c7cc">
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px"><input type="checkbox" style="width: 20px; height: 20px">Show only when...</label>
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px"><input type="checkbox" style="width: 20px; height: 20px">Hidden</label>
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px"><input type="checkbox" style="width: 20px; height: 20px">Go to the watch face after</label>
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px">Card tile <select style="height: 38px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; padding: 0 8px"><option>2</option></select></label>
+</div>
+<div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center">
+<button style="height: 44px; padding: 0 20px; border: 1px solid #3a3f48; border-radius: 22px; background: transparent; color: #e3e5e8">Test now...</button>
+<span style="color: #9aa0a6; font-size: 13px">The watch sends only the item id. HA checks the safety rule, then runs the action.</span>
+</div>
 </section>
 
 <aside aria-label="Watch preview" style="flex: 1 1 300px; max-width: 360px; display: flex; flex-direction: column; gap: 14px; align-items: center">
 <div style="width: 312px; height: 312px; border-radius: 50%; background: #2a2d33; padding: 8px; box-sizing: border-box">
-<div style="width: 296px; height: 296px; border-radius: 50%; background: #000; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding-top: 30px; box-sizing: border-box; gap: 7px">
-<div style="color: #fff; font-weight: 700; font-size: 17px; margin-bottom: 4px">Home</div>
+<div style="width: 296px; height: 296px; border-radius: 50%; background: #000; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding-top: 26px; box-sizing: border-box; gap: 6px">
+<div style="color: #fff; font-weight: 700; font-size: 16px">Home</div>
+<div style="display: flex; gap: 6px; margin-bottom: 2px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="2">
+<span style="padding: 3px 8px; border-radius: 10px; background: #1c1f24; color: {{c.color}}; font-size: 11px; font-weight: 500">{{c.out}}</span>
+</sc-for>
+</div>
 <sc-for list="{{watch}}" as="w" hint-placeholder-count="3">
-<div style="width: 236px; height: 52px; border-radius: 16px; background: {{w.bg}}; display: flex; align-items: center; gap: 10px; padding: 0 12px; box-sizing: border-box; border: 2px solid {{w.ring}}">
-<span style="flex: 0 0 32px; height: 32px; border-radius: 16px; background: #24272b; display: flex; align-items: center; justify-content: center; color: {{w.tone}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{w.d}}"></path></svg></span>
+<div style="width: 236px; height: 50px; border-radius: 16px; background: #16181b; display: flex; align-items: center; gap: 10px; padding: 0 12px; box-sizing: border-box; border: 2px solid {{w.ring}}">
+<span style="flex: 0 0 30px; height: 30px; border-radius: 15px; background: #24272b; display: flex; align-items: center; justify-content: center; color: {{w.tone}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{w.d}}"></path></svg></span>
 <span style="display: flex; flex-direction: column; min-width: 0">
 <span style="color: #fff; font-weight: 700; font-size: 14px">{{w.name}}</span>
 <span style="color: {{w.tone}}; font-size: 12px">{{w.sub}}</span>
@@ -136,19 +181,14 @@ input,select,textarea{font:inherit}
 </sc-for>
 </div>
 </div>
-<div style="text-align: center; color: #9aa0a6; font-size: 13px; line-height: 1.5">Live preview, rendered by HA now.<br>The focus ring shows the item in the editor.</div>
-<div style="width: 100%; background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px">
-<div style="font-weight: 500">Watches</div>
-<div style="display: flex; justify-content: space-between; gap: 8px; color: #9aa0a6; font-size: 13px"><span>T-Rex 3 Pro</span><span style="color: #3ddc84">menu 7f3a, 2 min ago</span></div>
-<div style="color: #9aa0a6; font-size: 13px">A saved change reaches the watch at its next refresh.</div>
-</div>
+<div style="text-align: center; color: #9aa0a6; font-size: 13px; line-height: 1.5">Live preview, rendered by HA now.<br>The ring shows the item in the editor.</div>
 </aside>
 
 </div>
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
 class Component extends DCLogic {
   renderVals() {
     const P = {
@@ -158,39 +198,58 @@ class Component extends DCLogic {
       tv: 'M3 6h18v11H3zM8 21h8M12 17v4',
       pc: 'M7 3h10v18H7zM10 7h4M10 11h4',
       bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.5 1 2.5h6c0-1 .4-1.9 1-2.5A6 6 0 0 0 12 3z',
+      thermo: 'M10 13V5a2 2 0 1 1 4 0v8a4 4 0 1 1-4 0z',
+      shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
       home: 'M3 11l9-8 9 8M5 10v10h14V10',
       bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
       map: 'M9 4l6 2 5-2v14l-5 2-6-2-5 2V6z',
       list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
-      gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2'
+      gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2',
+      pin: 'M12 17v5M8 3h8l-1 6 3 3H6l3-3z',
+      eyeoff: 'M3 3l18 18M10.6 6.1A9 9 0 0 1 21 12a14 14 0 0 1-2.2 3M6.6 6.6A14 14 0 0 0 3 12s3 7 9 7a8.6 8.6 0 0 0 4.4-1.2'
     };
     const ok = '#3ddc84', bad = '#ff5a52', on = '#ff9933', mute = '#9aa0a6';
-    const nav = [
-      ['Overview', P.home], ['Energy', P.bolt], ['Map', P.map], ['HA Menu', P.list, true], ['Settings', P.gear]
-    ].map(([label, d, sel]) => ({ label, d, color: sel ? '#4fc3f7' : '#c4c7cc', bg: sel ? '#0b3a52' : 'transparent' }));
-    const tabs = ['Menu', 'Shortcut card', 'Watches', 'Settings'].map((label, i) => ({
-      label, on: i === 0 ? 'true' : 'false', bg: i === 0 ? '#0b3a52' : 'transparent', color: i === 0 ? '#4fc3f7' : '#c4c7cc'
-    }));
+    const nav = [['Overview', P.home], ['Energy', P.bolt], ['Map', P.map], ['HA Menu', P.list, true], ['Settings', P.gear]]
+      .map(([label, d, sel]) => ({ label, d, color: sel ? '#4fc3f7' : '#c4c7cc', bg: sel ? '#0b3a52' : 'transparent' }));
+    const tabs = [['Menu', 'Main.dc.html'], ['Shortcut card', 'Card.dc.html'], ['Watches', 'Watches.dc.html'], ['Settings', 'Settings.dc.html']]
+      .map(([label, href], i) => ({ label, href, on: i === 0 ? 'true' : 'false', bg: i === 0 ? '#0b3a52' : 'transparent', color: i === 0 ? '#4fc3f7' : '#c4c7cc' }));
     const items = [
-      { name: 'Garáž', sub: 'zatvorená', tone: ok, d: P.garage, kind: 'Cover', card: true, sel: true },
-      { name: 'Auto', sub: 'zamknuté', tone: ok, d: P.car, kind: 'Lock', card: true },
-      { name: 'Front door', sub: 'zatvorené, 2 taps', tone: mute, d: P.door, kind: 'Action', card: true },
-      { name: 'PC', sub: 'beží, 2 taps', tone: mute, d: P.pc, kind: 'Action' },
+      { name: 'Garáž', sub: 'zatvorená', tone: ok, d: P.garage, kind: 'Cover', card: true },
+      { name: 'Auto', sub: 'zamknuté', tone: ok, d: P.car, kind: 'Action', card: true, sel: true },
+      { name: 'Front door', sub: 'zatvorené, confirm', tone: mute, d: P.door, kind: 'Action', card: true },
+      { name: 'PC', sub: 'beží, confirm', tone: mute, d: P.pc, kind: 'Action' },
       { name: 'TV', sub: 'tap to turn off', tone: mute, d: P.tv, kind: 'Action' },
-      { name: 'Kids room', sub: '2 of 5 on', tone: on, d: P.bulb, kind: 'Group' }
+      { name: 'Kids room', sub: '2 of 5 on', tone: on, d: P.bulb, kind: 'Group' },
+      { name: 'Kúrenie', sub: 'hidden until winter', tone: mute, d: P.thermo, kind: 'Toggle', hidden: true }
     ].map((it) => Object.assign({}, it, {
-      card: !!it.card,
       bg: it.sel ? '#0b2a3a' : 'transparent',
-      border: it.sel ? '#03a9f4' : 'transparent'
+      border: it.sel ? '#03a9f4' : 'transparent',
+      op: it.hidden ? '0.55' : '1',
+      mark: it.hidden ? P.eyeoff : (it.card ? P.pin : ''),
+      markColor: it.hidden ? '#9aa0a6' : '#4fc3f7'
     }));
-    const watch = [
-      { name: 'Garáž', sub: 'zatvorená', tone: ok, d: P.garage, ring: on, bg: '#16181b' },
-      { name: 'Auto', sub: 'zamknuté', tone: ok, d: P.car, ring: 'transparent', bg: '#16181b' },
-      { name: 'Front door', sub: 'zatvorené', tone: mute, d: P.door, ring: 'transparent', bg: '#16181b' },
-      { name: 'PC', sub: 'beží', tone: mute, d: P.pc, ring: 'transparent', bg: '#16181b' }
+    const chips = [
+      { d: P.bulb, tpl: "{{ states.light | selectattr('state','eq','on') | list | count }} on", out: '3 on', color: on },
+      { d: P.shield, tpl: "{{ states('alarm_control_panel.home') }}", out: 'disarmed', color: ok }
     ];
-    const tpl = "{% if is_state('cover.garage_door', 'open') %}otvorená\n{% elif is_state('cover.garage_door', 'closed') %}zatvorená\n{% else %}{{ states('cover.garage_door') }}{% endif %}";
-    return { nav, tabs, items, watch, tpl };
+    const types = ['Action', 'Toggle', 'Info', 'Group', 'Cover', 'Select'].map((label, i) => ({
+      label, on: i === 0 ? 'true' : 'false', bg: i === 0 ? '#0b3a52' : 'transparent', color: i === 0 ? '#4fc3f7' : '#9aa0a6'
+    }));
+    const smap = [
+      { state: 'locked', text: 'zamknuté', color: 'ok', hex: ok, mark: 'lock' },
+      { state: 'unlocked', text: 'odomknuté', color: 'bad', hex: bad, mark: 'lock-open' },
+      { state: 'any other', text: 'the HA state', color: 'muted', hex: '#8d939a', mark: 'pause' }
+    ];
+    const safety = ['None', 'Confirm with 2 taps', 'Confirm only when...', 'PIN (later)'].map((label, i) => ({
+      label, on: i === 2 ? 'true' : 'false', bg: i === 2 ? '#0b3a52' : 'transparent', color: i === 2 ? '#4fc3f7' : (i === 3 ? '#6b717b' : '#c4c7cc'), border: i === 2 ? '#03a9f4' : '#3a3f48'
+    }));
+    const confirmTpl = "{{ is_state('lock.car_lock', 'locked') }}";
+    const watch = [
+      { name: 'Garáž', sub: 'zatvorená', tone: ok, d: P.garage, ring: 'transparent' },
+      { name: 'Auto', sub: 'zamknuté', tone: ok, d: P.car, ring: on },
+      { name: 'Front door', sub: 'zatvorené', tone: mute, d: P.door, ring: 'transparent' }
+    ];
+    return { nav, tabs, items, chips, types, smap, safety, confirmTpl, watch };
   }
 }
 </script>

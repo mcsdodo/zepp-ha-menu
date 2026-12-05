@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;family=Roboto+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#111318}
+a{color:#4fc3f7}a:hover{color:#81d4fa}
+input,button{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #111318; color: #e3e5e8; font-family: Roboto, system-ui, sans-serif; font-size: 14px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 14px 28px; border-bottom: 1px solid #262a31; background: #16191e">
+<h1 style="margin: 0; font-size: 22px; font-weight: 500">HA Menu</h1>
+<nav aria-label="Sections" style="display: flex; gap: 4px; flex-wrap: wrap">
+<a href="Main.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; color: #c4c7cc; display: flex; align-items: center; text-decoration: none; font-weight: 500">Menu</a>
+<a href="Card.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; color: #c4c7cc; display: flex; align-items: center; text-decoration: none; font-weight: 500">Shortcut card</a>
+<a href="Watches.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; color: #c4c7cc; display: flex; align-items: center; text-decoration: none; font-weight: 500">Watches</a>
+<a href="Settings.dc.html" aria-current="page" style="height: 40px; padding: 0 16px; border-radius: 20px; background: #0b3a52; color: #4fc3f7; display: flex; align-items: center; text-decoration: none; font-weight: 500">Settings</a>
+</nav>
+</header>
+
+<div style="padding: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; max-width: 1240px">
+
+<section style="grid-column: 1 / -1; background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 500">Phone access</h2>
+<p style="margin: 0; color: #c4c7cc; line-height: 1.5; max-width: 820px">The phone needs a token of an HA user. HA Menu makes a user "Watch" with no admin rights, and a token for it. You copy the token once into the Zepp app: your watch, HA Menu, Settings.</p>
+<div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center">
+<button style="height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #03a9f4; color: #00121c; font-weight: 500">Make a watch token</button>
+<span style="color: #9aa0a6; font-size: 13px">The token shows once. Make a new one to replace it.</span>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<span style="color: #9aa0a6; margin-right: 4px">Users that may use HA Menu</span>
+<span style="padding: 6px 12px; border-radius: 16px; background: #0b3a52; color: #4fc3f7">Watch</span>
+<span style="padding: 6px 12px; border-radius: 16px; background: #0b3a52; color: #4fc3f7">Watch (Mária)</span>
+<button style="height: 34px; padding: 0 12px; border: 1px dashed #3a3f48; border-radius: 17px; background: transparent; color: #c4c7cc">Add user</button>
+</div>
+<div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #2e2410; color: #ffcc80; line-height: 1.5">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 20px" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"></path></svg>
+<span>This token can still call any HA action directly, not only the menu items. Keep the phone locked. An empty list means: no phone gets access.</span>
+</div>
+</section>
+
+<section style="background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 500">Calls</h2>
+<sc-for list="{{limits}}" as="l" hint-placeholder-count="3">
+<label style="display: flex; align-items: center; gap: 12px; justify-content: space-between">
+<span style="display: flex; flex-direction: column"><span>{{l.label}}</span><span style="color: #9aa0a6; font-size: 13px">{{l.help}}</span></span>
+<input value="{{l.value}}" style="width: 88px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px; text-align: right">
+</label>
+</sc-for>
+</section>
+
+<section style="background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 500">Import</h2>
+<p style="margin: 0; color: #c4c7cc; line-height: 1.5">Import a GarminHomeAssistant menu.json once. Its templates stay. Its lock and pause emoji become colors and marks.</p>
+<div style="display: flex; gap: 12px; flex-wrap: wrap">
+<button style="height: 44px; padding: 0 20px; border: 1px solid #3a3f48; border-radius: 22px; background: transparent; color: #e3e5e8">Choose menu.json...</button>
+<button style="height: 44px; padding: 0 20px; border: 1px solid #3a3f48; border-radius: 22px; background: transparent; color: #e3e5e8">Import from a URL</button>
+</div>
+<p style="margin: 0; color: #9aa0a6; font-size: 13px">You see the changes before the save: 6 items added, 0 changed, 0 removed.</p>
+</section>
+
+<section style="grid-column: 1 / -1; background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 12px 32px; color: #9aa0a6">
+<span>Integration <span style="color: #e3e5e8">1.0.0</span></span>
+<span>Watch API <span style="color: #e3e5e8">1</span>, oldest that works <span style="color: #e3e5e8">1</span></span>
+<span>Menu <span style="color: #e3e5e8">7f3a</span>, saved 18:42</span>
+<a href="#">Documentation</a>
+<a href="#">Report a problem</a>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const limits = [
+      { label: 'Wait after "Bez odpovede"', help: 'The watch sends no new call of that item', value: '10 s' },
+      { label: 'Wait for a toggle', help: 'HA waits for the new state before it answers', value: '2 s' },
+      { label: 'Template time limit', help: 'A slower template gets a warning on save', value: '1 s' }
+    ];
+    return { limits };
+  }
+}
+</script>
+</body>
+</html>

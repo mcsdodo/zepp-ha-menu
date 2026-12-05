@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shortcut card tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;family=Roboto+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#111318}
+a{color:#4fc3f7}a:hover{color:#81d4fa}
+input,select,button{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 760px; background: #111318; color: #e3e5e8; font-family: Roboto, system-ui, sans-serif; font-size: 14px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 14px 28px; border-bottom: 1px solid #262a31; background: #16191e">
+<h1 style="margin: 0; font-size: 22px; font-weight: 500">HA Menu</h1>
+<nav aria-label="Sections" style="display: flex; gap: 4px; flex-wrap: wrap">
+<a href="Main.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; color: #c4c7cc; display: flex; align-items: center; text-decoration: none; font-weight: 500">Menu</a>
+<a href="Card.dc.html" aria-current="page" style="height: 40px; padding: 0 16px; border-radius: 20px; background: #0b3a52; color: #4fc3f7; display: flex; align-items: center; text-decoration: none; font-weight: 500">Shortcut card</a>
+<a href="Watches.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; color: #c4c7cc; display: flex; align-items: center; text-decoration: none; font-weight: 500">Watches</a>
+<a href="Settings.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; color: #c4c7cc; display: flex; align-items: center; text-decoration: none; font-weight: 500">Settings</a>
+</nav>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 28px; padding: 28px; align-items: flex-start">
+
+<section aria-label="Card preview" style="flex: 1 1 520px; display: flex; flex-direction: column; align-items: center; gap: 16px; background: #000; border-radius: 20px; padding: 36px 20px">
+<div style="width: 400px; max-width: 100%; height: 264px; border-radius: 36px; background: #16181b; box-sizing: border-box; padding: 0 16px; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; height: 50px; padding: 0 14px">
+<span style="color: #d6d9dc; font-weight: 700; font-size: 18px">{{title}}</span>
+<span style="color: #9aa0a6; font-size: 18px">pred 2 min</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{tiles}}" as="t" hint-placeholder-count="4">
+<div style="height: 95px; border-radius: 24px; background: {{t.bg}}; border: 2px dashed {{t.dash}}; box-sizing: border-box; padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between">
+<span style="display: flex; align-items: center; gap: 8px"><span style="color: {{t.tone}}; display: flex"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg></span><span style="color: {{t.tone}}; font-size: 17px">{{t.sub}}</span></span>
+<span style="color: #fff; font-weight: 700; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.name}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+<div style="color: #9aa0a6; font-size: 13px; text-align: center; max-width: 420px; line-height: 1.5">Real size on the watch: 400 x 264 px. Drop an item on tile 1, 2 or 3. Tile 4 always opens the app.</div>
+</section>
+
+<section aria-label="Card settings" style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<div style="background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 500">Tiles</h2>
+<sc-for list="{{slots}}" as="s" hint-placeholder-count="4">
+<label style="display: flex; align-items: center; gap: 12px; color: #9aa0a6">
+<span style="flex: 0 0 52px">{{s.label}}</span>
+<select style="flex: 1 1 auto; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: {{s.color}}; font-size: 16px"><option>{{s.value}}</option></select>
+</label>
+</sc-for>
+</div>
+
+<div style="background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 500">Card title</h2>
+<pre style="margin: 0; padding: 10px 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; font-family: 'Roboto Mono', monospace; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; color: #c9d1d9">{{titleTpl}}</pre>
+<div style="display: flex; gap: 10px; align-items: center; color: #9aa0a6; font-size: 13px"><span>Live preview</span><span style="padding: 4px 10px; border-radius: 12px; border: 1px solid #3a3f48; color: #e3e5e8">{{title}}</span><span>Empty: "HA Menu"</span></div>
+</div>
+
+<div style="background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; color: #c4c7cc; line-height: 1.5">
+<h2 style="margin: 0; font-size: 16px; font-weight: 500; color: #e3e5e8">How the card works</h2>
+<span>The card cannot use Bluetooth. It shows the states and the title from the last time the app read them, with their age.</span>
+<span>From the card, an item needs one tap more than in the app: 2 taps, 3 with a confirm.</span>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      garage: 'M3 21V9l9-6 9 6v12M7 21v-8h10v8M7 16h10',
+      car: 'M5 16l1.5-5h11L19 16M4 16h16v3H4zM7 19v2M17 19v2',
+      door: 'M6 21V3h12v18M4 21h16M14 12h.01',
+      home: 'M3 11l9-8 9 8M5 10v10h14V10'
+    };
+    const tiles = [
+      { name: 'Garáž', sub: 'zatvorená', tone: '#3ddc84', d: P.garage, bg: '#24272b', dash: 'transparent' },
+      { name: 'Auto', sub: 'odomknuté', tone: '#ff5a52', d: P.car, bg: '#3d1a18', dash: 'transparent' },
+      { name: 'Front door', sub: 'zatvorené', tone: '#9aa0a6', d: P.door, bg: '#24272b', dash: '#03a9f4' },
+      { name: 'Ďalšie', sub: 'HA Menu', tone: '#d6d9dc', d: P.home, bg: '#24272b', dash: 'transparent' }
+    ];
+    const slots = [
+      { label: 'Tile 1', value: 'Garáž', color: '#e3e5e8' },
+      { label: 'Tile 2', value: 'Auto', color: '#e3e5e8' },
+      { label: 'Tile 3', value: 'Front door', color: '#e3e5e8' },
+      { label: 'Tile 4', value: 'Ďalšie: opens the app (fixed)', color: '#9aa0a6' }
+    ];
+    const titleTpl = "Vonku {{ states('sensor.outside_temperature') | round(0) }} °C";
+    return { tiles, slots, titleTpl, title: 'Vonku -4 °C' };
+  }
+}
+</script>
+</body>
+</html>
