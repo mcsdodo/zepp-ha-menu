@@ -113,6 +113,44 @@ test('the font has a glyph for each code point of mdi-glyphs.js (tools/make_icon
   for (const name of ROW_ICONS) assert.ok(cps.has(MDI_GLYPHS[name]), name)
 })
 
+// The offset of each table of a TrueType font, by tag.
+function fontTables(b) {
+  const out = {}
+  for (let i = 0; i < b.readUInt16BE(4); i++) {
+    const rec = 12 + 16 * i
+    out[b.toString('ascii', rec, rec + 4)] = b.readUInt32BE(rec + 8)
+  }
+  return out
+}
+
+// The watch draws a glyph with its left ink edge at the pen position: it ignores the
+// left side bearing, but it centers the text by the advance width (seen on the watch: each
+// row icon sat left of the center of its circle, by its own left bearing). So in the app
+// font each icon glyph starts at x = 0, and its advance width is its ink width.
+test('each icon glyph has no left bearing and an advance of its ink width (tools/make_icon_font.py)', () => {
+  const b = readFileSync(path.join(ASSETS, ICON_FONT))
+  const t = fontTables(b)
+  const longLoca = b.readInt16BE(t.head + 50) === 1
+  const numGlyphs = b.readUInt16BE(t.maxp + 4)
+  const numMetrics = b.readUInt16BE(t.hhea + 34)
+  const loca = (i) => (longLoca ? b.readUInt32BE(t.loca + 4 * i) : 2 * b.readUInt16BE(t.loca + 2 * i))
+  let checked = 0
+  for (let i = 1; i < numGlyphs; i++) {
+    if (loca(i + 1) === loca(i)) continue // no outline
+    const g = t.glyf + loca(i)
+    const xMin = b.readInt16BE(g + 2)
+    const xMax = b.readInt16BE(g + 6)
+    const m = Math.min(i, numMetrics - 1)
+    const advance = b.readUInt16BE(t.hmtx + 4 * m)
+    const lsb = i < numMetrics ? b.readInt16BE(t.hmtx + 4 * i + 2) : b.readInt16BE(t.hmtx + 4 * numMetrics + 2 * (i - numMetrics))
+    assert.equal(xMin, 0, 'glyph ' + i + ' xMin')
+    assert.equal(lsb, 0, 'glyph ' + i + ' left side bearing')
+    assert.equal(advance, xMax, 'glyph ' + i + ' advance')
+    checked++
+  }
+  assert.ok(checked > 600, 'the icon glyphs')
+})
+
 test('the watch table CACHED_GLYPHS matches mdi-glyphs.js', () => {
   const OLD = { tv: 'television', bulb: 'lightbulb', dot: 'circle-small' }
   for (const name of Object.keys(CACHED_GLYPHS)) {

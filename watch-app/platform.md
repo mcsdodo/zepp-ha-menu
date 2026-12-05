@@ -18,6 +18,7 @@ Each fact has a source label:
 - Shortcut buttons (read, [T-Rex 3 Pro user manual](https://support.amazfit.com/us/amazfit_t-rex_3_pro/files/user-manual.pdf.pdf)): "You can go to Watch > Settings > Preferences >Shortcut Buttons and select the app to be quickly launched". Triggers: long press SEL, press SEL, long press UP, long press DOWN, double press BACK. The manual does not say if a third-party mini app is in that list. See [spec/SPEC.md](./spec/SPEC.md), "Open questions".
 - Shortcut cards: swipe up on the watch face (read, manual). The device list has no column for shortcut cards. Third-party shortcut cards show on the T-Rex 3 Pro, and their taps work, although the SecondaryWidget column says "NO" (seen on the watch: the card of HA Menu).
 - A watch face cannot call HA itself: the watch face docs describe no fetch and no messaging (summary).
+- The text renderer ignores the left side bearing of a glyph of an app font: it draws the left ink edge at the pen position, but it centers a text by the advance width (seen on the watch: with the MDI metrics, each row icon sat left of the center of its circle by its own left bearing, the garage 7 px, the door 8.5 px). So [tools/make_icon_font.py](./tools/make_icon_font.py) gives each icon glyph x = 0 and an advance of its ink width.
 
 ## Zepp OS mini app parts
 

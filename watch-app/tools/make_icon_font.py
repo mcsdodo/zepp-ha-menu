@@ -21,6 +21,12 @@ the order of the names. The app needs --pua: on the watch, the system emoji font
 glyphs at the MDI code points, and it wins over the font of the app (seen on the watch: the
 garage row showed a handshake emoji, the car row a wine glass).
 
+Each icon glyph starts at x = 0, and its advance width is its ink width (set_ink_metrics).
+The watch draws a glyph with its left ink edge at the pen position: it ignores the left
+side bearing, but it centers the text by the advance width. With the MDI metrics (advance
+512, the icon in the middle), each icon sat left of the center of its circle, by its own
+left bearing (seen on the watch: the garage 7 px, the door 8.5 px).
+
 Needs fontTools. Do not edit the output files by hand: run this script again.
 """
 import json
@@ -44,6 +50,22 @@ APP = os.path.dirname(HERE)
 OUT_TTF = os.path.join(APP, 'app', 'assets', 'default.r', 'fonts', 'mdi.ttf')
 OUT_JS = os.path.join(APP, 'app', 'shared', 'mdi-glyphs.js')
 OUT_LICENSE = os.path.join(HERE, 'MDI-LICENSE.txt')
+
+
+def set_ink_metrics(font):
+    """Move each outline to x = 0 and make its advance width its ink width (see the top)."""
+    glyf, hmtx = font['glyf'], font['hmtx']
+    for name in font.getGlyphOrder():
+        g = glyf[name]
+        if g.isComposite():
+            sys.exit('composite glyph %s: not supported' % name)
+        if g.numberOfContours <= 0:
+            continue
+        g.recalcBounds(glyf)
+        x_min, x_max = g.xMin, g.xMax
+        g.coordinates.translate((-x_min, 0))
+        g.recalcBounds(glyf)
+        hmtx[name] = (x_max - x_min, 0)
 
 
 def main():
@@ -92,6 +114,8 @@ def main():
             font['cmap'].tables.insert(0, bmp)
     else:
         glyphs = {n: by_name[n] for n in names}
+    set_ink_metrics(font)
+
     missing = [n for n in names if (by_name[n] if not pua else glyphs[n]) not in font.getBestCmap()]
     if missing:
         sys.exit('no glyph in the font for: %s' % ', '.join(missing))

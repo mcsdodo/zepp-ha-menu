@@ -83,7 +83,7 @@ ICON = {
 
 
 def mdi_paths():
-    """{MDI name: SVG path} of the app font, in font units (y up)."""
+    """{MDI name: (SVG path, advance width)} of the app font, in font units (y up)."""
     if not os.path.exists(MDI_TTF):
         return {}, 512, 448
     font = TTFont(MDI_TTF)
@@ -92,21 +92,27 @@ def mdi_paths():
     for name, cp in re.findall(r"'([a-z0-9-]+)': 0x([0-9a-f]+)", open(MDI_JS, encoding='utf-8').read()):
         pen = SVGPathPen(glyphs)
         glyphs[cmap[int(cp, 16)]].draw(pen)
-        out[name] = pen.getCommands()
+        gname = cmap[int(cp, 16)]
+        out[name] = (pen.getCommands(), font['hmtx'][gname][0])
     return out, font['head'].unitsPerEm, font['hhea'].ascent
 
 
 MDI, MDI_EM, MDI_ASC = mdi_paths()
 
 
-def row_icon(name, x, y, size, color):
-    """A row icon: the MDI glyph of the app font, as the watch draws it. A name that is
-    not in the font: the old stroke icon (ICON)."""
+def row_icon(name, x, y, size, color, center=True):
+    """A row icon: the MDI glyph of the app font, as the watch draws it, in a box of
+    size x size at x, y. center: in the middle of the box, as a TEXT widget with
+    CENTER_H; else at the left edge of the box. A name that is not in the font: the old
+    stroke icon (ICON)."""
     if name not in MDI:
         return icon(name, x, y, size, color, 2.0 * ROW_K)
+    path, advance = MDI[name]
     k = size / float(MDI_EM)
+    if center:
+        x += (size - advance * k) / 2.0
     return '<path transform="translate(%.1f %.1f) scale(%.4f %.4f)" fill="%s" d="%s"/>' % (
-        x, y + MDI_ASC * k, k, -k, color, MDI[name])
+        x, y + MDI_ASC * k, k, -k, color, path)
 
 
 def esc(s):
@@ -281,7 +287,7 @@ def shortcut_body(s):
         c = TONE[tone]
         out.append('<rect x="%.1f" y="%.1f" width="180" height="95" rx="24" fill="%s"/>' % (
             tx, ty, '#3d1a18' if tone == 'bad' else '#24272b'))
-        out.append(row_icon(t['icon'], tx + 14, ty + 12, 34, c if tone != 'muted' else '#d6d9dc'))
+        out.append(row_icon(t['icon'], tx + 14, ty + 12, 34, c if tone != 'muted' else '#d6d9dc', center=False))
         out.append(text(tx + 56, ty + 36, t.get('sub', ''), 19, c, 500))
         out.append(text(tx + 14, ty + 77, t['name'], 21, '#fff', 600))
     return ''.join(out)
@@ -300,7 +306,7 @@ def card_body(s):
         ty = y0 + 52 + (i // 2) * (th + 12)
         c = TONE[t['tone']]
         out.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%d" rx="18" fill="#22252a"/>' % (tx, ty, tw, th))
-        out.append(row_icon(t['icon'], tx + 14, ty + 14, 24, c if t['tone'] != 'muted' else '#d6d9dc'))
+        out.append(row_icon(t['icon'], tx + 14, ty + 14, 24, c if t['tone'] != 'muted' else '#d6d9dc', center=False))
         out.append(text(tx + 46, ty + 33, t['sub'], 15, c, 500))
         out.append(text(tx + 14, ty + 72, t['name'], 18, '#fff', 600))
     out.append(text(CX, y0 + h + 44, 'Upraviť', 20, '#9aa0a6', 500, 'middle'))
