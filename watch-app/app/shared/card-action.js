@@ -4,9 +4,9 @@
 // injected timers: the page gives the globals, the tests give a fake clock.
 // No @zos imports here.
 //
-//   start()  no confirm: send at once. Confirm: the tile tap was tap 1 of
-//            CARD_TAPS, so the screen opens in the confirm state with 2 taps
-//            left and a CONFIRM_MS ring.
+//   start()  the tile tap was tap 1, so the screen opens in the confirm
+//            state with a CONFIRM_MS ring: 1 tap left (CARD_TAPS, no
+//            confirm) or 2 taps left (CARD_TAPS_CONFIRM).
 //   tap()    a tap on the screen or SELECT. In the confirm state it counts
 //            only CONFIRM_GAP_MS or more after the tap before (the tile tap
 //            for the first one); a tap that counts starts the ring again.
@@ -18,7 +18,7 @@
 //
 // opts:
 //   timers:    { setTimeout, clearTimeout, now }
-//   confirm:   the confirm text, '' for no confirm
+//   confirm:   the confirm text, '' for no confirm (2 taps, not 3)
 //   send()     -> Promise of the CALL answer { ok, item }
 //   onChange() the screen must be drawn again
 //   onExit(why) go back to the card
@@ -27,9 +27,11 @@ import { CONFIRM_MS, CONFIRM_GAP_MS } from './row-actions.js'
 import { CALL_TIMEOUT_MS } from './messages.js'
 import { errorText, TEXTS } from './texts.js'
 
-// The tile tap and 2 taps on the action screen (decided by the operator
-// 2026-12-05; the app needs 2 taps).
-export const CARD_TAPS = 3
+// The card needs one tap more than the app (decided by the operator
+// 2026-12-05): 2 taps with no confirm, 3 with a confirm. The tile tap is
+// tap 1.
+export const CARD_TAPS = 2
+export const CARD_TAPS_CONFIRM = 3
 export const CARD_DONE_MS = 1500
 export const CARD_ERROR_MS = 3000
 
@@ -136,15 +138,11 @@ export function createCardAction(opts) {
   return {
     start() {
       if (dead || phase !== null) return
-      if (opts.confirm) {
-        phase = CARD_PHASES.confirm
-        left = CARD_TAPS - 1
-        lastTap = timers.now()
-        arm()
-        changed()
-      } else {
-        send()
-      }
+      phase = CARD_PHASES.confirm
+      left = (opts.confirm ? CARD_TAPS_CONFIRM : CARD_TAPS) - 1
+      lastTap = timers.now()
+      arm()
+      changed()
     },
 
     tap() {

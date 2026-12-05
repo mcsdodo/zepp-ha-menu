@@ -229,7 +229,8 @@ Page(
         this.anim.count = this.arc(C.accent, countdownOf(v.ringLeft, v.ringTotal))
         this.disc(C.accent, C.ink, row.glyph)
         this.text(0, C.accent, v.text)
-        this.text(1, C.text, row.confirm)
+        // the confirm text, or the item name for an item with no confirm
+        this.text(1, C.text, row.confirm || row.name)
         this.anim.seconds = this.text(2, C.muted, countdownOf(v.ringLeft, v.ringTotal).seconds + ' s')
         return
       }
