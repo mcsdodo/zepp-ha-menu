@@ -13,7 +13,7 @@ import { TEXTS } from '../shared/texts.js'
 // a tile with a call opens the action screen, and that page sends the CALL
 // (shared/card-action.js).
 //
-// Measured on the T-Rex 3 Pro (2026-12-03): w 400, h 264, margin 40,
+// Measured on the T-Rex 3 Pro: w 400, h 264, margin 40,
 // radius 36. x counts from the screen edge (not from the card edge, as the
 // docs say), y from the top of the card. The system draws a grey card; the
 // card fills it with its own color.

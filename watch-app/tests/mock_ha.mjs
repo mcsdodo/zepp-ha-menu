@@ -8,7 +8,7 @@
 // Every request goes into calls[] (method, path, authorization, body).
 // override(path, { status, body, delayMs }) replaces the answer for one path.
 //
-// Run it alone (for the simulator in a later milestone):
+// Run it alone:
 //   node tests/mock_ha.mjs [port] [token]
 
 import http from 'node:http'

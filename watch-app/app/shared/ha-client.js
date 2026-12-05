@@ -71,7 +71,7 @@ const GLOBAL_TIMERS = {
 // timeout: 10000, and it is not verified that the phone uses it. So the
 // client has its own timer for each fetch, and also passes timeout.
 // The simulator fetch honors timeout and rejects at that time, a little
-// before the client timer (found 2026-12-02). A rejection reads as NETWORK,
+// before the client timer (seen in the simulator). A rejection reads as NETWORK,
 // so a slow service POST came back as "HA nedostupný". HA can still run a
 // service after a timeout, so the service POST gives the fetch
 // SERVICE_FETCH_EXTRA_MS more: the client timer ends first and gives TIMEOUT.

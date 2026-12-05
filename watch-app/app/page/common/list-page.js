@@ -32,8 +32,7 @@ const ANIM_MS = 100
 // The age under the title and the Bluetooth state are checked this often.
 const CLOCK_MS = 5000
 
-// No buzz: the app does not vibrate (SPEC.md, "States and errors", decided by
-// the operator 2026-12-02).
+// No buzz: the app does not vibrate (SPEC.md, "States and errors").
 
 export const GROUP_PAGE = 'page/group/index.page'
 
@@ -187,7 +186,7 @@ export function listPage({ home }) {
           getCount: () => (this.view ? this.view.rowCount() : 0),
           onFocus: (i) => {
             this.focusPath = ''
-            // A key move of the ring cancels a confirm (screens.json "confirm").
+            // A key move of the ring cancels a confirm (app/README.md, "Keys").
             this.actions.cancelConfirm()
             this.view.focus(i)
             this.actions.setScroll(this.view.scrollY())
@@ -220,7 +219,7 @@ export function listPage({ home }) {
       this.life.dead = true
       // No answer and no timer of this page acts on the screen after this
       // point (only the item of a CALL that was sending goes to onResult)
-      // (research.md: AmazHA 0.12.5, blank or doubled home screen).
+      // (platform.md, "Zepp OS problems that AmazHA fixed": 0.12.5).
       if (this.actions) this.actions.destroy()
       if (this.reader) this.reader.destroy()
       this.stopTicker()
@@ -290,8 +289,10 @@ export function listPage({ home }) {
     },
 
     // Nobody sees the logs during development, so an error in the page code
-    // goes to the screen (research.md: AmazHA 0.12.7, "A screen that fails to
-    // open now says so, instead of going black"). With no view, a plain text.
+    // goes to the screen ("A screen that fails to open now says so, instead
+    // of going black", 0.12.7 in
+    // platform.md, "Zepp OS problems that AmazHA fixed").
+    // With no view, a plain text.
     showError(e) {
       logger.log('page error: ' + messageOf(e))
       this.pageError = TEXTS.error + ': ' + messageOf(e)

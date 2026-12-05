@@ -18,7 +18,7 @@ The script writes (SPEC.md, "Row icons"):
 
 MDI puts its icons at U+F0001 and up, above U+FFFF. --pua moves them to U+E000 and up, in
 the order of the names. The app needs --pua: on the watch, the system emoji font has its own
-glyphs at the MDI code points, and it wins over the font of the app (found 2026-12-02: the
+glyphs at the MDI code points, and it wins over the font of the app (seen on the watch: the
 garage row showed a handshake emoji, the car row a wine glass).
 
 Needs fontTools. Do not edit the output files by hand: run this script again.

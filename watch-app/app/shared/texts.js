@@ -13,26 +13,26 @@ export const TEXTS = {
   tapHintConfirm: 'ťukni 2x', // spec
   toggleOn: 'zapnuté', // spec (screen "Group")
   toggleOff: 'vypnuté', // spec (screen "Group")
-  unavailable: 'nedostupné', // new in M2: HA state "unavailable"
+  unavailable: 'nedostupné', // HA state "unavailable"
   tapAgain: 'Ťukni znova', // spec (screen "Confirm")
   tapMore: 'Ťukni ešte ', // spec (screen "Card action, confirm"): "Ťukni ešte 2x"
   sending: 'posielam...', // spec (screen "Result")
   done: 'hotovo', // spec (screen "Result")
   unchanged: 'nezmenené', // spec (screen "Group")
-  badItem: 'Chybná položka', // new in M3: CALL for an item with no valid action
-  menuChanged: 'Menu sa zmenilo', // new: CALL with an old menu revision (STALE_MENU)
+  badItem: 'Chybná položka', // CALL for an item with no valid action
+  menuChanged: 'Menu sa zmenilo', // CALL with an old menu revision (STALE_MENU)
   groupCount: ' z ', // spec: "N z M zapnuté"
   noAddress: 'Chýba adresa HA',
   badMenu: 'Chybné menu',
   emptyMenu: 'Menu je prázdne',
   error: 'Chyba',
-  appName: 'HA Menu', // new in M4: the title before the first menu
-  ageNow: 'pred chvíľou', // new in M4: an age under 1 min
+  appName: 'HA Menu', // the title before the first menu
+  ageNow: 'pred chvíľou', // an age under 1 min
   agePrefix: 'pred ', // spec: "pred 12 min"
   cardEmpty: 'Zatiaľ bez údajov', // spec (screen "Shortcut card, no data")
   cardEmptyHint: 'Ťukni a otvor HA Menu', // spec (the same screen)
   cardMore: 'Ďalšie', // spec (screen "Shortcut card"): the tile that opens the app
-  testRunning: 'Testujem...', // new in M4: Settings App, Test
+  testRunning: 'Testujem...', // Settings App, Test
   testOk: 'OK, ' // spec: "OK, N položiek"
 }
 

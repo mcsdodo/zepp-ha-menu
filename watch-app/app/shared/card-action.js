@@ -27,9 +27,8 @@ import { CONFIRM_MS, CONFIRM_GAP_MS } from './row-actions.js'
 import { CALL_TIMEOUT_MS } from './messages.js'
 import { errorText, TEXTS } from './texts.js'
 
-// The card needs one tap more than the app (decided by the operator
-// 2026-12-05): 2 taps with no confirm, 3 with a confirm. The tile tap is
-// tap 1.
+// The card needs one tap more than the app (SPEC.md, "Shortcut card"):
+// 2 taps with no confirm, 3 with a confirm. The tile tap is tap 1.
 export const CARD_TAPS = 2
 export const CARD_TAPS_CONFIRM = 3
 export const CARD_DONE_MS = 1500

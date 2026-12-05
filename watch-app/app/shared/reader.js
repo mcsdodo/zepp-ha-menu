@@ -3,7 +3,7 @@
 //
 // Why its own timers: zml 0.0.38 does not reject a waiting request when
 // Bluetooth goes away (its loop runs Object.entries over a Map, which gives
-// nothing, then clears the handlers; research-messaging.md, section 4). The
+// nothing, then clears the handlers; platform.md, "zml messaging"). The
 // request then rejects only at its zml timeout. So:
 //   - after reasonMs with no answer, onSlow() runs (the screen shows the
 //     reason), but the read still waits for its answer;

@@ -4,7 +4,7 @@
 //   node ha-app/tests/sim_mock.mjs [port] [token]
 //
 // The Side Service of the simulator cannot reach the Windows PC at
-// 127.0.0.1 (found 2026-12-02: its fetch hangs, so MENU gets no answer and
+// 127.0.0.1 (seen in the simulator: its fetch hangs, so MENU gets no answer and
 // the watch shows "Bez odpovede" or "Telefón nedostupný"). So listen on the
 // LAN address of the VM:
 //   HOST=0.0.0.0 node ha-app/tests/sim_mock.mjs 8123

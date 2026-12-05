@@ -62,7 +62,7 @@ export function menuRev(data) {
 
 // raw: the menu.json text or the parsed object.
 // Returns { title, items: [node], rev }. Each node keeps the original item
-// in raw, so later milestones can read entity, content and tap_action.
+// in raw, so other code can read entity, content and tap_action.
 export function parseMenu(raw) {
   let data = raw
   if (typeof raw === 'string') {

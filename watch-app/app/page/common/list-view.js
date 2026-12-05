@@ -65,7 +65,8 @@ function passTouch(w) {
 }
 
 // The last resort when the view cannot be made: a red text in the middle of
-// the screen, so the screen is not black (research.md: AmazHA 0.12.7).
+// the screen, so the screen is not black (0.12.7 in
+// platform.md, "Zepp OS problems that AmazHA fixed").
 export function showFatal(text) {
   try {
     hmUI.createWidget(hmUI.widget.TEXT, {

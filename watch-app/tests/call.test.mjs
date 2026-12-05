@@ -132,7 +132,7 @@ test('CALL toggle: light.toggle with entity_id, then the new state', async () =>
   assert.deepEqual(ans, { ok: true, item: { state: 'on', on: true } })
 })
 
-// Found on the watch 2026-12-02: HA answers the service POST before the light
+// Seen on the watch: HA answers the service POST before the light
 // reports its new state, so the first read had the old state ("nezmenené").
 test('CALL toggle with on: the light reports late; reads again until the state changes', async () => {
   serviceAnswer = (domain, service, data) => {

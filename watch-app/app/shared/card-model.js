@@ -10,7 +10,7 @@
 //          'open' (a group), 'none' (a tap opens the app on the item) or
 //          'home' (the tile "Ďalšie": a tap opens the home screen)
 // The tiles: the first CARD_ITEMS items of the menu, then the tile "Ďalšie"
-// (decided by the operator 2026-12-05).
+// (SPEC.md, "Shortcut card").
 
 import { rowFor, ROW_KINDS } from './list-model.js'
 import { ageText, TEXTS } from './texts.js'

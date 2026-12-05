@@ -58,8 +58,8 @@ export const METHODS = {
 //   shows "Bez odpovede" (if the transfer stays under CALL_TRANSFER_MS).
 //   The service POST itself has SERVICE_FETCH_MS. HA can run the service
 //   and answer later than 8 s: the watch then shows "Bez odpovede" for a
-//   call that HA did. SPEC.md accepts that ("The state is read again at the
-//   next refresh").
+//   call that HA did. SPEC.md, "States and errors", accepts that: "HA can
+//   still do the call after this".
 //   The state read after the service POST ends CALL_ANSWER_MARGIN_MS before
 //   the 8 s, counted from the time the request came, so the answer can
 //   still reach the watch in time. If no time is left, the answer has no item.
@@ -84,8 +84,8 @@ export const CALL_SEND_LIMIT_MS = CALL_TIMEOUT_MS - ZML_SHAKE_MS - CALL_TRANSFER
 // CALL_TIMEOUT_MS (counted from the time the request came).
 export const CALL_ANSWER_MARGIN_MS = 1500
 // Side Service, a toggle with CALL params.on: HA answers the service POST
-// before a light reports its new state (found on the watch 2026-12-02: the
-// row showed "nezmenené", the light was on). So the state is read again
+// before a light reports its new state (seen on the watch: the row showed
+// "nezmenené", the light was on). So the state is read again
 // every TOGGLE_POLL_MS until it is not params.on, for at most
 // TOGGLE_SETTLE_MS after the POST (and never after the read end above).
 export const TOGGLE_POLL_MS = 500

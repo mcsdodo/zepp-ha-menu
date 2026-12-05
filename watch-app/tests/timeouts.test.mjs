@@ -214,7 +214,7 @@ test('the client with no fake timers still works (global setTimeout)', async () 
   assert.equal(menu.items.length, 5)
 })
 
-// Found in the simulator 2026-12-02: the Side Service fetch honors its
+// Seen in the simulator: the Side Service fetch honors its
 // timeout field and rejects at that time. A slow service POST then came
 // back as NETWORK ("HA nedostupný"), and the row did not wait for a new
 // state. HA can still run a service after a timeout, so it must be TIMEOUT.

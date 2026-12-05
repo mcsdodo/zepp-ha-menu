@@ -4,13 +4,13 @@
 
 Default OUT_FILE: ha-app/app/assets/default.r/icon.png (248 x 248, RGBA).
 
-The operator chose the icon on 2026-12-02 ("use the Home Assistant icon, as
-AmazHA uses"). AmazHA (https://amazha.app/favicon.svg) shows a white glyph on
+The operator chose the icon ("use the Home Assistant icon, as AmazHA
+uses"; SPEC.md, "Goal"). AmazHA (https://amazha.app/favicon.svg) shows a white glyph on
 a circle of #18bcf2, the Home Assistant brand blue. Its file shows no license,
 so this script does not copy it. The glyph is "home-assistant" of Material
 Design Icons:
 https://raw.githubusercontent.com/Templarian/MaterialDesign/master/svg/home-assistant.svg
-(Pictogrammers Free License, downloaded 2026-12-02).
+(Pictogrammers Free License).
 
 Only Pillow is needed. The script draws the path at 8 times the size with the
 even-odd rule, then scales down. The arc helper comes from make_icons.py.

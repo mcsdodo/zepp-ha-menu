@@ -3,8 +3,8 @@
 // show "OK, N položiek" or the error.
 //
 // The Settings App cannot talk to the watch or run the test itself in a
-// known way, so it goes through settingsStorage (research-messaging.md,
-// section 3):
+// known way, so it goes through settingsStorage
+// (platform.md, "The Settings App and settingsStorage"):
 //   1. The Settings App writes a new id to SETTINGS_KEYS.testRequest.
 //   2. The Side Service sees the change (onSettingsChange), runs the test
 //      and writes SETTINGS_KEYS.testResult: JSON { id, ok, text }.

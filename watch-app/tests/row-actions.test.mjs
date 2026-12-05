@@ -585,9 +585,9 @@ test('BLOCKED_ANSWER (a strip took the CALL error): no error row, the state show
 })
 
 // SPEC.md "States and errors": after "Bez odpovede" HA can still do the
-// call, so the row sends nothing for NO_ANSWER_HOLD_MS (10 s). Changed
-// 2026-12-02 from "until a new state comes": in the simulator the state read
-// came 0.2 s later, while the first call still ran (TV has no state).
+// call, so the row sends nothing for NO_ANSWER_HOLD_MS (10 s). The hold is a
+// time, not "until a new state comes": in the simulator the state read came
+// 0.2 s later, while the first call still ran (TV has no state).
 function setupNoAnswer() {
   const s = setup()
   s.waits = []
@@ -624,7 +624,7 @@ test('no answer in 8 s: the row sends nothing for 10 s, and asks for a read', as
   assert.equal(sent.length, 2)
 })
 
-// Found in the simulator 2026-12-02: the read after the timeout answered in
+// Seen in the simulator: the read after the timeout answered in
 // 0.2 s and cleared the row, so "Bez odpovede" showed only for a moment.
 test('no answer: a refresh in the 10 s keeps the text and the hold', async () => {
   const { timers, sent, actions } = setupNoAnswer()

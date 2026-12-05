@@ -42,8 +42,8 @@ export const LOADING = { cx: 240, cy: 240, r: 34, lineWidth: 7, span: 110, track
 export const DIM_ALPHA = 148
 
 // Rows, in container coordinates. spec_page.py row(): the sizes of the
-// first design times ROW_K = 1.2, rounded (decided by the operator
-// 2026-12-02): x = 40, w = 400 (the round screen has no room for 1.2 x 376),
+// first design times ROW_K = 1.2, rounded (SPEC.md, "Row size"):
+// x = 40, w = 400 (the round screen has no room for 1.2 x 376),
 // h = 94, a new row each 106 px. The first row starts 8 px below the
 // container top (screen y 98).
 export const ROW = { x: 40, w: 400, h: 94, pitch: 106, top: 8, radius: 29 }

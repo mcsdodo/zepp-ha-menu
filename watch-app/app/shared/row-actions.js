@@ -2,7 +2,8 @@
 // "confirm", "done", "error" and "group"). Pure logic with injected timers:
 // the page gives the globals, the tests give a fake clock.
 //
-// A tap (touch) or SELECT (key) on a row:
+// A tap (touch) or SELECT (key) on a row (each buzz below goes to the
+// optional buzz(); the page gives none, because the app does not vibrate):
 //   - always buzzes ('tap'), except a touch that comes just after a drag of
 //     the list (see DRAG_TAP_GUARD_MS)
 //   - cancels the confirm of another row
@@ -19,15 +20,14 @@
 //     'unchanged' with a long buzz. 'error' and 'unchanged' stay until the
 //     next refresh (clearResults) or the next tap on the row.
 //   - no answer (CALL_TIMEOUT_MS, the zml timeout code 4, or a TIMEOUT of
-//     the Side Service): HA can still do the call. The row sends nothing
-//     until a new state comes, and onNoAnswer asks the page to read the
-//     states at once (SPEC.md "States and errors", decided 2026-12-02: a
-//     second call can cancel the first on a toggle). For NO_ANSWER_HOLD_MS
-//     a tap on it buzzes and returns 'waiting', and a refresh does not
-//     clear it. Then "Bez odpovede" stays until the next refresh or tap, as
-//     other errors do. (Changed 2026-12-02 from "until a new state comes":
-//     in the simulator the read answered in 0.2 s, while the first call
-//     still ran; TV and the door have no state to show that a call ran.)
+//     the Side Service): HA can still do the call, and a second call can
+//     cancel the first on a toggle (SPEC.md, "States and errors"). So for
+//     NO_ANSWER_HOLD_MS the row sends nothing: a tap on it buzzes and
+//     returns 'waiting', and a refresh does not clear it. onNoAnswer asks
+//     the page to read the states at once. Then "Bez odpovede" stays until
+//     the next refresh or tap, as other errors do. The hold is a time, not
+//     "until a new state comes": the state read can answer while the first
+//     call still runs, and TV and the door have no state.
 // Rows work in parallel: each row has its own call. A row that is sending
 // ignores a new tap (no second call).
 //
@@ -37,12 +37,13 @@
 // the strip tells the reason.
 //
 // After destroy() no callback runs: answers and timers of a destroyed page
-// are ignored (research.md: AmazHA 0.12.5, blank or doubled home screen).
+// are ignored (platform.md, "Zepp OS problems that AmazHA fixed": 0.12.5).
 // The one exception: a good answer of a call that was still sending at
 // destroy() gives its item to onResult, so the new state is not lost when
-// the operator goes back at once (research.md: AmazHA 0.12.5, "Running a
-// scene or script and going straight back"). onResult must not touch the
-// widgets of the page.
+// the operator goes back at once ("Running a scene or script and going
+// straight back", 0.12.5 in
+// platform.md, "Zepp OS problems that AmazHA fixed").
+// onResult must not touch the widgets of the page.
 
 import { CALL_TIMEOUT_MS } from './messages.js'
 import { TEXTS, errorText } from './texts.js'
@@ -63,7 +64,7 @@ export const DRAG_TAP_GUARD_MS = 300
 // The answer of send() for a CALL error that raised a strip.
 export const BLOCKED_ANSWER = { ok: false, blocked: true }
 
-// zml MessageError code 4 (REQUEST_TIME_OUT), research-messaging.md.
+// zml MessageError code 4 (REQUEST_TIME_OUT), platform.md, "zml messaging".
 const ZML_REQUEST_TIME_OUT = 4
 
 // True for an error after which HA can still do the call.

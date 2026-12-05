@@ -41,7 +41,7 @@ test('parse accepts an object as well as text', () => {
   assert.deepEqual(parseMenu(JSON.parse(fixtureText)), parseMenu(fixtureText))
 })
 
-test('raw keeps the original fields for later milestones', () => {
+test('raw keeps the original fields of each item', () => {
   const menu = parseMenu(fixtureText)
   assert.equal(menu.items[2].raw.tap_action.service, 'script.open_front_door')
   assert.equal(menu.items[2].raw.tap_action.confirm, 'Open the front door?')
