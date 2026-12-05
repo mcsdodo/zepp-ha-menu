@@ -33,13 +33,13 @@
       "scroll": 2,
       "rows": [
         {"icon": "car", "name": "Auto", "sub": "zamknuté", "tone": "ok", "lead": "lock"},
-        {"icon": "door", "name": "Ťukni ešte 2x", "sub": "Open the front door?", "tone": "plain", "style": "confirm", "right": "ring"},
+        {"icon": "door", "name": "Ťukni znova", "sub": "Open the front door?", "tone": "plain", "style": "confirm", "right": "ring"},
         {"icon": "television", "name": "TV", "sub": "ťukni", "tone": "muted"},
         {"icon": "lightbulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
       ],
       "text": [
-        "For an item with `confirm`: 3 taps. The first tap does not send the call. The row fills with the accent color, shows \"Ťukni ešte 2x\" and the `confirm` text, and a ring counts down 3 s. The second tap changes the text to \"Ťukni ešte 1x\" and starts the 3 s again. The third tap sends the call.",
-        "The second and the third tap each count only 0.6 s or more after the tap before. An earlier tap is ignored, and the confirm stays. A tap on another row, a scroll or the end of the 3 s cancels it with no call.",
+        "For an item with `confirm`. The first tap does not send the call. The row fills with the accent color, shows \"Ťukni znova\" and the `confirm` text, and a ring counts down 3 s. The second tap counts only 0.6 s or more after the first.",
+        "A second tap on the same row in the 3 s sends the call. A tap on another row, a scroll or the end of the 3 s cancels it with no call.",
         "No dialog: the confirm stays in the row, under the finger."
       ]
     },
