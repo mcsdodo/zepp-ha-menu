@@ -352,6 +352,36 @@ test('no Bluetooth: the phone strip and no request', async () => {
   await open('page/home/index.page.js')
   assert.equal(z().requests.length, 0)
   assert.ok(has('Phone unreachable'))
+  assert.ok(!has('The menu is empty'))
+  assert.ok(has('HA Menu'), 'the app name as the title')
+})
+
+test('first start with no cache and HA unreachable: the strip, not "The menu is empty"', async () => {
+  const { TEST_TOKEN } = await import('./fixtures/answers.mjs')
+  world({ settings: { haUrl: 'http://192.0.2.1:8123', token: TEST_TOKEN } })
+  await open('page/home/index.page.js')
+  await wait(50)
+  assert.equal(z().requests[0].method, 'MENU')
+  assert.ok(has('HA unreachable'), JSON.stringify(texts()))
+  assert.ok(!has('The menu is empty'))
+})
+
+test('the card opens the app on an item that is not drawn: the ring goes to the first row', async () => {
+  await open('page/home/index.page.js')
+  leave()
+  const raw = JSON.parse(z().storage.get('ha-menu.cache'))
+  const win = raw.menu.items.find((i) => i.id === 'dkitch').items.find((i) => i.id === 'dwin01')
+  for (const k of Object.keys(win)) if (!['id', 'type', 'name', 'arev'].includes(k)) delete win[k]
+  Object.assign(win, { visible: false, icon: 'window-shutter' })
+  z().storage.set('ha-menu.cache', JSON.stringify(raw))
+  newSession()
+  // no Bluetooth: the cached screen stays (no answer draws the window again)
+  z().connected = false
+  await open('page/group/index.page.js', { id: 'dkitch', focus: 'dwin01' })
+  assert.ok(!has('Close the window'))
+  const ring = live().find((w) => w.type === 'STROKE_RECT' && w.props.color === 0xff9933)
+  assert.ok(ring, 'a ring')
+  assert.equal(ring.props.y, 8, 'the ring is on the first row')
 })
 
 test('the card action screen: no Bluetooth gives "Phone unreachable" and Retry; Retry sends the same request_id', async () => {

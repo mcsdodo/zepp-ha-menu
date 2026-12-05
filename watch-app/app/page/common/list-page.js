@@ -237,13 +237,25 @@ export function listPage({ home }) {
       const chips = this.ctl.chips()
       this.view.setHead(head, now, head.spinner ? [] : chips, measure)
       this.anim = head.animating || head.spinner || !!noticeText
-      const screen = head.spinner ? null : this.ctl.screen()
-      if (head.spinner || !screen) {
+      if (!session().menu) {
+        // No menu yet (first start, no cache): the spinner, or the reason in
+        // the strip (screens.json "loading").
         this.screen = null
-        this.view.setTitle(head.spinner ? t('appName') : '')
+        this.view.setTitle(t('appName'))
         this.view.setScreen(null)
-        this.view.setStatus(head.spinner ? '' : this.groupId ? t('badItem') : t('emptyMenu'))
+        this.view.setStatus('')
         this.view.setLoading(head.spinner, now)
+        this.syncTicker()
+        return
+      }
+      const screen = this.ctl.screen()
+      if (!screen) {
+        // A group id that the menu does not have.
+        this.screen = null
+        this.view.setTitle('')
+        this.view.setScreen(null)
+        this.view.setStatus(t('badItem'))
+        this.view.setLoading(false)
         this.syncTicker()
         return
       }
@@ -267,7 +279,10 @@ export function listPage({ home }) {
         // its item, else it goes away.
         this.nav.setIndex(-1)
         const want = this.focusId || ringId
-        const i = want ? screen.rows.findIndex((r) => r.id === want) : -1
+        let i = want ? screen.rows.findIndex((r) => r.id === want) : -1
+        // The item of the card is not drawn (visible: false): the ring goes
+        // to the first row (DESIGN.md 8.7).
+        if (i === -1 && this.focusId && screen.rows.length) i = 0
         if (i !== -1) {
           this.nav.setIndex(i)
           this.view.focus(i)
