@@ -1,6 +1,6 @@
 # Development harness of HA Menu
 
-The tools to build, test and review HA Menu (the `ha_menu` integration, its panel, and the watch app in [../watch-app/](../watch-app/)) on this machine, with no live HA. The full loop is the skill `developing-ha-menu` (`.claude/skills/developing-ha-menu/SKILL.md`).
+The tools to build, test and review HA Menu (the `ha_menu` integration, its panel, and the watch app in [../watch-app/](../watch-app/)) on this machine, with no live HA. The full loop is the skill [developing-ha-menu](../.claude/skills/developing-ha-menu/SKILL.md).
 
 Only code is here. The state goes to `$HA_MENU_DEV`, default `~/.cache/zepp-ha-menu/`: the venv, the test HA config and data, the tokens, the logs and the screenshots.
 

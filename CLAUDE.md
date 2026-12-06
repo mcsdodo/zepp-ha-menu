@@ -33,7 +33,7 @@ Format rules of a board (the canvas reads them, and a break fails with no error)
 # Rules
 
 - Never test against a live Home Assistant. Use the test HA of [dev/](./dev/README.md) or the mocks of the tests. An action on a real HA can open a door or move a garage.
-- A change that the user sees, or a change of what the app does (a screen, a row, a tap, a setting), goes on the spec page as a proposal first. Wait for the approval, then build. The skill `reviewing-ha-app-changes` has the steps.
+- A change that the user sees, or a change of what the app does (a screen, a row, a tap, a setting), goes on the spec page as a proposal first. Wait for the approval, then build. The skill [reviewing-ha-app-changes](./.claude/skills/reviewing-ha-app-changes/SKILL.md) has the steps.
 - HACS reads an integration only from `custom_components/<domain>/` at the root of a public GitHub repository, with `hacs.json` at the root. Keep this layout.
 - The watch sends only the id of an item. The integration takes the action and its data from the stored menu ([watch-app/spec/SPEC.md](./watch-app/spec/SPEC.md), "The watch sends no service names").
 - An `action` item sends only `tap.target`. Its `entity` gives the state line, not the target ([DESIGN.md](./DESIGN.md) 6.4, `resolve` in [actions.py](./custom_components/ha_menu/actions.py)). An entity service (for example `lock.unlock`, `button.press`) with no `tap.target` fails: HA 2026.11 refuses it with "at least one of ['entity_id', 'device_id', 'area_id', 'floor_id', 'label_id'] is required". The watch shows "action failed", the diagnostics count `call:action_failed`, and the HA log has no line, because `_execute` does not log a `vol.Invalid`. A GarminHomeAssistant `menu.json` puts the entity only in `entity`, so an item copied from it needs a `target`.
@@ -42,4 +42,4 @@ Format rules of a board (the canvas reads them, and a break fails with no error)
 
 # Development harness
 
-The harness is in [dev/](./dev/README.md): [dev/setup.sh](./dev/setup.sh) builds the test environment from zero, and [dev/e2e/all.sh](./dev/e2e/all.sh) runs the end-to-end test on the local test HA. The loop (proposal, tests, end to end) is the skill `developing-ha-menu`.
+The harness is in [dev/](./dev/README.md): [dev/setup.sh](./dev/setup.sh) builds the test environment from zero, and [dev/e2e/all.sh](./dev/e2e/all.sh) runs the end-to-end test on the local test HA. The loop (proposal, tests, end to end) is the skill [developing-ha-menu](./.claude/skills/developing-ha-menu/SKILL.md).

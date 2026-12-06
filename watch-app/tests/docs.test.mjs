@@ -13,6 +13,8 @@ const SPEC = join(APP, 'spec', 'SPEC.md')
 const PLATFORM = join(APP, 'platform.md')
 
 const DOCS = [
+  '.claude/skills/reviewing-ha-app-changes/SKILL.md',
+  '.claude/skills/developing-ha-menu/SKILL.md',
   'watch-app/CLAUDE.md',
   'watch-app/README.md',
   'watch-app/platform.md',

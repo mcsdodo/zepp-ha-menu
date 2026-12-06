@@ -19,6 +19,6 @@ A Zepp OS mini app (`appType: app`). It shows a Home Assistant menu and sends it
 
 ## Common jobs
 
-- **Change the spec** (a screen, a row, a text, a key, a setting): use the skill `reviewing-ha-app-changes`. The page steps are in [CLAUDE.md](./CLAUDE.md).
+- **Change the spec** (a screen, a row, a text, a key, a setting): use the skill [reviewing-ha-app-changes](../.claude/skills/reviewing-ha-app-changes/SKILL.md). The page steps are in [CLAUDE.md](./CLAUDE.md).
 - **Build, test, simulator**: [app/README.md](./app/README.md).
 - **Install on the watch**: `npx zeus preview` in [app/](./app/) (a QR code for the Zepp App in developer mode), or the Developer Bridge.
