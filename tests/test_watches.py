@@ -6,7 +6,7 @@ import json
 from typing import Any
 from unittest.mock import patch
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from pytest_homeassistant.common import MockConfigEntry, MockUser
 
@@ -88,7 +88,14 @@ async def test_no_ip_no_token_stored(
 
 async def test_watch_event_at_most_each_10_s(hass: HomeAssistant, runtime: HaMenuRuntime) -> None:
     keys: list[str] = []
-    async_dispatcher_connect(hass, SIGNAL_WATCH, keys.append)
+
+    # A callback runs in the event loop, in order. A plain function (keys.append)
+    # runs in the executor, so the order of the events can change.
+    @callback
+    def got(key: str) -> None:
+        keys.append(key)
+
+    async_dispatcher_connect(hass, SIGNAL_WATCH, got)
     now = [100.0]
     with patch("custom_components.ha_menu.clock.monotonic", side_effect=lambda: now[0]):
         runtime.watches.async_record("u1", GOOD, view="info")
