@@ -93,6 +93,8 @@ export function pickFile(host, onFile) {
     input.remove()
     if (f) onFile(f)
   })
+  // A cancelled file dialog fires cancel, not change.
+  input.addEventListener('cancel', () => input.remove())
   host.appendChild(input)
   input.click()
 }
