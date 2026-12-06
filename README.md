@@ -8,7 +8,7 @@ A Home Assistant menu on your Amazfit T-Rex 3 Pro (48mm) watch. You make and edi
 <!-- ha-marketplace:exclude-end -->
 [![Home Assistant 2026.11 or newer](https://img.shields.io/badge/Home%20Assistant-2026.11%2B-41bdf5.svg)](https://github.com/mcsdodo/zepp-ha-menu/blob/main/docs/02-requirements.md)
 
-![The HA Menu page in Home Assistant: the item list, the editor of the item Front door, and the live preview of the watch.](https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/panel-menu-tab.png)
+![The HA Menu page in Home Assistant, with the item list, the editor of the item Front door and the live preview of the watch. Beside it, the real watch shows the group Kitchen: Ceiling on, Coffee maker off, Close the window.](https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/hero.png)
 
 ![The home screen of the watch in demo mode: the chips, and the rows Garage "closed", Front door "locked" and Goodnight.](https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-demo.png) ![The shortcut card of the watch in demo mode: the tiles Garage, Front door, Goodnight and More.](https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-card-demo.png)
 

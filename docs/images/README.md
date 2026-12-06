@@ -45,6 +45,12 @@ These pictures come from the real watch in demo mode, with the watch language En
 
 `watch-demo.png` stands in for `watch-home.png` until a picture without the demo line is taken.
 
+## Other pictures
+
+| File | What it shows | How it is made |
+|---|---|---|
+| `hero.png` | The Menu tab of the panel and the watch with the group Kitchen, side by side (README front page) | [dev/docs/make_hero.py](../../dev/docs/make_hero.py), from `panel-menu-tab.png` and `watch-group.png` |
+
 ## Watch and phone pictures to take
 
 These pictures need a person at the Zepp OS Simulator or at the watch, with the watch language English. The manual does not show them yet. Use the fake HA [sim_mock.mjs](../../watch-app/tests/sim_mock.mjs) (the same sample home), or the demo mode. Never use a real HA. Each picture is a 480 x 480 PNG of the watch screen. The file name is `watch-<screen id>.png`, with the screen id of [watch-app/spec/screens.json](../../watch-app/spec/screens.json).
@@ -71,6 +77,5 @@ These pictures need a person at the Zepp OS Simulator or at the watch, with the 
 | `watch-card-old.png` | The grey tiles with their age | Wait 10 min with the app closed. |
 | `watch-card-empty.png` | The card with no data | A new install, before the app opens. |
 | `phone-settings.png` | The Settings App in the Zepp App | Use the demo, or the address of `sim_mock.mjs` and its test token. Check that no real address or token shows. |
-| `hero.png` | The Menu tab and one watch picture side by side | Make it from `panel-menu-tab.png` and `watch-home.png`. |
 
 The Zepp store needs 360 x 360 PNG copies of the watch pictures. Keep the store copies outside the repository.
