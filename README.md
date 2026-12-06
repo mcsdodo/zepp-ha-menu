@@ -10,6 +10,8 @@ A Home Assistant menu on your Amazfit T-Rex 3 Pro (48mm) watch. You make and edi
 
 ![The HA Menu page in Home Assistant: the item list, the editor of the item Front door, and the live preview of the watch.](https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/panel-menu-tab.png)
 
+![The home screen of the watch in demo mode: the chips, and the rows Garage "closed", Front door "locked" and Goodnight.](https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-demo.png) ![The shortcut card of the watch in demo mode: the tiles Garage, Front door, Goodnight and More.](https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-card-demo.png)
+
 HA Menu has two parts:
 
 - **The integration** `ha_menu`: a Home Assistant custom integration. It keeps the menu inside HA and adds the page "HA Menu" to the HA sidebar to edit it. It renders the states and runs the actions.

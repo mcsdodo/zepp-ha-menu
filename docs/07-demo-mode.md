@@ -20,6 +20,10 @@ The demo never starts by itself.
 
 An action changes the demo state and answers after 0.6 s. Each screen shows the line "Demo: nothing is sent". The card shows "Demo".
 
+![The home screen in demo mode: the title "Demo home", the line "Demo: nothing is sent", the chips "2 on" and "armed_away", and the rows Garage, Front door and Goodnight.](./images/watch-demo.png)
+
+![The shortcut card in demo mode: the mark "Demo" in the title line, and the tiles Garage, Front door, Goodnight and More.](./images/watch-card-demo.png)
+
 ## End the demo
 
 - Turn **Demo mode** off in the Settings App, or
