@@ -690,7 +690,8 @@ def ref_commit(ref):
         return r.stdout.strip()
     if ref == TAG:
         sys.exit('spec_page.py: the tag %s does not exist. It is local and is not on GitHub. Make it at the commit '
-                 'of the last approved spec: git tag -a %s -m "approved YYYY-MM-DD: <change>" <commit>. '
+                 'of the latest release (the public main at the last release): '
+                 'git tag -a %s -m "approved: the spec of release vX.Y.Z" "vX.Y.Z^{commit}". '
                  'Or run without --compare.' % (TAG, TAG))
     sys.exit('spec_page.py: --compare %s: no such commit, tag or branch in this repository.' % ref)
 

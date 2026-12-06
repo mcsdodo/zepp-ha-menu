@@ -11,7 +11,7 @@ Run all commands from the repository root. The state folder is `$HA_MENU_DEV` (d
 
 ## The loop
 
-1. **Proposal first.** If the maintainer sees the change or a behavior changes, update DESIGN.md and SPEC.md, and show the spec page with `--compare ha-app-approved` (skill [reviewing-ha-app-changes](../reviewing-ha-app-changes/SKILL.md)). The tag is local, so a fresh clone does not have it: that skill says how to make it. A request that names the change and says "build it" approves that change, not your own choices: list them.
+1. **Proposal first.** If the maintainer sees the change or a behavior changes, update DESIGN.md and SPEC.md, and show the spec page with `--compare ha-app-approved` (skill [reviewing-ha-app-changes](../reviewing-ha-app-changes/SKILL.md)). The tag is local, so a fresh clone does not have it: tag the commit of the latest release (the public `main` at the last release) as `ha-app-approved`. That skill has the command. A request that names the change and says "build it" approves that change, not your own choices: list them.
 2. **Environment.** Run `dev/setup.sh`. It is idempotent. The test HA is on `127.0.0.1:8123`, and its state is in `$HA_MENU_DEV`. Start and stop it with `dev/hass.sh start|stop|status`.
 3. **Build with tests.** Run the 4 suites of [dev/README.md](../../../dev/README.md), "Test commands". All must pass before a commit. Commit by path.
 4. **End to end.** Run `dev/e2e/all.sh`. It needs the test HA running.
