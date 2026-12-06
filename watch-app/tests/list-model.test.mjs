@@ -109,7 +109,7 @@ test('applyStates: chips, card title and phone; skip; the input is not changed',
   s.records.m2x1bb = { state: '', raw: 'unlocked', color: 'bad', mark: '', icon: 'door', on: false }
   const m = applyStates(m0, s, ['m2x1bb'])
   assert.equal(m.chips[0].text, '1 on')
-  assert.deepEqual(m.card, { tiles: ['k3f9aa', 'm2x1bb', 'q8w2cc'], title: 'Alarm disarmed' })
+  assert.deepEqual(m.card, { tiles: ['k3f9aa', 'm2x1bb', 'q8w2cc'], title: 'Alarm disarmed', select: 'k3f9aa' }, 'STATES keeps card.select of MENU')
   assert.equal(m.phone.haptics, true)
   assert.equal(findItem(m, 'm2x1bb').on, true, 'skipped: a newer CALL answer wins')
   assert.equal(findItem(m0, 'k3f9aa').position, null)

@@ -123,3 +123,21 @@ test('the card does not load the full MDI_GLYPHS table', () => {
     assert.ok(!/mdi-glyphs\.js'/.test(text), f)
   }
 })
+
+test('card.select: the tile of the SELECT key, at all levels; empty or missing: null (DESIGN.md 8.7)', () => {
+  const m = cache()
+  assert.equal(cardOf(m, 1000, tEn).select.id, 'k3f9aa')
+  assert.equal(cardOf(m, 1000, tEn).select.act, 'screen')
+  m.menu.card.select = 'm2x1bb'
+  const c = cardOf(m, 1000, tEn)
+  assert.equal(c.select.act, 'call')
+  assert.equal(c.select.id, 'm2x1bb')
+  m.menu.card.select = 'a1z9ii'
+  assert.equal(cardOf(m, 1000, tEn).select.id, 'a1z9ii', 'a child of a group, not a tile')
+  m.menu.card.select = 'gone00'
+  assert.equal(cardOf(m, 1000, tEn).select, null)
+  m.menu.card.select = ''
+  assert.equal(cardOf(m, 1000, tEn).select, null)
+  delete m.menu.card.select
+  assert.equal(cardOf(m, 1000, tEn).select, null)
+})

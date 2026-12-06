@@ -4,7 +4,7 @@
 // No @zos imports here, and no import of the full MDI_GLYPHS table.
 //
 // cardOf(cache, now, t, build): null when there is no cache, else
-//   { title, age, old, restart, demo, tiles }
+//   { title, age, old, restart, demo, tiles, select }
 //   title:   card.title of the menu, else "HA Menu"
 //   age:     "3 h ago", '' when the states have no time
 //   old:     the states are OLD_MS or older (or have no time): no colors
@@ -18,6 +18,9 @@
 //            'open' (open the app on the item: info with no history, or a
 //            grey tile), 'home' (the tile "More": the home screen)
 //     page:  { url, params } of 'open' and 'group' (list-model.js itemPageOf)
+//   select:  the tile of card.select (the SELECT key, DESIGN.md 8.7): the
+//            item at all levels, as a tile; null for "", no field, or an id
+//            that is not in the cache (the card then opens the home screen)
 // The tiles: the ids of card.tiles, looked up at all levels (an id that is
 // not in the cache is skipped); an empty card.tiles gives the first
 // CARD_ITEMS items of the menu. Then the tile "More".
@@ -94,6 +97,12 @@ function tileOf(menu, item, old, t) {
   }
 }
 
+// The item of the SELECT key (card.select), or null.
+function selectItem(menu) {
+  const id = menu.card && typeof menu.card.select === 'string' ? menu.card.select : ''
+  return id ? findItem(menu, id) : null
+}
+
 // The tile that opens the app. It has no state, so it is grey.
 function moreTile(t) {
   return {
@@ -126,6 +135,7 @@ export function cardOf(cache, now, t, build) {
     demo: !!(menu.phone && menu.phone.demo === true),
     tiles: tileItems(menu)
       .map((it) => tileOf(menu, it, old, t))
-      .concat([moreTile(t)])
+      .concat([moreTile(t)]),
+    select: selectItem(menu) ? tileOf(menu, selectItem(menu), old, t) : null
   }
 }

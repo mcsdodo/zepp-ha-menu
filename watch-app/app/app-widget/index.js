@@ -138,8 +138,9 @@ AppWidget({
     this.focused = false
   },
 
-  // SELECT on the card with the focus opens the home screen, as a tap on
-  // the title (SPEC.md, "Shortcut card", "SELECT key"). onKey has one
+  // SELECT on the card with the focus does the tap of the tile of
+  // card.select, else opens the home screen, as a tap on the title (SPEC.md,
+  // "Shortcut card", "SELECT key"; DESIGN.md 8.7). onKey has one
   // registration, so the card does not call offKey: that could remove the
   // keys of the page that the card opened. The flag makes the callback keep
   // the system action when the card has no focus, and every other key keeps
@@ -150,7 +151,9 @@ AppWidget({
         callback: (key, ev) => {
           if (!this.focused) return false
           if (key === KEY_SELECT && ev === KEY_EVENT_CLICK) {
-            open(HOME_PAGE)
+            const sel = this.card ? this.card.select : null
+            if (sel) openTile(sel, this.cache)
+            else open(HOME_PAGE)
             return true
           }
           return false
@@ -190,6 +193,7 @@ AppWidget({
       this.cache = cache
       if (!this.t) this.t = makeCardT()
       const card = cardOf(cache, Date.now(), this.t)
+      this.card = card
       const key = JSON.stringify(card)
       if (this.widgets.length && key === this.drawn) return
       this.drawn = key

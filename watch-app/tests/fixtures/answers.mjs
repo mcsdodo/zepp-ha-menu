@@ -28,7 +28,7 @@ export const menu = () => ({
     { id: 'c1a2b3', icon: 'lightbulb-group', text: '5 on', color: 'on' },
     { id: 'c4d5e6', icon: 'shield-home', text: 'disarmed', color: 'muted' }
   ],
-  card: { tiles: ['k3f9aa', 'm2x1bb', 'q8w2cc'], title: 'Alarm disarmed' },
+  card: { tiles: ['k3f9aa', 'm2x1bb', 'q8w2cc'], title: 'Alarm disarmed', select: 'k3f9aa' },
   items: [
     { id: 'k3f9aa', type: 'cover', name: 'Garage', arev: '0c1d2e3f', buttons: ['open', 'stop', 'close'],
       state: '', raw: 'closed', color: 'ok', mark: '', icon: 'garage', confirm: '', position: null },
