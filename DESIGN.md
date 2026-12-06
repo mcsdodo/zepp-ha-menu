@@ -1365,7 +1365,7 @@ The Settings App keys (`haAddress`, `secondAddress`, `token`, `tokenHidden`, `to
 
 - Option `allowed_users`: a list of HA user ids. **An empty list means no phone access** (critique N1): `menu`, `states`, `call` and `history` answer 403 `not_allowed`; `info` answers `allowed: false`.
 - The panel (Settings tab) and the options flow edit the list. The token button adds its user. An admin user may be in the list; the panel shows a warning next to it.
-- HA has no user selector (read: `ha/helpers/selector.py` has no `UserSelector` class). The options flow field is `SelectSelector(SelectSelectorConfig(options=[...], multiple=True))`, with the options from `await hass.auth.async_get_users()`: users with `system_generated` false and `is_active` true, value the user id, label the user name.
+- HA has no user selector (read: `ha/helpers/selector.py` has no `UserSelector` class). The options flow field is `SelectSelector(SelectSelectorConfig(options=[...], multiple=True))`, with the options from `await hass.auth.async_get_users()`: users with `system_generated` false and `is_active` true, value the user id, label the user name. The form suggests only the ids of the list that are in these options. The HA form sends the suggested values back, and the select refuses an id that is not an option (an inactive or deleted user) before the step runs. So such an id leaves the list at the next save of the form.
 - A deactivated user cannot use a token: HA refuses it before the view (read, `ha/components/http/auth_util.py` line 19: `if not user.is_active: return "User is not active"`).
 
 ### 9.3 "Make a watch token" (critique I7, N14)

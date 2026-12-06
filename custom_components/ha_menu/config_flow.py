@@ -86,6 +86,14 @@ class HaMenuOptionsFlow(OptionsFlow):
                 vol.Required(CONF_TEMPLATE_LIMIT_S): _number(CONF_TEMPLATE_LIMIT_S, 0.1, "s"),
             }
         )
+        # Suggest only users that the select offers. The HA form sends the
+        # suggested values back, and the select refuses an id that is not an
+        # option (an inactive or deleted user), before this step runs.
+        known = {u.id for u in users}
+        suggested = {
+            **current,
+            CONF_ALLOWED_USERS: [u for u in current.get(CONF_ALLOWED_USERS) or [] if u in known],
+        }
         return self.async_show_form(
-            step_id="init", data_schema=self.add_suggested_values_to_schema(schema, current)
+            step_id="init", data_schema=self.add_suggested_values_to_schema(schema, suggested)
         )
