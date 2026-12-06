@@ -102,6 +102,19 @@ test('moveItem: into a group, out of a group, order', () => {
   assert.equal(M.moveBy(m, 'k3f9aa', -1), m)
 })
 
+test('moveItem: a tile that moves into a hidden group leaves card.tiles', () => {
+  const m = example()
+  m.items[3].hidden = true // Kitchen
+  const before = JSON.stringify(m)
+  const r = M.moveItem(m, 'k3f9aa', 'g5h7hh', 0)
+  assert.equal(r.error, null)
+  assert.deepEqual(r.menu.card.tiles, ['m2x1bb', 'q8w2cc'])
+  assert.equal(JSON.stringify(m), before)
+  // A move into a group that is not hidden keeps the tile.
+  const m2 = example()
+  assert.deepEqual(M.moveItem(m2, 'k3f9aa', 'g5h7hh', 0).menu.card.tiles, ['k3f9aa', 'm2x1bb', 'q8w2cc'])
+})
+
 test('moveItem: refuses a move into itself and more than 3 list levels', () => {
   const m = example()
   assert.equal(M.moveItem(m, 'g5h7hh', 'a2z9jj', 0).error, 'into_itself')

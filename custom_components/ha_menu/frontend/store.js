@@ -154,7 +154,8 @@ export class Store {
         return true
       }
       this.saveErrors = ((res && res.errors) || []).map((e) => Object.assign({}, e, { itemId: itemIdOfPath(menu, e.path) }))
-      this.saveWarnings = (res && res.warnings) || []
+      // The warnings banner says "Saved, with warnings": nothing was saved.
+      this.saveWarnings = []
       this.emit('errors')
       return false
     } catch (err) {
@@ -171,7 +172,10 @@ export class Store {
   onEvent(ev) {
     if (!ev) return
     if (ev.event === 'saved') {
-      if (this._ownRevs.has(ev.rev) || (this.saved && ev.rev === this.saved.rev)) return
+      // rev is a hash of the content: a later save of the same content by
+      // another window has the same rev, so an own rev counts only one time.
+      if (this._ownRevs.has(ev.rev)) { this._ownRevs.delete(ev.rev); return }
+      if (this.saved && ev.rev === this.saved.rev) return
       // Our own save can send the event before its answer: check again after it.
       if (this.busy) {
         const off = this.on('busy', (b) => {

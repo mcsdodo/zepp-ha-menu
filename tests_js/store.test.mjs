@@ -75,3 +75,36 @@ test('save: a conflict sets the conflict message and keeps the draft', async () 
   assert.equal(s.draft.items[0].name, 'A1')
   assert.equal(s.dirty, true)
 })
+
+test('save: a save that fails validation keeps no warnings (nothing was saved)', async () => {
+  const { s } = makeStore({
+    'ha_menu/menu/save': async () => ({
+      ok: false,
+      errors: [{ path: 'items[0].name', code: 'too_long', message: 'Name is too long' }],
+      warnings: [{ path: 'items[0].pin', code: 'pin_not_set', message: 'Set the PIN' }],
+    }),
+  })
+  s.saveWarnings = [{ path: 'x', code: 'old', message: 'old' }]
+  rename(s, 'A'.repeat(40))
+  assert.equal(await s.save(), false)
+  assert.equal(s.saveErrors.length, 1)
+  assert.deepEqual(s.saveWarnings, [])
+})
+
+test('onEvent: an own rev hides only its own event, not a later save of the same content', async () => {
+  const revOf = (m) => 'rev-' + m.items[0].name
+  const { s } = makeStore({
+    'ha_menu/menu/save': async (msg) => ({ ok: true, rev: revOf(msg.menu), warnings: [] }),
+    'ha_menu/pin/status': async () => ({ items: {} }),
+  })
+  rename(s, 'A1')
+  assert.equal(await s.save(), true)
+  s.onEvent({ event: 'saved', rev: 'rev-A1' }) // the event of our own save
+  rename(s, 'B1')
+  assert.equal(await s.save(), true)
+  s.onEvent({ event: 'saved', rev: 'rev-B1' })
+  assert.equal(s.message, null)
+  // Another window saves the content A1 again.
+  s.onEvent({ event: 'saved', rev: 'rev-A1' })
+  assert.equal(s.message && s.message.kind, 'conflict')
+})

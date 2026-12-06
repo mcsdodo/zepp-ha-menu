@@ -55,13 +55,23 @@ export function renderTemplate(hass, template, onResult) {
 // The text of a websocket error for the user (DESIGN.md 5.1: the panel
 // shows message). An `invalid` error has the list of errors as JSON text in
 // its message (DESIGN.md 5.1): the text is then "message (path)" for each
-// entry, one entry on each line.
+// entry, one entry on each line. A command that is in flight when the
+// connection drops is rejected with the whole result message
+// {type: "result", success: false, error: {code, message}} (the websocket
+// library of the HA frontend): the text then comes from its error.
 export function errorText(err) {
   if (!err) return ''
   if (typeof err === 'string') return err
-  if (err.message) return err.code === 'invalid' ? invalidText(err.message) : err.message
-  if (err.code) return String(err.code)
-  return String(err)
+  if (typeof err !== 'object') return String(err)
+  if (err.message) return err.code === 'invalid' ? invalidText(String(err.message)) : String(err.message)
+  if (err.error && typeof err.error === 'object') return errorText(err.error)
+  if (err.code !== undefined && err.code !== null && err.code !== '') return String(err.code)
+  if (typeof err.error === 'string' && err.error) return err.error
+  try {
+    return JSON.stringify(err)
+  } catch (e) {
+    return String(err)
+  }
 }
 
 function invalidText(message) {

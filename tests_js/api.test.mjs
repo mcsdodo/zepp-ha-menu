@@ -24,3 +24,11 @@ test('errorText: an invalid error with a plain message stays as it is', () => {
   assert.equal(errorText({ code: 'invalid', message: 'Not a menu file' }), 'Not a menu file')
   assert.equal(errorText({ code: 'invalid', message: '[]' }), '[]')
 })
+
+test('errorText: a result message rejected at a connection drop gives its error text', () => {
+  const lost = { type: 'result', success: false, error: { code: 3, message: 'Connection lost' } }
+  assert.equal(errorText(lost), 'Connection lost')
+  assert.equal(errorText({ type: 'result', success: false, error: { code: 'conflict' } }), 'conflict')
+  assert.equal(errorText(3), '3')
+  assert.notEqual(errorText({ foo: 1 }), '[object Object]')
+})

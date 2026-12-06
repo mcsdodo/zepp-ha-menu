@@ -248,7 +248,8 @@ export function setHidden(menu, id, hidden) {
 
 // Moves an item to a list (groupId null: home) at an index. Refuses a move
 // into itself or below itself, and a move that gives more than maxLevels list
-// levels (DESIGN.md 6.7: 3, home, group, group). Returns {menu, error}.
+// levels (DESIGN.md 6.7: 3, home, group, group). A tile that moves into a
+// hidden group leaves card.tiles (DESIGN.md 6.2). Returns {menu, error}.
 export function moveItem(menu, id, groupId, index, maxLevels = 3) {
   const f = find(menu, id)
   if (!f) return { menu, error: 'not_found' }
@@ -266,7 +267,7 @@ export function moveItem(menu, id, groupId, index, maxLevels = 3) {
   let i = index
   if (i == null || i < 0 || i > list.length) i = list.length
   list.splice(i, 0, it)
-  return { menu: m, error: null }
+  return { menu: cleanTiles(m), error: null }
 }
 
 // Moves an item one place up (delta -1) or down (+1) in its own list.
