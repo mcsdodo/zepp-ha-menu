@@ -5,6 +5,12 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 STATE=${HA_MENU_DEV:-~/.cache/ha-integration}
 OUT=$STATE/e2e-out
 mkdir -p "$OUT" && cd "$OUT" || exit 1
+# HA answers its API before the integrations load: wait for ha_menu (up to 60 s).
+T=$(cat "$STATE/test-token")
+for _ in $(seq 1 30); do
+  [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T" http://127.0.0.1:8123/api/ha_menu/info)" = "200" ] && break
+  sleep 2
+done
 node "$HERE/run.mjs" > run1.log 2>&1; r1=$?
 "$STATE/venv/bin/python" "$HERE/panel.py" > panel.log 2>&1; r2=$?
 node "$HERE/run.mjs" > run2.log 2>&1; r3=$?
