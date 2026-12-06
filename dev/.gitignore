@@ -1,0 +1,6 @@
+# Output of the harness goes to ~/.cache/ha-integration/; this keeps strays out.
+__pycache__/
+*.log
+*.png
+watch-token
+garmin_copy.json

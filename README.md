@@ -10,7 +10,7 @@ What it does (the full list is in [DESIGN.md](./DESIGN.md), section 1):
 - Run an action by item id, with the confirm rule and the PIN checked inside HA.
 - Keep the menu behind the HA login. Today `menu.json` is a public file under `/local/`.
 
-**Status:** the design is written ([DESIGN.md](./DESIGN.md)). The code is in progress. The status of each feature goes into DESIGN.md with the words planned, built, verified.
+**Status:** the code is written and passes all tests and the end-to-end test on the local test HA. It is not on the live HA yet. The status of each feature goes into DESIGN.md with the words planned, built, verified.
 
 ## Folder map
 
@@ -19,8 +19,9 @@ What it does (the full list is in [DESIGN.md](./DESIGN.md), section 1):
 | [DESIGN.md](./DESIGN.md) | The binding design: scope, the phone HTTP API, the websocket API, the menu schema, rendering, auth, the converter, the panel, tests. |
 | [CLAUDE.md](./CLAUDE.md) | The rules, the design artefact link and its publish steps. |
 | [design/project/](./design/project/) | The source of the design artefact: [canvas.json](./design/project/canvas.json) (the board index) and one `*.dc.html` file for each board. DESIGN.md section 16 lists where it differs from the boards. |
-| `custom_components/ha_menu/` | The integration (planned). DESIGN.md section 15.1. |
-| `tests/`, `tests_js/` | The tests (planned). DESIGN.md sections 15.2 and 15.3. |
+| [custom_components/ha_menu/](./custom_components/ha_menu/) | The integration: backend Python and the panel in `frontend/`. DESIGN.md section 15.1. |
+| [tests/](./tests/), [tests_js/](./tests_js/) | The backend tests (pytest) and the panel unit tests (node). DESIGN.md sections 15.2 and 15.3. |
+| [dev/](./dev/README.md) | The development harness: environment setup, the local test HA, the end-to-end test, the workflow templates. |
 
 ## Remove HA Menu
 

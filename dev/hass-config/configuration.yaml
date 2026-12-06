@@ -1,0 +1,38 @@
+homeassistant:
+  name: Test home
+  unit_system: metric
+  time_zone: Europe/Amsterdam
+  country: NL
+  latitude: 52.37
+  longitude: 4.90
+  elevation: 140
+frontend:
+api:
+config:
+recorder:
+  purge_keep_days: 2
+history:
+demo:
+logger:
+  default: warning
+  logs:
+    custom_components.ha_menu: debug
+input_boolean:
+  guest_mode:
+    name: Guest mode
+input_number:
+  target_temp:
+    name: Target
+    min: 15
+    max: 25
+    step: 0.5
+script:
+  goodnight:
+    alias: Goodnight
+    fields:
+      mode:
+        description: home or away
+    sequence:
+      - action: input_boolean.toggle
+        target:
+          entity_id: input_boolean.guest_mode
