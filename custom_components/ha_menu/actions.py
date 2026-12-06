@@ -185,6 +185,18 @@ def _detail(exc: BaseException) -> str:
     return text[:ACTION_DETAIL_MAX]
 
 
+def _phone_detail(exc: BaseException) -> str:
+    """The `detail` of 502 action_failed for the phone (DESIGN.md 4.6 step 12).
+
+    Only an HA error (or a schema error) gives its text. Another exception
+    gives its class name: its text can hold a host address or a path. The
+    full text goes to the HA log.
+    """
+    if isinstance(exc, (HomeAssistantError, vol.Invalid)):
+        return _detail(exc)
+    return type(exc).__name__[:ACTION_DETAIL_MAX]
+
+
 class CallManager:
     """The replay table and the in-flight guard of one entry."""
 
@@ -352,10 +364,12 @@ class CallManager:
         deadline: float,
         pin_mode: str | None,
         record: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
+        admin: bool = False,
     ) -> Answer:
         """The task of step 12, with step 13 and 14. It never raises.
 
         record: the render of the answer record; default the shared renderer.
+        admin: ha_menu/test_call, which gets the full error text (step 11).
         """
         try:
             await self.hass.services.async_call(
@@ -372,7 +386,8 @@ class CallManager:
                 return self.pin_answer(res)
             if not isinstance(exc, (HomeAssistantError, vol.Invalid)):
                 _LOGGER.exception("HA Menu: the action of %s failed", item.get("id"))
-            return error(502, "action_failed", _detail(exc), detail=_detail(exc))
+            detail = _detail(exc) if admin else _phone_detail(exc)
+            return error(502, "action_failed", detail, detail=detail)
         if pin_mode == "code":
             await self.runtime.pins.async_good(item["id"])
         if item.get("type") == "toggle" and resolved.sent_on is not None:
@@ -532,7 +547,7 @@ class CallManager:
             if t.cancelled():
                 answer = error(502, "action_failed", "cancelled", detail="cancelled")
             elif (exc := t.exception()) is not None:
-                answer = error(502, "action_failed", _detail(exc), detail=_detail(exc))
+                answer = error(502, "action_failed", _phone_detail(exc), detail=_phone_detail(exc))
             else:
                 answer = t.result()
             if self.guard.get(gkey) is guard_entry:
@@ -600,7 +615,7 @@ class CallManager:
         context = Context(user_id=user_id)
         deadline = start + clamp_budget(budget_ms) / 1000 - DEADLINE_MARGIN_S
         task = self.hass.async_create_background_task(
-            self._execute(item, resolved, context, deadline, None, record), f"ha_menu test {item.get('id')}"
+            self._execute(item, resolved, context, deadline, None, record, admin=True), f"ha_menu test {item.get('id')}"
         )
         finished, _ = await asyncio.wait({task}, timeout=max(deadline - clock.monotonic(), 0))
         duration = (clock.monotonic() - start) * 1000

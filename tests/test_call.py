@@ -352,6 +352,17 @@ async def test_502_action_failed(hass: HomeAssistant, phone: Any, calls: HaMenuR
     assert events[0].data["result"] == "failed"
 
 
+async def test_502_other_exception_gives_the_class_name(
+    phone: Any, calls: HaMenuRuntime, services: ServiceLog, caplog: Any
+) -> None:
+    """Only an HA error gives its text to the phone (4.6 step 12); the log has the full text."""
+    services.fail = ConnectionError("cannot reach 10.1.2.3:8443")
+    status, answer = await post(phone, body("echo01"))
+    assert (status, answer["code"]) == (502, "action_failed")
+    assert answer["detail"] == "ConnectionError" and answer["message"] == "ConnectionError"
+    assert "10.1.2.3" in caplog.text
+
+
 # ---------------------------------------------------------------- replay
 
 
