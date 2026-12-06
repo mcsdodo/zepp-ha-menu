@@ -407,6 +407,36 @@ test('the card action screen: no Bluetooth gives "Phone unreachable" and Retry; 
   assert.ok(has('done'))
 })
 
+test('the card action screen: a 428 shows its confirm text, else "<name>?"', async () => {
+  for (const [text, want] of [['Lock it?', 'Lock it?'], [undefined, 'Ceiling?']]) {
+    await open('page/home/index.page.js')
+    leave()
+    // HA asks for a confirm that the cache does not show (DESIGN.md 8.7).
+    const real = z().handler
+    z().handler = {
+      handle: (d) => {
+        if (d.method === 'CALL' && d.params.confirmed !== true) {
+          return Promise.reject(Object.assign({ code: 'CONFIRM', status: 428, demo: true }, text ? { confirm: text } : {}))
+        }
+        return real.handle(d)
+      }
+    }
+    await open('page/action/index.page.js', { id: 'dceil1' })
+    assert.ok(has('Tap 1x more'), 'Ceiling has no confirm')
+    await wait(650)
+    key('SELECT')
+    await wait(20)
+    assert.ok(has('Tap 1x more'), 'one more tap after the 428')
+    assert.ok(has(want), want + ' in ' + JSON.stringify(texts()))
+    await wait(650)
+    key('SELECT')
+    await wait(700)
+    assert.equal(lastCall().params.confirmed, true)
+    z().handler = real
+    leave()
+  }
+})
+
 test('a PIN tile of the card opens the PIN pad', async () => {
   await open('page/home/index.page.js')
   // the alarm is not a tile of the demo card: put it on the card

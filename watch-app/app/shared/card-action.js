@@ -25,6 +25,8 @@
 // opts:
 //   timers:    { setTimeout, clearTimeout, now }
 //   confirm:   the confirm text of the record, '' for no confirm (2 taps, not 3)
+//   name:      the item name: a 428 with no text and no confirm text of the
+//              record shows "<name>?" (DESIGN.md 4.6, "Mapping")
 //   exit:      the item has exit
 //   send(params) -> Promise of the CALL answer { ok, item, pending? }.
 //              params: { request_id, confirmed? }; the page adds id, arev,
@@ -126,6 +128,7 @@ export function createCardAction(opts) {
       left = 1
       confirmed = true
       if (typeof e.confirm === 'string' && e.confirm) confirmText = e.confirm
+      else if (!confirmText) confirmText = (opts.name || '') + '?'
       lastTap = timers.now()
       arm()
       changed()

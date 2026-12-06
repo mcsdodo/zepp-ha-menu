@@ -101,6 +101,7 @@ Page(
           timers: TIMERS,
           t: t,
           confirm: row.confirm,
+          name: row.name,
           exit: row.exit,
           newRequestId: newRequestId,
           buzz: buzzer(st),
@@ -231,7 +232,7 @@ Page(
       if (this.life.dead || !this.action) return
       try {
         const v = this.action.view()
-        const key = JSON.stringify([v.phase, v.left, v.error, v.item, v.retry, v.text])
+        const key = JSON.stringify([v.phase, v.left, v.error, v.item, v.retry, v.text, v.confirm])
         if (key !== this.drawn) {
           this.drawn = key
           this.clear()
@@ -259,8 +260,9 @@ Page(
         this.anim.count = this.arc(C.accent, countdownOf(v.ringLeft, v.ringTotal))
         this.disc(C.accent, C.ink, row.glyph)
         this.text(0, C.accent, v.text)
-        // the confirm text, or the item name for an item with no confirm
-        this.text(1, C.text, row.confirm || row.name)
+        // the confirm text (also the text of a 428), or the item name for an
+        // item with no confirm
+        this.text(1, C.text, v.confirm || row.name)
         this.anim.seconds = this.text(2, C.muted, countdownOf(v.ringLeft, v.ringTotal).seconds + ' s')
         return
       }

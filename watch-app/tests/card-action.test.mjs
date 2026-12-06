@@ -123,6 +123,23 @@ test('428 on the card: the confirm state, one more tap, confirmed: true', async 
   assert.equal(s.sent[1].params.confirmed, true)
 })
 
+test('428 with no text: the confirm text of the record, else "<name>?"', async () => {
+  for (const [confirm, want] of [['', 'Front door?'], ['Unlock?', 'Unlock?']]) {
+    const s = setup({ confirm: confirm, name: 'Front door' })
+    s.a.start()
+    for (let i = 0; i < (confirm ? 2 : 1); i++) {
+      s.timers.advance(CONFIRM_GAP_MS)
+      s.a.tap()
+    }
+    s.sent[0].d.reject({ code: 'CONFIRM' })
+    await flush()
+    const v = s.a.view()
+    assert.equal(v.phase, 'confirm')
+    assert.equal(v.left, 1)
+    assert.equal(v.confirm, want)
+  }
+})
+
 test('an error shows for 3 s, then exit; ACTION_FAILED has no Retry', async () => {
   const s = setup()
   s.a.start()
