@@ -113,7 +113,9 @@ class ItemEditor extends HTMLElement {
     this.refreshErrors()
     for (const b of order) this.drawBlock(b)
     this.drawFoot()
-    restoreFocus(this, focus, true)
+    // Undo removes its own button: the focus then goes to the checked type
+    // segment (Enter on it does nothing), not to the first segment.
+    restoreFocus(this, focus, this.headEl.querySelector('[aria-checked="true"]') || true)
   }
 
   drawBlock(name) {

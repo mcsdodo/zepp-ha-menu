@@ -117,8 +117,9 @@ export function ageParts(unixS, nowMs = Date.now()) {
 // goes to the page body. focusKey(container) gives a key of the focused
 // control in the container (or null) before the redraw. restoreFocus puts
 // the focus on the control with the same key after the redraw, only when the
-// focus is then on nothing. With fallback, a control that is gone gives the
-// focus to the first control of the container.
+// focus is then on nothing. With fallback true, a control that is gone gives
+// the focus to the first control of the container; fallback can also be the
+// element to focus then.
 
 const FOCUSABLE = 'button, input, select, textarea, a[href], [tabindex], ha-button, ha-switch, ha-selector, ha-icon-button'
 
@@ -149,7 +150,8 @@ export function restoreFocus(container, key, fallback = false) {
   if (cur && cur !== document.body) return
   const all = Array.from(container.querySelectorAll(FOCUSABLE)).filter((e) => !e.disabled && !e.closest('.hidden'))
   const same = all.filter((e) => focusSig(e) === key.sig)
-  const el = same[Math.min(key.n, same.length - 1)] || (fallback ? all[0] : null)
+  const other = fallback instanceof Element ? fallback : (fallback ? all[0] : null)
+  const el = same[Math.min(key.n, same.length - 1)] || other
   if (!el) return
   focusEl(el)
 }

@@ -250,8 +250,7 @@ td { padding: 12px; border-top: 1px solid var(--hm-border); vertical-align: midd
 .token-box { font-family: var(--hm-mono); font-size: 12px; word-break: break-all; padding: 10px; border-radius: 8px; background: var(--hm-field); border: 1px solid var(--hm-border); user-select: all; }
 .sug-group { border: 1px solid var(--hm-border); border-radius: 10px; padding: 8px 12px; }
 .sug-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 34px; padding: 2px 0; }
-.sug-row .sug-name { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
-.sug-row .sug-entity { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; padding-left: 28px; }
+.sug-row .sug-name, .sug-row .sug-entity { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 details summary { cursor: pointer; color: var(--hm-muted); }
 .diff-list { margin: 0; padding-left: 18px; font-size: 13px; }
 `

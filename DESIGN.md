@@ -1562,11 +1562,13 @@ A table from `ha_menu/watches/list`: HA user, Watch (model name), App version (w
 | `frontend/components/item-list.js`, `item-editor.js`, `watch-preview.js`, `import-dialog.js`, `area-dialog.js`, `token-dialog.js` | the parts |
 | `frontend/components/template-field.js`, `pin-control.js`, `row-text.js` | a template field with its live preview; the PIN state and buttons; the state line and the tone of a row as the watch shows them (8.5) |
 | `frontend/store.js` | the saved menu, the draft, the selection, the preview, the save with `base_rev`, the events of `ha_menu/subscribe` |
-| `frontend/dom.js`, `frontend/styles.js` | small DOM helpers; the CSS with the HA theme variables |
+| `frontend/dom.js`, `frontend/styles.js` | small DOM helpers (with `focusKey` and `restoreFocus`: the keyboard focus stays on the same control when a part draws itself again); the CSS with the HA theme variables |
 | `frontend/i18n.js`, `frontend/i18n/en.json`, `frontend/i18n/sk.json` | the panel texts |
 | `frontend/icons.json` | the font names (7.4) |
 | `ha-integration/tests_js/model.test.mjs` | `node --test` for `model.js` |
 | `ha-integration/tests_js/i18n.test.mjs` | each text key of the code is in both languages; no typographic characters in the panel files |
+| `ha-integration/tests_js/api.test.mjs`, `store.test.mjs` | the error text of 5.1; the save with `base_rev` and the `saved` events against a mock `callWS` |
+| `ha-integration/tests_js/styles.test.mjs` | the text colors of the panel have a contrast of 4.5:1 or more in the light and the dark theme |
 
 Run: `node --test ha-integration/tests_js/*.test.mjs` (Node 24 does not take a folder name).
 
