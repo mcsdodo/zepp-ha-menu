@@ -73,7 +73,7 @@ Each feature that the operator sees has one row here.
 
 - UC14: UP, DOWN, SELECT and SELECT held, on the home screen and the group screen, with the menu from the integration.
 - UC15: the first start with no cache, with the menu from the integration.
-- UC38: swipe up to the card list, move the focus to the HA Menu card, press SELECT. The home screen opens. UP and DOWN still move between the cards.
+- UC38: swipe up to the card list, move the focus to the HA Menu card, press SELECT. The home screen opens. If nothing opens, move to another card and back, then press SELECT again. After the home screen opens: UP, DOWN and SELECT work in the app. After a tile tap: SELECT works on the action screen. UP and DOWN still move between the cards.
 - "Keys and gestures", the shortcut button: is HA Menu in Settings > Preferences > Shortcut Buttons? (open question 2)
 - UC1, UC3, UC4 and UC9: the state lines show no emoji and no empty box. The state texts come from the state table or a plain template ("Menu file").
 - UC2 to UC6 and UC9: the time from a tap to "hotovo" in the row. On the card, the same check for the 3 tiles.
@@ -159,7 +159,7 @@ A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a f
   - **How.** The tile tap is tap 1. The action screen opens in the confirm state, "Ťukni ešte 1x" (no confirm) or "Ťukni ešte 2x" (confirm), with the `confirm` text or the item name, and a ring that counts down 3 s. Each tap on the screen (or SELECT) counts down by one and starts the 3 s again. The last tap sends the call. Each tap counts only 0.6 s or more after the tap before. At the end of the 3 s, the screen goes back to the card with no call. If HA asks for a confirm that the card did not show, the screen goes into the confirm state and needs one more tap.
   - **Other types.** A `group` tile opens the group screen. A `cover`, `level`, `select` or `app` tile, and an `info` tile with history, open the screen of the item. A tile of an item with a PIN opens the PIN pad. An `info` tile with no history opens the app on the item.
   - **Tile "Ďalšie" and title:** one tap opens the home screen. It sends no call, so it needs no second tap.
-  - **SELECT key.** When the card has the focus in the card list, SELECT opens the home screen of the app, the same as a tap on the title. UP, DOWN and BACK keep their system actions. The Zepp docs say that a card gets no key events, so the card registers SELECT only while it has the focus, and the watch must show that it works.
+  - **SELECT key.** When the card has the focus in the card list, SELECT opens the home screen of the app, the same as a tap on the title. UP, DOWN and BACK keep their system actions. A card and key events: [platform.md](../platform.md), "Shortcut cards".
   - **Result.** "posielam..." with a spinner, then a check and "hotovo" with the new state for 1.5 s, then back to the card. An error shows a red x and the text of "States and errors" for 3 s, then back to the card. BACK goes back at once. The answer goes into the cache, so the tile shows the new state.
   - **Retry.** After "Bez odpovede", "HA nedostupný", "Telefón nedostupný" or "ešte beží", the screen shows the button "Skúsiť znova" for 5 s. It sends the call again with the same request id. If HA already did the first call, HA does not do it again and answers with its result.
 - **Size.** The docs allow a height of 20% to 60% of the screen (96 to 288 px). The card uses 264 px.
