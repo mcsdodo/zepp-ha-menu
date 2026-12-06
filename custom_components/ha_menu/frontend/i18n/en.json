@@ -132,6 +132,7 @@
   "msg.conflict": "The menu was saved in another window. Load it again?",
   "msg.exportSaved": "The export file has the saved menu, not the changes of the draft.",
   "msg.keptDraft": "Your changes that are not saved are back.",
+  "msg.keptDraftDropped": "Your changes that were not saved are gone: HA has a newer menu now.",
   "msg.loadAgain": "Load again",
   "msg.loadErrors": "The stored menu has errors. HA serves an empty menu until you save a good one.",
   "msg.draftErrors": "The draft has errors. The watch preview does not update until you correct them:",

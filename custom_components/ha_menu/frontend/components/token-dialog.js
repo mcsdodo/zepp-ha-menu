@@ -1,6 +1,8 @@
 // "Make a watch token" (DESIGN.md 9.3, 11.8): runs ha_menu/token/create and
 // shows the token once, with "Copy" and the steps for the Zepp app. The panel
-// does not keep the token: it is gone when the dialog closes.
+// does not keep the token: it is gone when the dialog closes. While the token
+// shows, only the Close button closes the dialog (not Escape, not a click
+// outside it): the old token is gone at create.
 
 import { h, fill, add } from '../dom.js'
 import { t } from '../i18n.js'
@@ -36,10 +38,12 @@ export function openTokenDialog(store, onDone) {
       const box = h('div', { class: 'stack' })
       showToken(box, res)
       add(again.body, box, h('div', { class: 'dlg-actions' }, F.button(t('common.close'), () => again.close(), { plain: true })))
+      again.lock(true)
       again.open()
       return
     }
     showToken(out, res)
+    d.lock(true)
     makeBtn.remove()
   }, { variant: 'primary', plain: true })
   add(d.body, h('p', null, t('token.intro')), h('p', { class: 'muted small' }, t('token.replace')), out,

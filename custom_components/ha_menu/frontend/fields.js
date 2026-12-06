@@ -435,7 +435,9 @@ export function button(label, onClick, opts = {}) {
 
 // ---- dialog ----
 // A dialog with a title and a body. ha-dialog when it is defined, else a
-// plain <dialog>. Returns {el, body, open(), close(), onClosed}. The dialog
+// plain <dialog>. Returns {el, body, open(), close(), lock(on), onClosed}.
+// lock(true): Escape and a click outside the dialog do not close it; only
+// close() (a button of the dialog) does. The dialog
 // goes into the dialog host (the shadow root of the panel), so the panel
 // styles apply to its body.
 
@@ -460,6 +462,9 @@ export function dialog(title, opts = {}) {
     d.el = el
     d.open = (host) => { (host || dialogHost || document.body).appendChild(el); el.open = true }
     d.close = () => { el.open = false }
+    // ha-dialog with preventScrimClose stops the close from Escape and from
+    // the scrim; open = false still closes it (HA 2026.11.2 bundle).
+    d.lock = (on) => { el.preventScrimClose = !!on }
     return d
   }
   const el = h('dialog', { class: 'plain-dialog' + (opts.wide ? ' wide' : '') },
@@ -467,6 +472,9 @@ export function dialog(title, opts = {}) {
       h('button', { class: 'btn plain', type: 'button', 'aria-label': t('common.close'), onclick: () => d.close() }, 'x')),
     body)
   el.addEventListener('close', () => { if (d.onClosed) d.onClosed(); el.remove() })
+  let locked = false
+  el.addEventListener('cancel', (ev) => { if (locked) ev.preventDefault() })
+  d.lock = (on) => { locked = !!on }
   d.el = el
   d.open = (host) => { (host || dialogHost || document.body).appendChild(el); el.showModal() }
   d.close = () => { if (el.open) el.close() }

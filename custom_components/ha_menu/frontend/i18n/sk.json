@@ -132,6 +132,7 @@
   "msg.conflict": "Menu bolo uložené v inom okne. Načítať ho znova?",
   "msg.exportSaved": "Exportný súbor má uložené menu, nie zmeny konceptu.",
   "msg.keptDraft": "Tvoje neuložené zmeny sú späť.",
+  "msg.keptDraftDropped": "Tvoje neuložené zmeny sa stratili: HA má teraz novšie menu.",
   "msg.loadAgain": "Načítať znova",
   "msg.loadErrors": "Uložené menu má chyby. HA posiela prázdne menu, kým neuložíš dobré.",
   "msg.draftErrors": "Koncept má chyby. Náhľad hodiniek sa neaktualizuje, kým ich neopravíš:",

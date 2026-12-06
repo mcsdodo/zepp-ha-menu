@@ -21,6 +21,15 @@ const PREVIEW_EVERY_MS = 10000
 // A draft that was not saved when the panel element went away; a new
 // element of the same page takes it back.
 let keptDraft = null
+const livePanels = new Set()
+
+// One listener for the module, not one for each element: the browser asks
+// before a reload or a tab close also when the panel is not on the page (HA
+// shows another page) and a kept draft waits.
+window.addEventListener('beforeunload', (ev) => {
+  const dirty = !!keptDraft || Array.from(livePanels).some((p) => p.store.dirty)
+  if (dirty) { ev.preventDefault(); ev.returnValue = '' }
+})
 
 class HaMenuPanel extends HTMLElement {
   constructor() {
@@ -29,9 +38,6 @@ class HaMenuPanel extends HTMLElement {
     this.store = new Store()
     this.tab = 'menu'
     this._started = false
-    this._beforeUnload = (ev) => {
-      if (this.store.dirty) { ev.preventDefault(); ev.returnValue = '' }
-    }
   }
 
   set hass(hass) {
@@ -57,18 +63,21 @@ class HaMenuPanel extends HTMLElement {
   get route() { return this._route }
 
   connectedCallback() {
-    window.addEventListener('beforeunload', this._beforeUnload)
+    livePanels.add(this)
     if (this._started && this.store.saved) {
+      // The same element is back: its store has the draft.
+      keptDraft = null
       if (!this._timer) this.startTimer()
       if (!this._unsub) this.subscribe()
     }
   }
 
   disconnectedCallback() {
-    window.removeEventListener('beforeunload', this._beforeUnload)
+    livePanels.delete(this)
     this.stopTimer()
     this.unsubscribe()
     if (this.store.dirty) keptDraft = { rev: this.store.saved.rev, draft: this.store.draft }
+    else if (this.store.saved) keptDraft = null
   }
 
   // ha_menu/subscribe while the panel is on the page (DESIGN.md 11.3).
@@ -120,6 +129,10 @@ class HaMenuPanel extends HTMLElement {
     if (keptDraft && keptDraft.rev === this.store.saved.rev) {
       this.store.setDraft(keptDraft.draft, 'load')
       this.store.setMessage('info', t('msg.keptDraft'))
+    } else if (keptDraft) {
+      // Another window saved in the meantime: the kept draft is based on an
+      // old menu. Say that it is gone.
+      this.store.setMessage('info', t('msg.keptDraftDropped'))
     }
     keptDraft = null
     if (this.isConnected) {
