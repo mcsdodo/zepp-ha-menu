@@ -374,3 +374,18 @@ test('Test: info on each address, menu on the first allowed one; the support tex
   assert.match(st.data.supportText, /Integration 1\.0\.0 \(API 1, min 1\)/)
   assert.match(st.data.supportText, /Test: address 1 OK, address 2 NETWORK/)
 })
+
+test('Test in demo mode: the answer comes from the demo menu, no request leaves the phone', async () => {
+  const st = storage({ haUrl2: B, demo: '1' })
+  const calls = []
+  const h = make(st, fakeFetch({}, { calls }))
+  const before = st.data.supportText
+  const r = await h.test()
+  assert.equal(calls.length, 0, 'no fetch with the token in demo mode')
+  assert.deepEqual(r.lines, [])
+  assert.equal(r.last.ok, true)
+  const menu = await h.handle({ method: 'MENU', params: {} })
+  assert.equal(r.last.count, menu.items.length)
+  assert.equal(calls.length, 0)
+  assert.equal(st.data.supportText, before, 'the support text does not change')
+})

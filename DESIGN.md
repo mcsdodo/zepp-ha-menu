@@ -1096,7 +1096,7 @@ Address 2: HA unreachable
 OK, 9 items
 ```
 
-The text of a failed line comes from the error code (8.6). `allowed: false` gives "User Watch is not allowed in HA Menu". `api` below the app minimum gives "Update the HA Menu integration". `api_min` above the app API gives "Update the HA Menu app".
+The text of a failed line comes from the error code (8.6). `allowed: false` gives "User Watch is not allowed in HA Menu". `api` below the app minimum gives "Update the HA Menu integration". `api_min` above the app API gives "Update the HA Menu app". In demo mode the Test sends nothing: it answers from the demo menu with no address line, only "OK, N items" (N: the items of the demo home screen), and the support text does not change.
 
 **Support text** (E12). Written after each Test and after each watch request that failed. No address, no token, no names:
 

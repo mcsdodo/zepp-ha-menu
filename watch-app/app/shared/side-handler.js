@@ -255,9 +255,17 @@ export function createRequestHandler({ getItem, setItem, fetch, timers, now }) {
   }
 
   // The Test button of the Settings App (settings-test.js). Writes the
-  // support text too.
+  // support text too. Demo on: the answer comes from the demo menu, as for
+  // MENU, and no request leaves the phone (SPEC.md, "Side Service"). The
+  // support text does not change: no request went to HA.
   async function test() {
     const settings = settingsNow()
+    if (settings.demo) {
+      if (!demo) demo = createDemo({ now: clock })
+      const menu = demo.menu()
+      const count = Array.isArray(menu.items) ? menu.items.length : 0
+      return { lines: [], last: { ok: true, count: count }, info: null, demo: true }
+    }
     const result = await runSettingsTest(settings, (base) => client(settings, lastCtx, base))
     if (result.info) {
       support.integration = { integration: result.info.integration, api: result.info.api, api_min: result.info.api_min }
