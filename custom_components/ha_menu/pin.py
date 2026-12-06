@@ -110,14 +110,21 @@ class PinManager:
         self._locks.pop(item_id, None)
         await self.store.async_save()
 
-    async def async_forget(self, keep_ids: set[str]) -> None:
-        """Remove the PIN data of items that are not in keep_ids."""
+    async def async_forget(self, pin_ids: set[str], check_ids: set[str] | None = None) -> None:
+        """Remove the PIN data of items that do not need it now.
+
+        pin_ids: the items with `pin` (any mode): they keep the lockout.
+        check_ids: the items with `pin.mode: check` (default pin_ids): they keep
+        the PIN hash. An item with no `pin` or with mode `code` loses its hash,
+        so a later `check` starts with `pin_not_set`, not with an old PIN.
+        """
+        hash_ids = pin_ids if check_ids is None else check_ids
         changed = False
-        for table in (self._pins, self._locks):
-            for item_id in [i for i in table if i not in keep_ids]:
+        for table, keep in ((self._pins, hash_ids), (self._locks, pin_ids)):
+            for item_id in [i for i in table if i not in keep]:
                 table.pop(item_id)
                 changed = True
-        for item_id in [i for i in self._mutex if i not in keep_ids]:
+        for item_id in [i for i in self._mutex if i not in pin_ids]:
             self._mutex.pop(item_id)
         if changed:
             await self.store.async_save()

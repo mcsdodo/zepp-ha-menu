@@ -624,6 +624,7 @@ The template field preview uses the core command `render_template` with `report_
 - **Record.** The record has `pin: true` (the watch shows the PIN pad before the call) and, when locked, `pin_locked: <seconds left>`.
 - A wrong PIN in mode `check` is refused before step 12, so it is not in the replay table (4.6). In mode `code` the call reached step 12 and its answer (also a 406 for a wrong code) is stored. So the watch makes a new `request_id` for each PIN entry.
 - Export keeps `pin.mode`, not the PIN. After an import, a `check` item answers 412 `pin_not_set` until the admin sets a PIN. The panel shows a warning on that item.
+- **Save.** A menu save removes the PIN hash of each item that has no `pin.mode: check` now (no `pin`, mode `code`, or not in the menu), and the lockout of each item that has no `pin` now. So `pin/status` shows no PIN for an item without `pin`, and an item that gets `check` again starts with `pin_not_set`, not with an old PIN.
 
 ### 6.6 Domain tables
 

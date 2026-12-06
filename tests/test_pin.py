@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from typing import Any
 from unittest.mock import patch
@@ -116,10 +117,11 @@ async def test_save_forgets_pins_of_removed_items(
 ) -> None:
     from .conftest import save_menu
 
-    await runtime.pins.async_set("a9l1gg", "1234")
     await runtime.pins.async_set("gone01", "1234")
+    # a9l1gg has pin mode code: it keeps its fail count.
+    await runtime.pins.async_wrong("a9l1gg")
     await save_menu(runtime, dict(example_menu, title="Again"))
-    assert runtime.pins.is_set("a9l1gg")
+    assert runtime.pins.tries_left("a9l1gg") == 4
     assert not runtime.pins.is_set("gone01")
 
 
@@ -160,3 +162,42 @@ async def test_forget_drops_the_item_lock(hass: HomeAssistant, runtime: HaMenuRu
     assert "pin777" in runtime.pins._mutex
     await runtime.pins.async_forget(set())
     assert "pin777" not in runtime.pins._mutex
+
+
+async def test_save_drops_the_hash_of_an_item_with_no_check(
+    hass: HomeAssistant, runtime: HaMenuRuntime, hass_ws_client: Any
+) -> None:
+    """A save keeps the hash only for `pin.mode: check`, the lockout for any `pin`."""
+    ws = await hass_ws_client(hass)
+
+    async def send(type_: str, **params: Any) -> dict[str, Any]:
+        await ws.send_json_auto_id({"type": type_, **params})
+        return await ws.receive_json()
+
+    async def save(pin: dict[str, Any] | None) -> dict[str, Any]:
+        menu = copy.deepcopy(runtime.menu_store.menu)
+        menu["items"] = [i for i in menu["items"] if i["id"] != "pnc001"]
+        item: dict[str, Any] = {"id": "pnc001", "type": "action", "name": "P", "tap": {"action": "test.echo"}}
+        if pin is not None:
+            item["pin"] = pin
+        menu["items"].append(item)
+        msg = await send("ha_menu/menu/save", menu=menu, base_rev=runtime.menu_store.rev)
+        assert msg["success"] and msg["result"]["ok"], msg
+        return msg["result"]
+
+    await save({"mode": "check"})
+    assert (await send("ha_menu/pin/set", item_id="pnc001", pin="1234"))["success"]
+    assert (await runtime.pins.async_check("pnc001", "0000")).tries_left == 4
+    # Mode code: the hash goes, the fail count stays.
+    await save({"mode": "code"})
+    assert not runtime.pins.is_set("pnc001")
+    assert runtime.pins.tries_left("pnc001") == 4
+    # No pin: the lockout goes too, and pin/status has no entry for it.
+    await save(None)
+    assert "pnc001" not in runtime.secrets.data["locks"]
+    status = await send("ha_menu/pin/status")
+    assert "pnc001" not in status["result"]
+    # Mode check again: no old PIN is active, the save warns pin_not_set.
+    result = await save({"mode": "check"})
+    assert [w["code"] for w in result["warnings"] if w["code"] == "pin_not_set"] == ["pin_not_set"]
+    assert (await runtime.pins.async_check("pnc001", "1234")).status == "not_set"

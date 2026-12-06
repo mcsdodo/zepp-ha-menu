@@ -67,8 +67,14 @@ class HaMenuRuntime:
         """The phone records of the saved menu, from the 2 s cache."""
         return self.renderer.phone_snapshot(self.menu_store.menu, self.menu_store.rev)
 
-    def item_ids(self) -> set[str]:
-        return {item["id"] for item, *_ in walk(self.menu_store.menu.get("items", [])) if isinstance(item.get("id"), str)}
+    def pin_ids(self, mode: str | None = None) -> set[str]:
+        """The ids of the items with `pin` (with mode: only that mode)."""
+        out: set[str] = set()
+        for item, *_ in walk(self.menu_store.menu.get("items", [])):
+            pin = item.get("pin")
+            if isinstance(item.get("id"), str) and isinstance(pin, dict) and (mode is None or pin.get("mode") == mode):
+                out.add(item["id"])
+        return out
 
     async def async_validate(self, menu: Any) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
         """Validation with the template time check (ha_menu/menu/validate, step 2)."""
@@ -87,8 +93,9 @@ class HaMenuRuntime:
             return {"ok": False, "errors": errors, "warnings": warnings}
         rev = await self.menu_store.async_save(menu, base_rev, user_id)
         self.async_saved()
-        # The PIN data of an item that is not in the menu now goes away.
-        await self.pins.async_forget(self.item_ids())
+        # The PIN data that the menu does not need now goes away: the hash of
+        # an item with no `pin.mode: check`, the lockout of an item with no `pin`.
+        await self.pins.async_forget(self.pin_ids(), self.pin_ids("check"))
         return {"ok": True, "rev": rev, "warnings": warnings}
 
     @callback
