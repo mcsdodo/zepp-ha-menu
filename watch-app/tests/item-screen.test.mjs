@@ -401,3 +401,10 @@ test('the PIN pad does not read after a pending answer: it goes back, and the li
   assert.equal(s.reqs.length, n)
   assert.equal(s.ev.backs, 1)
 })
+
+test('cover: the lock of a cached record ages with the cache (the card opens the cover screen with no read)', () => {
+  const item = Object.assign({}, fx.menu().items[0], { pin: true, pin_locked: 300 })
+  assert.equal(coverRows(item, tEn)[0].locked, true, 'no times: pin_locked as it is')
+  assert.equal(coverRows(item, tEn, 1000, 1000 + 60000)[0].locked, true)
+  assert.equal(coverRows(item, tEn, 1000, 1000 + 3600000)[0].locked, false)
+})

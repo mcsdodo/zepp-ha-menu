@@ -84,7 +84,10 @@ export function lockLeftS(item, at, now) {
 }
 
 // The rows of the cover buttons: [{ id, item, button, label, ... }].
-export function coverRows(item, t) {
+// at, now: the time of the states (st.link.at) and the clock, so that the
+// lock of a cached record ages (lockLeftS; the card opens the cover screen
+// with no read). Without them, pin_locked counts as it is.
+export function coverRows(item, t, at, now) {
   return coverButtons(item, t).map((b) => ({
     id: item.id + ':' + b.button,
     item: item.id,
@@ -94,7 +97,7 @@ export function coverRows(item, t) {
     action: 'call',
     confirm: str(item.confirm),
     pin: item.pin === true,
-    locked: lockedOf(item),
+    locked: lockLeftS(item, at, now) > 0,
     exit: item.exit === true,
     toggle: false,
     on: null,

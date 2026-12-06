@@ -90,7 +90,8 @@ Page(
 
     rows() {
       const item = this.call ? this.call.item() : null
-      return item ? coverRows(item, t) : []
+      const st = session()
+      return item ? coverRows(item, t, st.link ? st.link.at : null, Date.now()) : []
     },
 
     press(i, source) {

@@ -278,11 +278,11 @@ export function createListController(opts) {
     if (switchOf(st.menu, 'error', err).clear) clearAll()
     const now = isConnected()
     const stops = stopsRefresh(err)
-    if (info.background && st.menu && !st.link.strip) {
+    if (info.background && st.menu && st.link.strip !== 'phone') {
       st.link = afterBackgroundError(st.link, err, now, stops)
     } else {
-      // A foreground read, or a strip shows already: the error replaces the
-      // strip at once (the count of 2 failures is for a new strip).
+      // A foreground read, or the background read again after a phone
+      // strip (setConnected): the error replaces the strip at once.
       st.link = afterError(st.link, err, now)
       if (st.link.strip) actions.cancelConfirm()
     }

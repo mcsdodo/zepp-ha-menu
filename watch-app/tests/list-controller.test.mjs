@@ -495,3 +495,16 @@ test('a STATES answer after a CALL STALE_MENU: MENU at once', async () => {
   assert.equal(s.reqs.length, n + 1)
   assert.equal(last(s.reqs).method, METHODS.MENU)
 })
+
+test('a strip of a foreground read stays after one background failure of another kind', async () => {
+  const s = setup()
+  s.c.start()
+  await answer(s, withPhone(fx.menu()))
+  s.c.refreshNow()
+  await fail(s, { code: 'NETWORK' })
+  assert.equal(s.st.link.strip, 'ha')
+  s.timers.advance(REFRESH_MS)
+  assert.equal(s.c.background(), true)
+  await fail(s, { code: 'HTTP', status: 500 })
+  assert.equal(s.st.link.strip, 'ha', 'only a good answer ends the strip (DESIGN.md 8.4)')
+})
