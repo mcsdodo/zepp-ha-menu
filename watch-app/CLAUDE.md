@@ -10,7 +10,7 @@ A Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm): a Home Assistant menu. Th
 - [spec/screens.json](./spec/screens.json): the screen mockups (rows, states, texts).
 - [tools/spec_page.py](./tools/spec_page.py): draws the screens in SVG and writes the page.
 
-Do not edit the page by hand: the next build replaces it. A change goes through a review on the page before code: proposal, approval, code, status. Use the skill [reviewing-ha-app-changes](../.claude/skills/reviewing-ha-app-changes/SKILL.md). The local tag `ha-app-approved` marks the last approved spec; `--compare ha-app-approved` shows the rest as "Proposed changes". The tag stays local: never push it.
+Do not edit the page by hand: the next build replaces it. A change goes through a review on the page before code: proposal, approval, code, status. Use the skill [reviewing-ha-app-changes](../.claude/skills/reviewing-ha-app-changes/SKILL.md). The local tag `ha-app-approved` marks the last approved spec; `--compare ha-app-approved` shows the rest as "Proposed changes". The tag stays local: never push it. A fresh clone does not have it: ask the maintainer for the commit of the last approved spec, and make the tag with `git tag -a ha-app-approved -m "approved YYYY-MM-DD: <change>" <commit>`. Without the tag, `--compare ha-app-approved` stops with a message, and the page with no `--compare` still works.
 
 To make the page (run from the repository root): `python3 -I watch-app/tools/spec_page.py [--compare ha-app-approved] [OUT.html]`. The default OUT is `$HA_MENU_DEV/spec.html`. The page is published to an artefact only when `HA_MENU_SPEC_ARTIFACT` is set (the review skill has the steps).
 

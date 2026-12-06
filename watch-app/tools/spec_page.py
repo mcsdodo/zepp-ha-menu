@@ -679,8 +679,24 @@ def text_diff(old, new):
     return ''.join(rows)
 
 
+TAG = 'ha-app-approved'
+
+
+def ref_commit(ref):
+    """The short id of the commit of ref. Stops with a clear message when ref is not a commit here."""
+    r = subprocess.run(['git', '-C', APP, 'rev-parse', '--verify', '--quiet', '--short', ref + '^{commit}'],
+                       capture_output=True, text=True)
+    if r.returncode == 0 and r.stdout.strip():
+        return r.stdout.strip()
+    if ref == TAG:
+        sys.exit('spec_page.py: the tag %s does not exist. It is local and is not on GitHub. Make it at the commit '
+                 'of the last approved spec: git tag -a %s -m "approved YYYY-MM-DD: <change>" <commit>. '
+                 'Or run without --compare.' % (TAG, TAG))
+    sys.exit('spec_page.py: --compare %s: no such commit, tag or branch in this repository.' % ref)
+
+
 def compare_html(ref):
-    short = git('rev-parse', '--short', ref + '^{commit}').strip()
+    short = ref_commit(ref)
     old_md = git('show', '%s:./spec/SPEC.md' % ref)
     old_screens = json.loads(git('show', '%s:./spec/screens.json' % ref))['screens']
     new_md = open(SPEC, encoding='utf-8').read()

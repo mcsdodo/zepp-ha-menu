@@ -13,6 +13,8 @@ The spec in [watch-app/spec/](../../../watch-app/spec/) is the plan, and the spe
 
 The tag `ha-app-approved` marks the last spec that the maintainer approved. The tag moves only at an approval. `--compare ha-app-approved` shows what is not approved yet. It does not show a status change or a new screenshot. The tag is local: never push it. Push release tags by name only.
 
+**A fresh clone has no `ha-app-approved`.** `spec_page.py --compare ha-app-approved` then stops with a message. Ask the maintainer which commit holds the last approved spec, then make the tag there: `git tag -a ha-app-approved -m "approved YYYY-MM-DD: <change>" <commit>`. Without the tag, `spec_page.py` with no `--compare` still makes the page.
+
 **Statuses:** `planned` (approved, no code yet), `built` (in the code, the tests pass, on the watch, the maintainer did not check it yet), `verified` (the maintainer saw it work on the watch). Code that runs only in the simulator is not `built`. An idea that the maintainer did not approve does not go into the spec.
 
 ## The spec page
