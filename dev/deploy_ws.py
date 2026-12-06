@@ -1,6 +1,6 @@
-"""Websocket helper for the HA Menu deploy on the LIVE HA. Admin commands only.
+"""Websocket helper for an HA Menu deploy on an HA. Admin commands only.
 
-Env: HA_URL (https://<host>, the ha_url of the site main in HOME_CONFIG_REPO/scripts/ha_sites.py),
+Env: HA_URL (the URL of your HA, https://<host>),
 HA_TOKEN (an admin token; never printed).
 
 Usage: venv/bin/python deploy_ws.py <step> [arg]

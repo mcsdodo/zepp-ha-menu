@@ -1,15 +1,17 @@
 // End-to-end harness of HA Menu on the LOCAL test HA (127.0.0.1:8123 only).
-// The real Side Service handler (ha-app/app/shared/side-handler.js) runs
+// The real Side Service handler (watch-app/app/shared/side-handler.js) runs
 // under node against the running ha_menu integration with a watch token.
-// Run: node ha-integration/dev/e2e/run.mjs (or all.sh). Output goes to ~/.cache/ha-integration/e2e-out.
+// Run: node dev/e2e/run.mjs (or all.sh). Output goes to $HA_MENU_DEV/e2e-out.
 // Not committed. Prints a pass/fail table; exit code = fail count.
 import { readFileSync } from 'node:fs'
-import { U, ADMIN, wait, adminWs, states, makeTable, sameKeys } from './lib.mjs'
+import { U, ADMIN, DEV, wait, adminWs, states, makeTable, sameKeys } from './lib.mjs'
 import { mkdirSync } from 'node:fs'
-const OUT_DIR = '~/.cache/ha-integration/e2e-out'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+const OUT_DIR = join(DEV, 'e2e-out')
 mkdirSync(OUT_DIR, { recursive: true })
 
-const R = 'REPO/ha-app'
+const R = fileURLToPath(new URL('../../watch-app', import.meta.url))
 const { createRequestHandler } = await import(R + '/app/shared/side-handler.js')
 const { makeCtx, makeRequestId } = await import(R + '/app/shared/ctx.js')
 const { makeZeppFetch } = await import(R + '/tests/zepp_fetch.mjs')
@@ -17,7 +19,7 @@ const { glyphOf } = await import(R + '/app/shared/icons.js')
 
 const T = makeTable()
 const { check } = T
-const HASS_LOG = '~/.cache/ha-integration/hass.log'
+const HASS_LOG = join(DEV, 'hass.log')
 const logStart = readFileSync(HASS_LOG, 'utf8').length
 const MENU = JSON.parse(readFileSync(new URL('./menu_e2e.json', import.meta.url), 'utf8'))
 const PIN = '2468'

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The whole e2e run on the LOCAL test HA: node harness, panel in Chrome, node
-# harness again, then a scan of the HA log. Output: ~/.cache/ha-integration/e2e-out/.
+# harness again, then a scan of the HA log. Output: $HA_MENU_DEV/e2e-out/.
 HERE=$(cd "$(dirname "$0")" && pwd)
-STATE=${HA_MENU_DEV:-~/.cache/ha-integration}
+STATE=${HA_MENU_DEV:-$HOME/.cache/zepp-ha-menu}
+export HA_MENU_DEV=$STATE
 OUT=$STATE/e2e-out
 mkdir -p "$OUT" && cd "$OUT" || exit 1
 # HA answers its API before the integrations load: wait for ha_menu (up to 60 s).

@@ -1,4 +1,4 @@
-// The support text of the Settings App (ha-integration/DESIGN.md 8.3,
+// The support text of the Settings App (DESIGN.md 8.3,
 // "Support text"). The Side Service writes it after each Test and after
 // each watch request that failed. The user copies it by hand. It has no
 // address, no token and no names: only versions, the watch model number,

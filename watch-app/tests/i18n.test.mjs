@@ -10,7 +10,7 @@ import { format, makeT, parsePo } from '../app/shared/i18n.js'
 import { loadPo, tEn, tSk } from './po.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const DESIGN = join(HERE, '..', '..', 'ha-integration', 'DESIGN.md')
+const DESIGN = join(HERE, '..', '..', 'DESIGN.md')
 const SHARED = join(HERE, '..', 'app', 'shared')
 
 // The key table of DESIGN.md 8.9: { key: [en, sk] }.

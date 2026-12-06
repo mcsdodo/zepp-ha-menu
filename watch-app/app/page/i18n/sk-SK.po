@@ -1,4 +1,4 @@
-# HA Menu watch texts (pages and card), Slovak. ha-integration/DESIGN.md 8.9.
+# HA Menu watch texts (pages and card), Slovak. DESIGN.md 8.9.
 
 msgid "appName"
 msgstr "HA Menu"

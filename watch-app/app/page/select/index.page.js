@@ -13,7 +13,7 @@ import { DEMO_LINE, SCREEN } from '../../shared/list-geometry.js'
 import { phoneOf, paramsOf, str } from '../../shared/session.js'
 import { SELECT_CHECK_SRC } from '../../shared/assets.js'
 
-// The select list (SPEC.md, "Item screens"; ha-integration/DESIGN.md 8.5;
+// The select list (SPEC.md, "Item screens"; DESIGN.md 8.5;
 // screens.json "select"; spec_page.py select_body()). The options of the
 // item (up to 20), a check on the current option. A tap or SELECT sends the
 // option; the check moves after the answer. UP and DOWN move the ring. No

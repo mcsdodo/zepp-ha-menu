@@ -13,7 +13,7 @@ import { rowFor } from '../../shared/list-model.js'
 import { phoneOf, paramsOf, str } from '../../shared/session.js'
 import { ICON_FONT, glyphText, COVER_SRCS, COVER_SIZES } from '../../shared/assets.js'
 
-// The cover screen (SPEC.md, "Item screens"; ha-integration/DESIGN.md 8.5;
+// The cover screen (SPEC.md, "Item screens"; DESIGN.md 8.5;
 // screens.json "cover"; spec_page.py cover_body()). The state in large
 // type, and the buttons of the item: open, stop, close. UP and DOWN move
 // the ring, SELECT or a tap presses. A confirm and a PIN come before the

@@ -1,6 +1,6 @@
-// The doc rules of ha-app: no dates and no history notes in the docs, only the statuses
+// The doc rules of the watch app: no dates and no history notes in the docs, only the statuses
 // planned, built and verified, no broken relative links, and code comments that cite a
-// heading of SPEC.md or platform.md that exists. Status lives only in ha-app/spec/.
+// heading of SPEC.md or platform.md that exists. Status lives only in watch-app/spec/.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -8,20 +8,17 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const APP = join(REPO, 'ha-app')
+const APP = join(REPO, 'watch-app')
 const SPEC = join(APP, 'spec', 'SPEC.md')
 const PLATFORM = join(APP, 'platform.md')
 
 const DOCS = [
-  'ha-app/CLAUDE.md',
-  'ha-app/README.md',
-  'ha-app/IDEA_POOL.md',
-  'ha-app/platform.md',
-  'ha-app/spec/SPEC.md',
-  'ha-app/spec/screens.json',
-  'ha-app/app/README.md',
-  '.claude/skills/reviewing-ha-app-changes/SKILL.md',
-  '.claude/skills/deploying-ha-app/SKILL.md',
+  'watch-app/CLAUDE.md',
+  'watch-app/README.md',
+  'watch-app/platform.md',
+  'watch-app/spec/SPEC.md',
+  'watch-app/spec/screens.json',
+  'watch-app/app/README.md',
 ]
 const STATUS = ['planned', 'built', 'verified']
 
@@ -79,8 +76,8 @@ test('each checked doc exists', () => {
 })
 
 test('platform.md exists and research.md does not', () => {
-  assert.ok(existsSync(PLATFORM), 'ha-app/platform.md is missing')
-  assert.ok(!existsSync(join(APP, 'research.md')), 'ha-app/research.md still exists: its facts go to platform.md')
+  assert.ok(existsSync(PLATFORM), 'watch-app/platform.md is missing')
+  assert.ok(!existsSync(join(APP, 'research.md')), 'watch-app/research.md still exists: its facts go to platform.md')
 })
 
 test('the docs have no dates (git history keeps them)', () => {
@@ -94,7 +91,7 @@ test('the docs have no "(changed ... from ...)" history notes', () => {
 })
 
 test('each screen of screens.json has the status planned, built or verified', () => {
-  const screens = JSON.parse(read('ha-app/spec/screens.json')).screens
+  const screens = JSON.parse(read('watch-app/spec/screens.json')).screens
   const bad = screens
     .filter((s) => !STATUS.includes(s.status) || 'later' in s)
     .map((s) => `screen ${s.id}: ${JSON.stringify(s.status)}${'later' in s ? ', "later": ' + s.later : ''}`)
@@ -107,7 +104,7 @@ test('each status cell of a SPEC.md table is planned, built or verified', () => 
     if (!line.trim().startsWith('|')) return
     for (const cell of line.split('|').map((c) => c.trim())) {
       if (/^(planned|built|verified|later)$/i.test(cell) && !STATUS.includes(cell)) {
-        bad.push(`ha-app/spec/SPEC.md:${i + 1}: ${cell}`)
+        bad.push(`watch-app/spec/SPEC.md:${i + 1}: ${cell}`)
       }
     }
   })

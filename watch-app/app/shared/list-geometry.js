@@ -36,7 +36,7 @@ export const DEMO_LINE = { x: 90, y: 68, w: 300, h: 22, size: 17, shift: 24 }
 // text (18 px), 10 px: the text width plus 50 px. The line is 400 px wide,
 // the width of a row; at the height of the chips the round screen is about
 // as wide. The panel preview of the integration uses the same numbers
-// (ha-integration frontend/model.js CHIP_LINE), so it shows the same cut.
+// (the integration frontend/model.js CHIP_LINE), so it shows the same cut.
 // With chips the list moves down by CHIPS.shift.
 export const CHIPS = { h: 34, radius: 17, gap: 8, padL: 12, glyph: 22, glyphGap: 6, padR: 10, size: 18, line: 400, shift: 44, color: 0x16181b }
 

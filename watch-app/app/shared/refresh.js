@@ -1,5 +1,5 @@
 // The timed refresh of a list screen (SPEC.md, "States and errors", "Timed
-// refresh"; ha-integration/DESIGN.md 8.4, critique I4). Pure logic with
+// refresh"; DESIGN.md 8.4, critique I4). Pure logic with
 // injected timers. No @zos imports here.
 //
 // While the home list or a group list shows, the page sends STATES

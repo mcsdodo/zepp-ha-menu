@@ -1,5 +1,5 @@
 // The app session state that all pages share (SPEC.md, "Architecture";
-// ha-integration/DESIGN.md 8.4, 8.7). The router destroys a page on push
+// DESIGN.md 8.4, 8.7). The router destroys a page on push
 // and builds it again on back, so the state lives in the app globalData.
 // Each page boots it from the cache if it is the first page of the app
 // session (also a page that the card opened). No @zos imports here.

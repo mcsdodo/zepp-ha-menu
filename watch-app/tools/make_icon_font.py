@@ -1,20 +1,20 @@
 """HA Menu: make the row icon font of the app from Material Design Icons (MDI).
 
-    python3 -I ha-app/tools/make_icon_font.py MDI_DIR [--pua]
+    python3 -I watch-app/tools/make_icon_font.py MDI_DIR [--pua]
 
 MDI_DIR holds the two MDI npm packages, unpacked (outside the repository):
 
-    mkdir -p ~/.cache/ha-app/mdi && cd ~/.cache/ha-app/mdi
+    mkdir -p "$HA_MENU_DEV/mdi" && cd "$HA_MENU_DEV/mdi"
     npm pack @mdi/font@7.4.47 @mdi/svg@7.4.47
     mkdir font svg
     tar xzf mdi-font-7.4.47.tgz -C font && tar xzf mdi-svg-7.4.47.tgz -C svg
 
 The script writes (SPEC.md, "Row icons"):
-  - ha-app/app/assets/default.r/fonts/mdi.ttf  the subset font: the icons with the MDI tag
-                                               "Home Automation", and EXTRA.
-  - ha-app/app/shared/mdi-glyphs.js            the MDI name of each icon and its code point
-                                               in that font.
-  - ha-app/tools/MDI-LICENSE.txt               the license of the MDI package.
+  - watch-app/app/assets/default.r/fonts/mdi.ttf  the subset font: the icons with the MDI tag
+                                                  "Home Automation", and EXTRA.
+  - watch-app/app/shared/mdi-glyphs.js            the MDI name of each icon and its code point
+                                                  in that font.
+  - watch-app/tools/MDI-LICENSE.txt               the license of the MDI package.
 
 MDI puts its icons at U+F0001 and up, above U+FFFF. --pua moves them to U+E000 and up, in
 the order of the names. The app needs --pua: on the watch, the system emoji font has its own

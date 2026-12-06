@@ -1,17 +1,17 @@
 // A fake HA Menu integration for a test of HA Menu in the Zepp OS Simulator.
 // No call goes to a real HA, so a tap in the simulator opens no door.
 //
-//   node ha-app/tests/sim_mock.mjs [port] [token]
+//   node watch-app/tests/sim_mock.mjs [port] [token]
 //
 // The Side Service of the simulator cannot reach the Windows PC at
 // 127.0.0.1 (seen in the simulator: its fetch hangs, so MENU gets no answer and
 // the watch shows "No answer" or "Phone unreachable"). So listen on the
 // LAN address of the VM:
-//   HOST=0.0.0.0 node ha-app/tests/sim_mock.mjs 8123
+//   HOST=0.0.0.0 node watch-app/tests/sim_mock.mjs 8123
 // open the port for the Windows PC only (remove the rule after the test):
-//   ufw allow from 192.0.2.10 to any port 8123 proto tcp
+//   ufw allow from <pc-address> to any port 8123 proto tcp
 // and set the HA address in the Settings App Simulator to
-// http://192.0.2.20:8123, and the token to the one given here (default:
+// http://<vm-address>:8123, and the token to the one given here (default:
 // the test token of fixtures/answers.mjs). Each request is printed, so the
 // VM sees what the Side Service does.
 //

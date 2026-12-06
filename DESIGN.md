@@ -4,15 +4,15 @@ This file is the binding design of HA Menu release 1. It is the contract between
 
 **Labels.** A claim about HA, HACS or Zepp OS has a label and a source:
 
-- "read": the source file or the doc was read. HA source paths are in the installed `homeassistant` 2026.11.2 package of the test venv, `~/.cache/ha-integration/venv/lib/python3.14/site-packages/homeassistant/`, written below as `ha/...`.
-- "summary": a research report summarized the source. The reports: [ha-integration.md](../../../.cache/ha-integration/research/ha-integration.md), [zeppos.md](../../../.cache/ha-integration/research/zeppos.md), [current.md](../../../.cache/ha-integration/research/current.md), [amazha.md](../../../.cache/ha-integration/research/amazha.md), [other-apps.md](../../../.cache/ha-integration/research/other-apps.md), the proposal [design.md](../../../.cache/ha-integration/research/design.md) and its review [critique.md](../../../.cache/ha-integration/research/critique.md).
+- "read": the source file or the doc was read. HA source paths are in the installed `homeassistant` 2026.11.2 package of the test venv, `$HA_MENU_DEV/venv/lib/python3.14/site-packages/homeassistant/`, written below as `ha/...`.
+- "summary": a research report summarized the source. The reports: `ha-integration.md`, `zeppos.md`, `current.md`, `amazha.md`, `other-apps.md`, the proposal `design.md` and its review `critique.md`. These reports are not in the repository.
 - "inferred": a conclusion. A builder checks it with a test.
 
 **Status words** (ha-app doc rules): planned, built, verified. Each feature in this file is planned.
 
 **Rules for all builders.**
 
-- Never call the live HA. Use the test HA on `127.0.0.1` (port 8123, section 15.4) (start and stop: `~/.cache/ha-integration/tools/hass.sh`, only by the orchestrator, section 15.4; admin token in `~/.cache/ha-integration/test-token`).
+- Never call the live HA. Use the test HA on `127.0.0.1` (port 8123, section 15.4) (start and stop: `dev/hass.sh`, only by the orchestrator, section 15.4; admin token in `$HA_MENU_DEV/test-token`).
 - The watch sends only an item id. The integration takes the action and its data from the stored menu.
 - The phone endpoints never accept template text.
 - Each name in section 2 means one thing. Use it in code, in tests and in texts.
@@ -83,7 +83,7 @@ Release 1 has all features below. Part: I = integration backend (builder 1), P =
 
 ### 1.5 Critique fixes
 
-Each fix of [critique.md](../../../.cache/ha-integration/research/critique.md) and the section that applies it.
+Each fix of the review `critique.md` (a research report, not in the repository) and the section that applies it.
 
 | Fix | What this design does | Section |
 |---|---|---|
@@ -139,8 +139,8 @@ One word, one meaning. These names are the same in the JSON, in the code and in 
 | toggle wait | After the action of a toggle, the integration waits for the entity to leave its old state. Option `toggle_wait_s`, default 2 s. |
 | budget | The time that `/call` may use, sent by the Side Service in `budget_ms`. |
 | demo | A sample home that the Side Service answers from. No call leaves the phone. |
-| Side Service | The phone part of the app (`ha-app/app/app-side/`). |
-| Settings App | The settings page of the app in the Zepp phone app (`ha-app/app/setting/`). |
+| Side Service | The phone part of the app (`watch-app/app/app-side/`). |
+| Settings App | The settings page of the app in the Zepp phone app (`watch-app/app/setting/`). |
 | panel | The HA sidebar page "HA Menu". |
 
 ---
@@ -160,8 +160,8 @@ keys, i18n                 glyph map, demo data                            phone
 |---|---|---|---|
 | Integration backend (`custom_components/ha_menu/`, Python) | 1 | Stores and validates the menu. Renders each item. Runs the action by id with the checks of section 4.6. Serves the phone views (section 4), the websocket commands (section 5), the panel files, the config flow, the options, the diagnostics, the import and export file, the token button, the Watches records, the PIN store. | Draw anything. Accept template text from the phone. |
 | Panel (`custom_components/ha_menu/frontend/`, plain JS ES modules, no build step) | 2 | The 4 tabs of section 11. It talks only to the websocket commands of section 5 and to the core command `render_template`. | Call the phone views. Hold menu logic that the backend does not check again. |
-| Side Service and Settings App ([app-side/](../ha-app/app/app-side/), [setting/](../ha-app/app/setting/), [shared/](../ha-app/app/shared/)) | 3 | Calls the phone views on 1 of 2 addresses with the timeouts of section 4.2. Adds the glyph code point to each icon name. Answers from the demo data in demo mode. Gives the phone options to the watch. | Parse a menu, render templates, apply emoji or icon rules. These files go away: `shared/menu.js` (parse), `shared/states.js`, `shared/emoji.js`, `shared/actions.js`, the rules of `shared/icons.js`. |
-| Watch app ([page/](../ha-app/app/page/), [app-widget/](../ha-app/app/app-widget/), [shared/](../ha-app/app/shared/)) | 3 | Draws the rows, chips, the card and the new screens. Keeps the cache. Timed refresh. Confirm, hold, PIN pad, level, select, cover, history, app launch. | Talk to HA. |
+| Side Service and Settings App ([app-side/](watch-app/app/app-side/), [setting/](watch-app/app/setting/), [shared/](watch-app/app/shared/)) | 3 | Calls the phone views on 1 of 2 addresses with the timeouts of section 4.2. Adds the glyph code point to each icon name. Answers from the demo data in demo mode. Gives the phone options to the watch. | Parse a menu, render templates, apply emoji or icon rules. These files go away: `shared/menu.js` (parse), `shared/states.js`, `shared/emoji.js`, `shared/actions.js`, the rules of `shared/icons.js`. |
+| Watch app ([page/](watch-app/app/page/), [app-widget/](watch-app/app/app-widget/), [shared/](watch-app/app/shared/)) | 3 | Draws the rows, chips, the card and the new screens. Keeps the cache. Timed refresh. Confirm, hold, PIN pad, level, select, cover, history, app launch. | Talk to HA. |
 
 ### 3.2 The contracts between builders
 
@@ -217,7 +217,7 @@ Each builder makes the JSON examples of this file into test fixtures of its own.
 
 ### 4.2 Time budgets
 
-The watch and Side Service timeouts of [messages.js](../ha-app/app/shared/messages.js) stay (read):
+The watch and Side Service timeouts of [messages.js](watch-app/app/shared/messages.js) stay (read):
 
 | Constant | Value | Use |
 |---|---|---|
@@ -390,7 +390,7 @@ Other types add their own field: `"value": 60` (`level`), `"option": "light_spee
 
 `not_ready`: the store is not loaded yet (HA start). Any view can answer it.
 
-**Mapping.** The Side Service maps an answer by its `code` when it can read the body. That the Zepp `fetch` gives the body of a 4xx answer is inferred: [ha-client.js](../ha-app/app/shared/ha-client.js) reads `res.status` and `res.body` of any answer (read), but no 4xx body was seen on the phone. Some statuses have more than one `code` (400, 422, 503), so with no body the Side Service uses this fallback for each status:
+**Mapping.** The Side Service maps an answer by its `code` when it can read the body. That the Zepp `fetch` gives the body of a 4xx answer is inferred: [ha-client.js](watch-app/app/shared/ha-client.js) reads `res.status` and `res.body` of any answer (read), but no 4xx body was seen on the phone. Some statuses have more than one `code` (400, 422, 503), so with no body the Side Service uses this fallback for each status:
 
 | Status, no body | `CALL` | `MENU`, `STATES` | `HISTORY` |
 |---|---|---|---|
@@ -615,7 +615,7 @@ The template field preview uses the core command `render_template` with `report_
 | `level` | level | object | no | optional overrides `{"min"?, "max"?, "step"?, "unit"?}`. Defaults: 6.6. `min < max`, `step > 0`. |
 | `app` | app | object | no | required. `{"target": <one of 6.6 system apps>}` |
 
-**Colors:** `ok` (green), `bad` (red), `on` (orange), `muted` (grey). **Marks:** `lock`, `lock-open`, `pause`, `""`. These are the tones and the lead icons that the watch has now ([list-model.js](../ha-app/app/shared/list-model.js), [assets.js](../ha-app/app/shared/assets.js), read).
+**Colors:** `ok` (green), `bad` (red), `on` (orange), `muted` (grey). **Marks:** `lock`, `lock-open`, `pause`, `""`. These are the tones and the lead icons that the watch has now ([list-model.js](watch-app/app/shared/list-model.js), [assets.js](watch-app/app/shared/assets.js), read).
 
 **Confirm rule (E4, T3).** An item needs a confirm now when it has `confirm` and `when` is empty or renders true (the truth rule of 7.2 step 2: any result except `false`, `0`, `no`, `off`, `none` and `""`). The integration renders `when` for each record (`confirm` field of the record) and again at call time (4.6 step 9). On the card, a 428 asks for one more tap (8.7).
 
@@ -903,7 +903,7 @@ The integration renders the items of the menu in menu order, parents before chil
 4. Removed (it was the emoji rule of `emoji_marks`). The state text stays as it is: an emoji in it gives no mark and no color. The other steps keep their numbers.
 5. `states` map. The key is the result of `state` when `state` is a template, else `raw`. An exact key match, else `"*"`, else no match. A match gives `text` (replaces the state text when present), `color` and `mark`.
 6. `color` template. Its result wins when it is one of the 4 colors. Another result is ignored.
-7. Default color, when steps 5 and 6 gave none: the domain defaults below, then `on` for a toggle that is on, then, for a group with `state` `""` and `color` `""`, `on` if one of its toggle children (not hidden, record without `visible: false`) is on; else `muted`. The integration sets this group color after the records of the children. Such a group gets the record field `count: true` (8.5: the watch counts the children, as [list-model.js](../ha-app/app/shared/list-model.js) `groupSub` does now, read).
+7. Default color, when steps 5 and 6 gave none: the domain defaults below, then `on` for a toggle that is on, then, for a group with `state` `""` and `color` `""`, `on` if one of its toggle children (not hidden, record without `visible: false`) is on; else `muted`. The integration sets this group color after the records of the children. Such a group gets the record field `count: true` (8.5: the watch counts the children, as [list-model.js](watch-app/app/shared/list-model.js) `groupSub` does now, read).
 8. `icon` (7.4).
 9. `confirm.when`, with the truth rule of step 2. The record `confirm` is the confirm text when a confirm is needed now, else `""`.
 10. Type fields: `on` (toggle), `level`, `options` and `option` (select), `position` (cover), `pin` and `pin_locked`, `count` (group).
@@ -938,7 +938,7 @@ The record field `icon` is a font name without `mdi:`. The first of these that i
 3. The domain default of the entity: `light` `lightbulb`, `switch` `power-socket-eu`, `fan` `fan`, `lock` `lock`, `cover` `garage`, `valve` `valve`, `climate` `thermostat`, `media_player` `television`, `alarm_control_panel` `shield-home`, `sensor` `gauge`, `input_number` `gauge`, `number` `gauge`, `input_boolean` `toggle-switch-variant`, `script` `play`, `button` `power`.
 4. The type default: `action` `play`, `toggle` `power`, `info` `gauge`, `group` `folder-home`, `cover` `garage`, `level` `gauge`, `select` `home-switch`, `app` `home-assistant`.
 
-All names above are in the font (read: [mdi-glyphs.js](../ha-app/app/shared/mdi-glyphs.js)). The font list is the 661 names of `mdi-glyphs.js` (summary, `current.md` 2.6). The tool `ha-integration/tools/make_icons_json.py` writes them to `custom_components/ha_menu/frontend/icons.json` (a JSON list of names). The backend and the panel read that file. Builder 1 owns the tool and the file: it makes and commits `icons.json` as its first task, before builder 2 needs it. Builder 2 only reads it. A group with no icon of its own and no entity uses the icon of its first child whose icon is not a type default, else `folder-home` (the group rule of [icons.js](../ha-app/app/shared/icons.js), read).
+All names above are in the font (read: [mdi-glyphs.js](watch-app/app/shared/mdi-glyphs.js)). The font list is the 661 names of `mdi-glyphs.js` (summary, `current.md` 2.6). The tool `tools/make_icons_json.py` writes them to `custom_components/ha_menu/frontend/icons.json` (a JSON list of names). The backend and the panel read that file. Builder 1 owns the tool and the file: it makes and commits `icons.json` as its first task, before builder 2 needs it. Builder 2 only reads it. A group with no icon of its own and no entity uses the icon of its first child whose icon is not a type default, else `folder-home` (the group rule of [icons.js](watch-app/app/shared/icons.js), read).
 
 ### 7.5 Time limits and the cache
 
@@ -1038,14 +1038,14 @@ The `rev` and `arev` values above are samples. The hidden item `h0d3nn` is not i
 
 ## 8. Watch app and Side Service
 
-Builder 3 changes [ha-app/app/](../ha-app/app/). The watch uses the new type names and `id` directly (critique I5): no mapping layer. The changes that the operator sees also go on the ha-app spec page as a proposal before the build (skill `reviewing-ha-app-changes`, root `CLAUDE.md`).
+Builder 3 changes [watch-app/app/](watch-app/app/). The watch uses the new type names and `id` directly (critique I5): no mapping layer. The changes that the operator sees also go on the watch app spec page as a proposal before the build (skill `reviewing-ha-app-changes`, root `CLAUDE.md`).
 
 ### 8.1 What the Side Service passes to the watch
 
 - **MENU answer to the watch** = the integration `menu` answer (7.7), plus:
-  - `glyph` (integer) next to each `icon` of each item and each chip: the code point from `MDI_GLYPHS` of [mdi-glyphs.js](../ha-app/app/shared/mdi-glyphs.js). A name that is not in the map gets no `glyph` (the watch then draws `circle-small`, as [assets.js](../ha-app/app/shared/assets.js) `glyphFor` does now).
+  - `glyph` (integer) next to each `icon` of each item and each chip: the code point from `MDI_GLYPHS` of [mdi-glyphs.js](watch-app/app/shared/mdi-glyphs.js). A name that is not in the map gets no `glyph` (the watch then draws `circle-small`, as [assets.js](watch-app/app/shared/assets.js) `glyphFor` does now).
   - `phone`: `{"demo": false, "haptics": false, "screen_on": false, "reset": "<id or ''>"}` from the settings (8.3). In demo mode `phone.demo` is `true`. The answer has no other demo field.
-- **STATES answer to the watch** = `{rev, chips, card, records, phone}`, with `glyph` added to each record icon and chip icon (also the icon of a `visible: false` record). The watch replaces the record fields of each item whole (7.6): it keeps only the static fields (`id`, `type`, `name`, `arev`, `exit`, `title`, `items`, `buttons`, `app`, `history`) and puts the new record over them. `applyStates` of [list-model.js](../ha-app/app/shared/list-model.js) merges with `Object.assign` now (read), so it changes. The same rule applies to the `item` of a CALL answer.
+- **STATES answer to the watch** = `{rev, chips, card, records, phone}`, with `glyph` added to each record icon and chip icon (also the icon of a `visible: false` record). The watch replaces the record fields of each item whole (7.6): it keeps only the static fields (`id`, `type`, `name`, `arev`, `exit`, `title`, `items`, `buttons`, `app`, `history`) and puts the new record over them. `applyStates` of [list-model.js](watch-app/app/shared/list-model.js) merges with `Object.assign` now (read), so it changes. The same rule applies to the `item` of a CALL answer.
 - **CALL answer** = `{ok, item, pending?}` with `glyph` added to `item`.
 - **HISTORY answer** = the integration answer of 4.7 as it is.
 - The Side Service keeps no menu copy. It keeps only `goodBase` (the address that answered last) and the last `ctx`.
@@ -1062,9 +1062,9 @@ The watch sends `{method, params}`. Every request has `params.ctx = {"src": <dev
 | `HISTORY` | `id`, `ctx` | `GET /history?id=` | 4.7 |
 | `DEMO` | `on` (boolean) | writes the setting `demo` | `{ok: true}`. The watch then sends `MENU` at once. |
 
-Errors are plain objects `{code, message, status?, demo}` (`demo`: the demo setting now, 8.7 "Demo switch") plus the extra fields of 4.6 (`confirm`, `tries_left`, `retry_after_s`, `retry_after_ms`, `api`, `api_min`). `toPlainError` of [errors.js](../ha-app/app/shared/errors.js) must keep these fields.
+Errors are plain objects `{code, message, status?, demo}` (`demo`: the demo setting now, 8.7 "Demo switch") plus the extra fields of 4.6 (`confirm`, `tries_left`, `retry_after_s`, `retry_after_ms`, `api`, `api_min`). `toPlainError` of [errors.js](watch-app/app/shared/errors.js) must keep these fields.
 
-Before any fetch, the Side Service checks the settings: demo on: answer from the demo (8.10). No address or no token: `NOT_SET_UP` (the code `NO_ADDRESS` of [errors.js](../ha-app/app/shared/errors.js) goes away: it becomes `NOT_SET_UP`). An address that is not `http(s)://host[:port]` with an optional `/` at the end: `BAD_ADDRESS`. A token that fails the character check (8.3): `BAD_TOKEN`. These send nothing to HA. The Side Service reads the settings at each request, so after a change of `demo`, an address or the token, the next request gets the demo, `NOT_SET_UP` or the real HA at once.
+Before any fetch, the Side Service checks the settings: demo on: answer from the demo (8.10). No address or no token: `NOT_SET_UP` (the code `NO_ADDRESS` of [errors.js](watch-app/app/shared/errors.js) goes away: it becomes `NOT_SET_UP`). An address that is not `http(s)://host[:port]` with an optional `/` at the end: `BAD_ADDRESS`. A token that fails the character check (8.3): `BAD_TOKEN`. These send nothing to HA. The Side Service reads the settings at each request, so after a change of `demo`, an address or the token, the next request gets the demo, `NOT_SET_UP` or the real HA at once.
 
 ### 8.3 Settings App
 
@@ -1074,7 +1074,7 @@ Labels follow the phone language (critique N15; inferred: the Settings App reads
 |---|---|---|---|
 | `haUrl` | TextInput "HA address" | `""` (placeholder `https://homeassistant.local:8123`) | The private default goes away (E2). A new non-empty value writes `demo` = `"0"` (critique I2). |
 | `haUrl2` | TextInput "Second address" | `""` | optional |
-| `token` | TextInput "Token" | `""` | Never shown, as now ([settings.js](../ha-app/app/shared/settings.js) `tokenPlaceholder`). Character check: `^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$` (a JWT, 3 parts). A failed check shows a red line "The token is not complete or has a wrong character. Copy it again." under the field. |
+| `token` | TextInput "Token" | `""` | Never shown, as now ([settings.js](watch-app/app/shared/settings.js) `tokenPlaceholder`). Character check: `^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$` (a JWT, 3 parts). A failed check shows a red line "The token is not complete or has a wrong character. Copy it again." under the field. |
 | `demo` | Toggle "Demo mode" | `"0"` | 8.10 |
 | `haptics` | Toggle "Buzz on the result" | `"0"` | 8.8 |
 | `screenOn` | Toggle "Screen stays on" | `"0"` | 8.8 |
@@ -1105,7 +1105,7 @@ Test: address 1 OK, address 2 NETWORK
 
 ### 8.4 Timed refresh (E1, critique I4)
 
-- While the home list or a group list shows, the page sends `STATES` 8 s after the answer (good or bad) of the last read. Not on a fixed interval. Not while a read waits ([reader.js](../ha-app/app/shared/reader.js) `start()` already refuses a second read).
+- While the home list or a group list shows, the page sends `STATES` 8 s after the answer (good or bad) of the last read. Not on a fixed interval. Not while a read waits ([reader.js](watch-app/app/shared/reader.js) `start()` already refuses a second read).
 - A timed read is a **background read**:
   - It does not call `clearResults()`: an error or "unchanged" text stays until the next foreground read or tap.
   - It does not cancel a confirm.
@@ -1133,15 +1133,15 @@ Test: address 1 OK, address 2 NETWORK
 
 Tone and lead come from the record `color` and `mark`. A record with `visible: false` hides the row. A record with `error: "template"` and an empty state shows "template error" in grey.
 
-**Group count.** The watch counts the toggle children of a group whose record has no `visible: false`: M is their number, N the number with `on: true`, as [list-model.js](../ha-app/app/shared/list-model.js) `groupSub` does now (read, line 77). When the group record `state` is `""`, the state line is `groupCountOn` ("N of M on"); a group with no toggle child has no state line. When the group record has `count: true` (no `state` and no `color` in the item, 7.2 step 7), the tone is also from the count: `on` when N > 0, else `muted`. Else the tone is the record `color`. The watch counts again after each new record of a child (STATES or a CALL answer), so a CALL answer of a child updates the group row at once.
+**Group count.** The watch counts the toggle children of a group whose record has no `visible: false`: M is their number, N the number with `on: true`, as [list-model.js](watch-app/app/shared/list-model.js) `groupSub` does now (read, line 77). When the group record `state` is `""`, the state line is `groupCountOn` ("N of M on"); a group with no toggle child has no state line. When the group record has `count: true` (no `state` and no `color` in the item, 7.2 step 7), the tone is also from the count: `on` when N > 0, else `muted`. Else the tone is the record `color`. The watch counts again after each new record of a child (STATES or a CALL answer), so a CALL answer of a child updates the group row at once.
 
 **request_id.** The watch makes one for each user action: `<wid>-<Date.now() base 36>-<random base 36, 6 characters>`. It does not use `getRandomValues` (API 5.0, summary, `zeppos.md`). The row keeps it until the result shows. Retry on the card sends the same id. A new tap sends a new id.
 
 **Confirm.** As now: 3 s, the second tap 0.6 s or more after the first. CALL sends `confirmed: true` after the confirm taps. A 428 `CONFIRM` answer puts the row into the confirm state with the text of the error (`confirm`), as if the first tap had armed it. The row then needs one more tap.
 
-**Hold** (critique I3). After "no answer" the row sends nothing for `opts.hold_ms` (default 10000; `NO_ANSWER_HOLD_MS` of [row-actions.js](../ha-app/app/shared/row-actions.js) becomes this value).
+**Hold** (critique I3). After "no answer" the row sends nothing for `opts.hold_ms` (default 10000; `NO_ANSWER_HOLD_MS` of [row-actions.js](watch-app/app/shared/row-actions.js) becomes this value).
 
-**Results.** `ok` with `pending: true`: the row shows "sent" for `DONE_MS`, then the page reads `STATES` at once. A `toggle`, 200, not `pending`, and the record `on` equals the `on` that the watch sent: the row shows "unchanged", as now (read, [row-actions.js](../ha-app/app/shared/row-actions.js) lines 216 to 218). A `pending` answer never gives "unchanged". `BUSY`: the row shows "still running", no hold. Other errors: 8.6.
+**Results.** `ok` with `pending: true`: the row shows "sent" for `DONE_MS`, then the page reads `STATES` at once. A `toggle`, 200, not `pending`, and the record `on` equals the `on` that the watch sent: the row shows "unchanged", as now (read, [row-actions.js](watch-app/app/shared/row-actions.js) lines 216 to 218). A `pending` answer never gives "unchanged". `BUSY`: the row shows "still running", no hold. Other errors: 8.6.
 
 **Exit (E7).** After a good result (not `pending`) of an item with `exit: true`: show "done" for 1 s, then `home()` of `@zos/router` (summary, `zeppos.md`; `home.mdx` exists, critique). Test on the watch from a list and from the card (critique N7: AmazHA had a blank home screen on this path).
 
@@ -1155,7 +1155,7 @@ Tone and lead come from the record `color` and `mark`. A record with `visible: f
 
 **History screen (M6).** `HISTORY` request. The value `now` and the unit in large type, 24 bars (`HISTOGRAM`, API 2.0, summary, `zeppos.md`), `null` bars empty, the texts `historySpan`, `historyMin` and `historyMax` under it. No refresh. `NO_HISTORY` (4.7): the screen shows `historyNone`.
 
-**App row (M7).** Call `launchApp({ appId: <constant of 6.6>, native: true })` of `@zos/router` in `try` / `catch` (summary, `zeppos.md`: `launchApp({ appId, url, native, params })`). The doc gives `checkSystemApp(option): void`, with no return value (read, `router/checkSystemApp.mdx`, "Type"). So use the result of `checkSystemApp(appId)` only if the simulator shows a return value. If an exception occurs, or nothing opens: "not available on this watch" (`notAvailable`). Builder 3 tests each target in the simulator and records the result in [platform.md](../ha-app/platform.md).
+**App row (M7).** Call `launchApp({ appId: <constant of 6.6>, native: true })` of `@zos/router` in `try` / `catch` (summary, `zeppos.md`: `launchApp({ appId, url, native, params })`). The doc gives `checkSystemApp(option): void`, with no return value (read, `router/checkSystemApp.mdx`, "Type"). So use the result of `checkSystemApp(appId)` only if the simulator shows a return value. If an exception occurs, or nothing opens: "not available on this watch" (`notAvailable`). Builder 3 tests each target in the simulator and records the result in [platform.md](watch-app/platform.md).
 
 **Chips (T5).** Home screen only: one line of up to 3 chips above the list: the glyph and the text in the chip color. No tap. The watch draws the chips in order and stops at the first chip that does not fit whole on the line. The panel preview shows the same cut and a warning.
 
@@ -1189,27 +1189,27 @@ Tone and lead come from the record `color` and `mark`. A record with `visible: f
 | a bug in the Side Service | `INTERNAL` | note "Error" (`error`) | row "Error" |
 | no Bluetooth to the phone (watch side) | (no code) | strip "Phone unreachable" (`phoneUnavailable`), as now | strip, as now |
 
-The zml codes keep their meaning ([texts.js](../ha-app/app/shared/texts.js) `errorText`, read). `BAD_MENU`, `UNKNOWN_METHOD` and `INTERNAL` stay. `NO_ADDRESS` becomes `NOT_SET_UP` (8.2). The 400 `no_action` row and the 422 `bad_value` row use the body; the no-body fallback is the table of 4.6, "Mapping". The Side Service reads `api` and `api_min` of each `menu` answer: `api < APP_API_MIN` gives `UPDATE_INTEGRATION`, `api_min > APP_API` gives `UPDATE_APP`. Release 1: `APP_API = 1`, `APP_API_MIN = 1`.
+The zml codes keep their meaning ([texts.js](watch-app/app/shared/texts.js) `errorText`, read). `BAD_MENU`, `UNKNOWN_METHOD` and `INTERNAL` stay. `NO_ADDRESS` becomes `NOT_SET_UP` (8.2). The 400 `no_action` row and the 422 `bad_value` row use the body; the no-body fallback is the table of 4.6, "Mapping". The Side Service reads `api` and `api_min` of each `menu` answer: `api < APP_API_MIN` gives `UPDATE_INTEGRATION`, `api_min > APP_API` gives `UPDATE_APP`. Release 1: `APP_API = 1`, `APP_API_MIN = 1`.
 
 ### 8.7 Shortcut card
 
 - **Tiles (E3, critique N2).** The ids of `card.tiles`, looked up in the cached menu at all levels. An id that is not in the cache is skipped. An empty `card.tiles` gives the first 3 top-level items. Then the tile "More" (opens the home screen), as now.
 - A tile whose record has `visible: false` is grey, with its name and the icon of the record. Its tap opens the app on the item.
-- **Open the app on the item.** For a top-level item: `push({url: "page/home/index.page", params: JSON.stringify({focus: <id>})})`. For a child: `push({url: "page/group/index.page", params: JSON.stringify({id: <group id>, focus: <id>})})`, as the card opens a page now (read, [app-widget/index.js](../ha-app/app/app-widget/index.js) line 36). The page puts the focus ring on the row of `focus` and scrolls to it. A row with `visible: false` is not drawn, so the ring goes to the first row.
+- **Open the app on the item.** For a top-level item: `push({url: "page/home/index.page", params: JSON.stringify({focus: <id>})})`. For a child: `push({url: "page/group/index.page", params: JSON.stringify({id: <group id>, focus: <id>})})`, as the card opens a page now (read, [app-widget/index.js](watch-app/app/app-widget/index.js) line 36). The page puts the focus ring on the row of `focus` and scrolls to it. A row with `visible: false` is not drawn, so the ring goes to the first row.
 - **Title (T6).** `card.title` from the cache, else "HA Menu", with the age of the states ("2 min ago"), as now. The title is as old as the last read of the app (critique: "the card cannot use Bluetooth").
-- **Taps.** `action` and `toggle` tiles: 2 taps, 3 when `confirm` is not empty (as now: `CARD_TAPS`, `CARD_TAPS_CONFIRM` of [card-action.js](../ha-app/app/shared/card-action.js)). A 428 on the card: the screen goes to the confirm state and asks for one more tap (critique N11). A tile of an item with `pin: true` opens the PIN screen. `group` opens the group screen. `cover`, `level`, `select`, `info` with history, `app`: open the screen of the item. `info` with no history: opens the app on the item (above).
+- **Taps.** `action` and `toggle` tiles: 2 taps, 3 when `confirm` is not empty (as now: `CARD_TAPS`, `CARD_TAPS_CONFIRM` of [card-action.js](watch-app/app/shared/card-action.js)). A 428 on the card: the screen goes to the confirm state and asks for one more tap (critique N11). A tile of an item with `pin: true` opens the PIN screen. `group` opens the group screen. `cover`, `level`, `select`, `info` with history, `app`: open the screen of the item. `info` with no history: opens the app on the item (above).
 - **Retry** (critique I11 #24). The error screen of the card action shows "Retry" for `TIMEOUT`, `NETWORK`, `BUSY` and zml timeouts, for 5 s. A tap sends CALL with the same `request_id`.
 - **Build id** (critique I11 #34). The cache holds `build` (the app version code of the page that wrote it). The card compares it with its own code constant. A difference shows "Restart the watch" under the title.
 - **Demo.** In demo mode (`phone.demo` of the cache is `true`) the card shows the line "Demo" (`cardDemo`) (critique I2).
 - **SELECT key.** The card registers `onKey` of `@zos/interaction` in `onResume` and keeps a focus flag (true in `onResume`, false in `onPause` and `onDestroy`). It does not call `offKey`: `onKey` has one registration, and an `offKey` could remove the keys of the page that the card opened. With the focus, a SELECT click does the tap of a tile for the item of `card.select` (the item is looked up in the cached menu at all levels, as a tile; the press is tap 1, see "Taps"). An empty `card.select`, an id that is not in the cache, or no cache: the home screen. Every other key, and SELECT with no focus, returns false (the system action).
 
-**Cache v2.** Key `ha-menu.cache`, value `{v: 2, at, build, reset, menu}`. `menu` is the MENU answer with the records merged by `id`, with `phone`. `CACHE_VERSION` becomes 2, so an old cache is not read ([cache.js](../ha-app/app/shared/cache.js), read). `validItems` checks a string `id` and a string `type`.
+**Cache v2.** Key `ha-menu.cache`, value `{v: 2, at, build, reset, menu}`. `menu` is the MENU answer with the records merged by `id`, with `phone`. `CACHE_VERSION` becomes 2, so an old cache is not read ([cache.js](watch-app/app/shared/cache.js), read). `validItems` checks a string `id` and a string `type`.
 
 **Demo switch.** The Side Service puts `demo` (the setting now, a boolean) into each answer: `phone.demo` in MENU and STATES answers, and the field `demo` in each error object (8.2). When this value differs from the `phone.demo` of the cache, the watch clears the cache, then handles the answer as with no cache: a MENU answer is drawn, a STATES answer is dropped and the watch sends `MENU`, an error shows its screen or strip (for example `NOT_SET_UP` gives the "Not set up" screen). So a demo menu does not stay in the cache or on the card after the demo ends. A CALL sent before the first answer after the switch can carry a demo id; HA answers 410 `unknown_item`, and the error carries `demo`, so the cache is cleared.
 
 ### 8.8 Haptics and screen-on (E10, E11)
 
-- **Haptics.** `phone.haptics` true: the page gives `buzz` to [row-actions.js](../ha-app/app/shared/row-actions.js) (the optional hook exists, read) and to the card action. It buzzes only for `ok` and `error`, never for `tap`. `ok`: `VIBRATOR_SCENE_SHORT_MIDDLE`; `error`: `VIBRATOR_SCENE_DURATION` (summary, `zeppos.md` "Vibration": modes of `Vibrator.start`, API 2.0).
+- **Haptics.** `phone.haptics` true: the page gives `buzz` to [row-actions.js](watch-app/app/shared/row-actions.js) (the optional hook exists, read) and to the card action. It buzzes only for `ok` and `error`, never for `tap`. `ok`: `VIBRATOR_SCENE_SHORT_MIDDLE`; `error`: `VIBRATOR_SCENE_DURATION` (summary, `zeppos.md` "Vibration": modes of `Vibrator.start`, API 2.0).
 - **Screen-on.** `phone.screen_on` true: each page of the app calls `setPageBrightTime({ brightTime: 300000 })` and `pauseDropWristScreenOff({ duration: 300000 })` at build, and again after a key or a tap (at most once each 60 s). The system resets them when the page closes (summary, `zeppos.md` "Screen and dialogs").
 - Both are off by default. SPEC.md now says "The app does not vibrate": the spec proposal changes this to "The app vibrates only when the option is on".
 
@@ -1297,7 +1297,7 @@ The zml codes keep their meaning ([texts.js](../ha-app/app/shared/texts.js) `err
 | `stop` | Stop | Stop |
 | `close` | Close | Zatvoriť |
 
-The Settings App keys (`haAddress`, `secondAddress`, `token`, `tokenHidden`, `tokenBadChars`, `test`, `testRunning`, `testOk` "OK, {n} items" / "OK, {n} položiek" with the Slovak plural of [texts.js](../ha-app/app/shared/texts.js) `itemsWord`, `addressLine`, `demoMode`, `haptics`, `screenOn`, `resetCache`, `supportText`, and the 8.3 result texts) follow the same rules. Builder 3 writes them.
+The Settings App keys (`haAddress`, `secondAddress`, `token`, `tokenHidden`, `tokenBadChars`, `test`, `testRunning`, `testOk` "OK, {n} items" / "OK, {n} položiek" with the Slovak plural of [texts.js](watch-app/app/shared/texts.js) `itemsWord`, `addressLine`, `demoMode`, `haptics`, `screenOn`, `resetCache`, `supportText`, and the 8.3 result texts) follow the same rules. Builder 3 writes them.
 
 ### 8.10 Demo mode (M2, critique I2)
 
@@ -1310,7 +1310,7 @@ The Settings App keys (`haAddress`, `secondAddress`, `token`, `tokenHidden`, `to
 
 ### 8.11 `app.json` (critique I1)
 
-- `targets.default.platforms`: the 3 `deviceSource` values of the T-Rex 3 Pro 48mm: `10551552`, `10551553`, `10551555` (read, `device-list.mdx` line 21 in `~/.cache/ha-app/ref/zeppos-docs/docs/reference/related-resources/`). Each entry keeps the `st` and `dw` of the current single entry `{"st": "r", "dw": 480}` (read, [app.json](../ha-app/app/app.json)):
+- `targets.default.platforms`: the 3 `deviceSource` values of the T-Rex 3 Pro 48mm: `10551552`, `10551553`, `10551555` (read, `device-list.mdx` line 21 of the Zepp OS docs, `docs/reference/related-resources/`). Each entry keeps the `st` and `dw` of the current single entry `{"st": "r", "dw": 480}` (read, [app.json](watch-app/app/app.json)):
 
   ```json
   [
@@ -1320,7 +1320,7 @@ The Settings App keys (`haAddress`, `secondAddress`, `token`, `tokenHidden`, `to
   ]
   ```
 
-  `deviceSource` and `st` are allowed in v3 (read, `app-json.mdx` lines 291 to 293). The assets are in [assets/default.r/](../ha-app/app/assets/default.r/), and the screen qualifier `r` selects that folder (read, `screen-adaption.md` lines 79 to 93). `dw` is not in the platforms table of `app-json.mdx`; it stays because the current build uses it. That the list limits the store is inferred: check the device list after the first upload.
+  `deviceSource` and `st` are allowed in v3 (read, `app-json.mdx` lines 291 to 293). The assets are in [assets/default.r/](watch-app/app/assets/default.r/), and the screen qualifier `r` selects that folder (read, `screen-adaption.md` lines 79 to 93). `dw` is not in the platforms table of `app-json.mdx`; it stays because the current build uses it. That the list limits the store is inferred: check the device list after the first upload.
 - **Check after the change:** run `zeus build`. Then confirm that the build output holds `fonts/mdi.ttf` and the row icons, and that the simulator draws the glyphs.
 - `runtime.apiVersion`: `compatible` `4.2`, `target` `4.2`, `minVersion` `4.2`, so the 3 values agree (critique I1; inferred that a review can stop on a mismatch).
 - New pages: `page/setup/index.page`, `page/cover/index.page`, `page/level/index.page`, `page/select/index.page`, `page/pin/index.page`, `page/history/index.page`.
@@ -1502,12 +1502,12 @@ A table from `ha_menu/watches/list`: HA user, Watch (model name), App version (w
 | `frontend/dom.js`, `frontend/styles.js` | small DOM helpers (with `focusKey` and `restoreFocus`: the keyboard focus stays on the same control when a part draws itself again); the CSS with the HA theme variables |
 | `frontend/i18n.js`, `frontend/i18n/en.json`, `frontend/i18n/sk.json` | the panel texts |
 | `frontend/icons.json` | the font names (7.4) |
-| `ha-integration/tests_js/model.test.mjs` | `node --test` for `model.js` |
-| `ha-integration/tests_js/i18n.test.mjs` | each text key of the code is in both languages; no typographic characters in the panel files |
-| `ha-integration/tests_js/api.test.mjs`, `store.test.mjs` | the error text of 5.1; the save with `base_rev` and the `saved` events against a mock `callWS` |
-| `ha-integration/tests_js/styles.test.mjs` | the text colors of the panel have a contrast of 4.5:1 or more in the light and the dark theme |
+| `tests_js/model.test.mjs` | `node --test` for `model.js` |
+| `tests_js/i18n.test.mjs` | each text key of the code is in both languages; no typographic characters in the panel files |
+| `tests_js/api.test.mjs`, `store.test.mjs` | the error text of 5.1; the save with `base_rev` and the `saved` events against a mock `callWS` |
+| `tests_js/styles.test.mjs` | the text colors of the panel have a contrast of 4.5:1 or more in the light and the dark theme |
 
-Run: `node --test ha-integration/tests_js/*.test.mjs` (Node 24 does not take a folder name).
+Run: `node --test tests_js/*.test.mjs` (Node 24 does not take a folder name).
 
 The panel never computes `rev`, `arev` or records. The backend validates each save again.
 
@@ -1558,12 +1558,12 @@ Inside one API version, both sides change only by addition and ignore unknown fi
 
 ### 14.2 Release order
 
-0. **Before the build.** Publish the ha-app spec page with `--compare ha-app-approved`: the proposals for the changes that the operator sees (skill `reviewing-ha-app-changes`, root `CLAUDE.md`: "Wait for the approval, then build"). The orchestrator records in the plan what the operator approved, and how. Builder 3 does not change watch code before this step.
+0. **Before the build.** Publish the watch app spec page with `--compare ha-app-approved`: the proposals for the changes that the operator sees (skill `reviewing-ha-app-changes`, root `CLAUDE.md`: "Wait for the approval, then build"). The orchestrator records in the plan what the operator approved, and how. Builder 3 does not change watch code before this step.
 1. The integration 1.0.0 on the test HA: all pytest tests pass, the panel spike result is known, the smoke test of 15.4 passes.
-2. The watch app with API 1 in the simulator against the test HA (the Side Service in the simulator reaches the test HA on the LAN address of the VM, not `127.0.0.1`: [ha-app/CLAUDE.md](../ha-app/CLAUDE.md), Rules).
-3. The ha-app spec page shows the built state of each feature (statuses), and is published again.
-4. On the operator's yes: the integration goes to the live HA (each step is a live write: copy, restart, config flow; [CLAUDE.md](./CLAUDE.md), Rules). Then the menu: the operator makes it on the HA page, or restores an exported `ha-menu.json`. Then the token button, the token into the Zepp app.
-5. Then the watch app goes to the watch (skill `deploying-ha-app`). The old app on the watch keeps working with `/local/garmin/menu.json` until this step.
+2. The watch app with API 1 in the simulator against the test HA (the Side Service in the simulator reaches the test HA on the LAN address of the VM, not `127.0.0.1`: [watch-app/CLAUDE.md](watch-app/CLAUDE.md), Rules).
+3. The watch app spec page shows the built state of each feature (statuses), and is published again.
+4. The integration goes to the HA of the user (copy, restart, config flow). Then the menu: the user makes it on the HA page, or restores an exported `ha-menu.json`. Then the token button, the token into the Zepp app.
+5. Then the watch app goes to the watch.
 6. Later, for the public release: a public repository with `custom_components/ha_menu/` and `hacs.json` at the root (section 15), the store upload of the watch app after the integration is on the Marketplace (critique I10).
 
 ### 14.3 Public release checks (from design.md section 7, with the critique)
@@ -1579,10 +1579,10 @@ Inside one API version, both sides change only by addition and ignore unknown fi
 
 ### 15.1 Layout
 
-`ha-integration/` becomes the root of the public repository later.
+The repository root:
 
 ```
-ha-integration/
+zepp-ha-menu/
   DESIGN.md  README.md  CLAUDE.md  hacs.json  pyproject.toml
   custom_components/ha_menu/
     __init__.py         setup and unload of the entry: store, panel; views, websocket and static path once per HA run (4.1); removal (9.4)
@@ -1619,29 +1619,30 @@ ha-integration/
   "domain": "ha_menu",
   "name": "HA Menu",
   "after_dependencies": ["recorder"],
-  "codeowners": [],
+  "categories": ["other_ecosystems"],
+  "codeowners": ["@mcsdodo"],
   "config_flow": true,
   "dependencies": ["http", "frontend", "panel_custom", "websocket_api"],
-  "documentation": "https://github.com/OWNER/ha-menu",
+  "documentation": "https://github.com/mcsdodo/zepp-ha-menu",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/OWNER/ha-menu/issues",
+  "issue_tracker": "https://github.com/mcsdodo/zepp-ha-menu/issues",
   "requirements": [],
   "single_config_entry": true,
   "version": "1.0.0"
 }
 ```
 
-- `integration_type` `service` (critique N9; the choice is inferred: one service, no devices). `iot_class` `calculated` (inferred: the integration reads HA states only). `single_config_entry` (summary, `ha-integration.md` 4.3). `after_dependencies` waits for the recorder when it is configured (read, `research/src/devdocs/creating_integration_manifest.md` line 105). `OWNER` is not decided (the public repository).
+- `integration_type` `service` (critique N9; the choice is inferred: one service, no devices). `iot_class` `calculated` (inferred: the integration reads HA states only). `single_config_entry` (summary, `ha-integration.md` 4.3). `after_dependencies` waits for the recorder when it is configured (read, `research/src/devdocs/creating_integration_manifest.md` line 105). `categories` `other_ecosystems`: the watch is not an HA device.
 - Key order: `domain`, `name`, then the other keys in alphabetical order. hassfest refuses another order, also for a custom integration (summary of `script/hassfest/manifest.py`, `sort_manifest`, from the code review; hassfest was not run here).
-- `hacs.json`: `{"name": "HA Menu", "homeassistant": "2026.11.0", "render_readme": true}` (summary, `ha-integration.md` 6.4).
+- `hacs.json`: `{"name": "HA Menu", "homeassistant": "2026.11.0"}` (summary, `ha-integration.md` 6.4). HACS ignores other keys, so there is no `render_readme`.
 - `translations/en.json` and `sk.json`: the config flow (one step "user" with the text "Add HA Menu. Then open HA Menu in the sidebar."), the options flow (4 fields), the abort `single_instance_allowed`.
 - Config flow: `async_step_user` shows the text and creates the entry with `data: {}` and `options: {"allowed_users": [], "hold_s": 10, "toggle_wait_s": 2, "template_limit_s": 1}`. The options flow is a plain `OptionsFlow` (not `OptionsFlowWithReload`), and the entry has no update listener that reloads (5.2, "Options writes do not reload the entry").
 - `brand/`: images made from the app icon. Not decided: the final icon art. No dark images: the HA `brands` view serves `icon.png` and `icon@2x.png` for `dark_icon.png` and `dark_icon@2x.png` (read, `ha/components/brands/const.py`, `IMAGE_FALLBACKS`).
 
 ### 15.2 Backend tests (pytest)
 
-Run: `cd ha-integration && ~/.cache/ha-integration/venv/bin/python -m pytest tests`. The venv has `pytest_homeassistant` 2026.11.2 (read: `pytest_homeassistant-2026.11.2.dist-info` in the venv). `pyproject.toml` (summary, `ha-integration.md` 7): `asyncio_mode = "auto"`, `asyncio_default_fixture_loop_scope = "function"`, `addopts = "-p no:respx"`, `pythonpath = ["."]`, `testpaths = ["tests"]`. Helpers from `pytest_homeassistant.common` (for example `MockConfigEntry`).
+Run, from the repository root: `"$HA_MENU_DEV/venv/bin/python" -m pytest tests`. The venv has `pytest_homeassistant` 2026.11.2 (read: `pytest_homeassistant-2026.11.2.dist-info` in the venv). `pyproject.toml` (summary, `ha-integration.md` 7): `asyncio_mode = "auto"`, `asyncio_default_fixture_loop_scope = "function"`, `addopts = "-p no:respx"`, `pythonpath = ["."]`, `testpaths = ["tests"]`. Helpers from `pytest_homeassistant.common` (for example `MockConfigEntry`).
 
 | File | Covers |
 |---|---|
@@ -1665,14 +1666,14 @@ Run: `cd ha-integration && ~/.cache/ha-integration/venv/bin/python -m pytest tes
 
 ### 15.3 Panel and watch tests
 
-- Panel: `node --test ha-integration/tests_js/*.test.mjs` for `model.js` (Node 24 does not take a folder name, 11.9). The panel itself: by hand on the test HA, with and without `ha-menu-simple`, at desktop width and at 400 px width.
-- Watch and Side Service: `npm test` in [ha-app/app/](../ha-app/app/) (the existing `node --test` suite). New tests: `ha-client` (headers, status mapping of 8.6, one address for `call`), `side-handler` (each method of 8.2, demo, `phone` block, glyph map), `settings-test` (both addresses, the 3 lines), `list-model` (the 8 types, records, `visible`; a new record without `visible` shows a row that was hidden; the group `count` rule and its update after a CALL answer of a child), `row-actions` (428, 429, `pending`, "unchanged" only when not `pending`, hold from `opts`, `request_id` kept for a retry), the demo switch and `NOT_SET_UP` with and without a cache (8.7, 8.10), the level screen with a `null` value and an off-grid `max`, the no-body mapping of 4.6, `card-model` and `card-action` (tiles from `card.tiles`, title, build check, retry), the background read rules of 8.4, `cache` v2, the i18n table complete in both languages. Mock HA answers come from the JSON examples of this file.
+- Panel: `node --test tests_js/*.test.mjs` for `model.js` (Node 24 does not take a folder name, 11.9). The panel itself: by hand on the test HA, with and without `ha-menu-simple`, at desktop width and at 400 px width.
+- Watch and Side Service: `npm test` in [watch-app/app/](watch-app/app/) (the existing `node --test` suite). New tests: `ha-client` (headers, status mapping of 8.6, one address for `call`), `side-handler` (each method of 8.2, demo, `phone` block, glyph map), `settings-test` (both addresses, the 3 lines), `list-model` (the 8 types, records, `visible`; a new record without `visible` shows a row that was hidden; the group `count` rule and its update after a CALL answer of a child), `row-actions` (428, 429, `pending`, "unchanged" only when not `pending`, hold from `opts`, `request_id` kept for a retry), the demo switch and `NOT_SET_UP` with and without a cache (8.7, 8.10), the level screen with a `null` value and an off-grid `max`, the no-body mapping of 4.6, `card-model` and `card-action` (tiles from `card.tiles`, title, build check, retry), the background read rules of 8.4, `cache` v2, the i18n table complete in both languages. Mock HA answers come from the JSON examples of this file.
 - Simulator checks (builder 3): a list of 40 rows (6.7), and a menu of 200 items: the MENU time, the cache write and the memory (6.7). Each `app.target` (8.5). The `app.json` check of 8.11.
 
 ### 15.4 Smoke test on the test HA
 
-1. Builder 1 copies or links `custom_components/ha_menu/` into `~/.cache/ha-integration/hass-config/custom_components/`. The orchestrator restarts the test HA (the shared test HA rules below).
-2. Add the integration with the config flow (websocket or REST `config/config_entries/flow`), as the admin of `~/.cache/ha-integration/test-token`.
+1. Builder 1 copies or links `custom_components/ha_menu/` into `$HA_MENU_DEV/hass-config/custom_components/`. The orchestrator restarts the test HA (the shared test HA rules below).
+2. Add the integration with the config flow (websocket or REST `config/config_entries/flow`), as the admin of `$HA_MENU_DEV/test-token`.
 3. Save the example menu of 6.10 with `ha_menu/menu/save`.
 4. Make a watch token with `ha_menu/token/create`. With that token: `GET /api/ha_menu/info`, `/menu`, `/states`, `POST /call` for each type, `/history`.
 5. Check that the answers match sections 4 and 7.
@@ -1708,7 +1709,7 @@ The boards in [design/project/](./design/project/) were drawn before the decisio
 
 These are not decided. They do not block the build of release 1 on the test HA.
 
-1. The public repository owner and URL (`manifest.json` `documentation`, `issue_tracker`, `codeowners`).
+1. Decided: the public repository is `mcsdodo/zepp-ha-menu` (`manifest.json` `documentation`, `issue_tracker`, `codeowners` `@mcsdodo`).
 2. The brand images and the store icon.
 3. The HA brand rule for the "HA" prefix in the name (critique N10: the HACS action does not check it).
 4. `appId` and `vender` of the watch app for the public store.

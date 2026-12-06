@@ -1,8 +1,8 @@
 """HA Menu: make the PNG images of the app from the icon shapes of the spec page.
 
-    python3 -I ha-app/tools/make_icons.py [OUT_DIR]
+    python3 -I watch-app/tools/make_icons.py [OUT_DIR]
 
-Default OUT_DIR: ha-app/app/assets/default.r/icons/ (the asset folder of the
+Default OUT_DIR: watch-app/app/assets/default.r/icons/ (the asset folder of the
 target "default", platform {"st": "r"}).
 
 The shapes and the colors come from tools/spec_page.py (ICON, TONE, row(),

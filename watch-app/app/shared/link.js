@@ -1,6 +1,6 @@
 // The connection state of the app session, and what the head of a list
 // screen shows: the red strip, the note line (age, loading, errors), the
-// dimmed rows (SPEC.md, "States and errors"; ha-integration/DESIGN.md 8.4,
+// dimmed rows (SPEC.md, "States and errors"; DESIGN.md 8.4,
 // 8.6). Pure logic, no @zos imports. The page keeps the state in the app
 // globalData, so the home screen and the group screen show the same.
 //

@@ -1,5 +1,5 @@
 // node --test for frontend/model.js (DESIGN.md 11.9, 15.3).
-// Run: node --test ha-integration/tests_js/
+// Run: node --test tests_js/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as M from '../custom_components/ha_menu/frontend/model.js'

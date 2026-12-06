@@ -1,5 +1,5 @@
 // Messages between the watch and the Side Service (SPEC.md, "Messages";
-// ha-integration/DESIGN.md 8.1 and 8.2). The watch sends { method, params }.
+// DESIGN.md 8.1 and 8.2). The watch sends { method, params }.
 // The Side Service answers with data, or rejects with a plain error object
 // (errors.js). No @zos imports here.
 //

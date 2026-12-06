@@ -1,10 +1,10 @@
 """Write custom_components/ha_menu/frontend/icons.json (DESIGN.md 7.4).
 
 The file is the list of the MDI names of the watch app font, from
-ha-app/app/shared/mdi-glyphs.js. The backend and the panel read it.
+watch-app/app/shared/mdi-glyphs.js. The backend and the panel read it.
 Run it again after a new font build:
 
-    python3 ha-integration/tools/make_icons_json.py
+    python3 tools/make_icons_json.py
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-GLYPHS = ROOT.parent / "ha-app" / "app" / "shared" / "mdi-glyphs.js"
+GLYPHS = ROOT / "watch-app" / "app" / "shared" / "mdi-glyphs.js"
 OUT = ROOT / "custom_components" / "ha_menu" / "frontend" / "icons.json"
 
 # One entry of MDI_GLYPHS: 'name': 0xe000,

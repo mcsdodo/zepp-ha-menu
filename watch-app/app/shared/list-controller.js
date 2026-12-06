@@ -1,6 +1,6 @@
 // The logic of a list screen (the home screen and a group screen): reads,
 // the timed refresh, the row actions and the session state (SPEC.md,
-// "States and errors", "Timed refresh"; ha-integration/DESIGN.md 8.4 to
+// "States and errors", "Timed refresh"; DESIGN.md 8.4 to
 // 8.7, 8.10). Pure logic with injected timers and requests: the page
 // (page/common/list-page.js) gives the @zos parts and draws. No @zos
 // imports here.

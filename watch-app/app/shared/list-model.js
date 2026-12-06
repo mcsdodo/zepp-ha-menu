@@ -1,5 +1,5 @@
 // The list model of one watch screen, from the MENU answer
-// (ha-integration/DESIGN.md 7.6, 7.7, 8.1, 8.5). The page draws one row for
+// (DESIGN.md 7.6, 7.7, 8.1, 8.5). The page draws one row for
 // each entry. No @zos imports here. Texts come through t (i18n.js).
 //
 // An item of the menu is its static fields (STATIC_FIELDS) plus its record

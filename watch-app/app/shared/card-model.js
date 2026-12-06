@@ -1,5 +1,5 @@
 // The content of the shortcut card (SPEC.md, "Shortcut card";
-// ha-integration/DESIGN.md 8.7), from the watch cache. The card cannot read
+// DESIGN.md 8.7), from the watch cache. The card cannot read
 // HA, so the states are as old as the last answer that the app got.
 // No @zos imports here, and no import of the full MDI_GLYPHS table.
 //

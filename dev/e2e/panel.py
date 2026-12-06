@@ -1,16 +1,17 @@
 """The HA Menu panel at /ha-menu on the LOCAL test HA, against the real backend.
 Run after run.mjs (the Watches tab then has the harness phone).
-Run: ~/.cache/ha-integration/venv/bin/python ha-integration/dev/e2e/panel.py (or all.sh)
-Screenshots: ~/.cache/ha-integration/shots/e2e/. Not committed."""
+Run: "$HA_MENU_DEV/venv/bin/python" dev/e2e/panel.py (or all.sh)
+Screenshots: $HA_MENU_DEV/shots/e2e/. Not committed."""
 import json, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pw"))
 from halogin import login
 from playwright.sync_api import sync_playwright
 
-OUT = "~/.cache/ha-integration/shots/e2e"  # outside the repository
-ADMIN = open("~/.cache/ha-integration/test-token").read().strip()
+DEV = os.environ.get("HA_MENU_DEV") or os.path.expanduser("~/.cache/zepp-ha-menu")
+OUT = os.path.join(DEV, "shots", "e2e")  # outside the repository
+ADMIN = open(os.path.join(DEV, "test-token")).read().strip()
 # An export file of the saved menu, with changes; made by the import check.
-IMPORT_FILE = "~/.cache/ha-integration/e2e-out/import_copy.json"
+IMPORT_FILE = os.path.join(DEV, "e2e-out", "import_copy.json")
 os.makedirs(os.path.dirname(IMPORT_FILE), exist_ok=True)
 
 

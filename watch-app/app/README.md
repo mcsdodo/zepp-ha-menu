@@ -6,7 +6,7 @@ The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3
 
 | Path | Part | What |
 |---|---|---|
-| [app.json](./app.json) | all | App config: the 9 pages, the Side Service, the Settings App and the app widget (the shortcut card). One target, `default.r`, with the 3 `deviceSource` values of the T-Rex 3 Pro 48mm, each with `st` `r` and `dw` 480. API `4.2` / `4.2` / minVersion `4.2`. `i18n`: `en-US` and `sk-SK`. appId `1139344`, registered by the operator. |
+| [app.json](./app.json) | all | App config: the 9 pages, the Side Service, the Settings App and the app widget (the shortcut card). One target, `default.r`, with the 3 `deviceSource` values of the T-Rex 3 Pro 48mm, each with `st` `r` and `dw` 480. API `4.2` / `4.2` / minVersion `4.2`. `i18n`: `en-US` and `sk-SK`. appId `1139344`, registered by the maintainer on the Zepp Open Platform. |
 | [app.js](./app.js) | Device App | `App(BaseApp(...))`. zml needs it for messaging. |
 | [page/home/](./page/home/) | Device App | The home screen, with the chips. It calls `listPage` of [page/common/](./page/common/). |
 | [page/group/](./page/group/) | Device App | The group screen. It calls `listPage` of [page/common/](./page/common/). |
@@ -24,7 +24,7 @@ The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3
 
 ## Behaviour
 
-The spec holds the behaviour, and [ha-integration/DESIGN.md](../../ha-integration/DESIGN.md) holds the contracts (sections 4, 7 and 8). The code cites them by name.
+The spec holds the behaviour, and [DESIGN.md](../../DESIGN.md) holds the contracts (sections 4, 7 and 8). The code cites them by name.
 
 - Messages between the watch and the Side Service: [SPEC.md](../spec/SPEC.md), "Messages"; DESIGN.md 8.1 and 8.2.
 - Keys and the focus ring: [SPEC.md](../spec/SPEC.md), "Keys and gestures".
@@ -84,19 +84,19 @@ The names are in [shared/messages.js](./shared/messages.js) and [shared/ha-clien
 ## Build
 
 ```sh
-cd ha-app/app
+cd watch-app/app
 npm install          # once, and after a change to package.json
 npx zeus build       # writes dist/<appId>-HA_Menu-<version>-<time>.zab
 ```
 
 `zeus build` needs network access (it gets the device list). The `.zab` holds `.ip-package`, a zip of all source files here. Never put a token into a source file.
 
-Do not run `zeus dev` with logs or scratch files in this folder: it rebuilds on each file change. Put them in `~/.cache/ha-app/`.
+Do not run `zeus dev` with logs or scratch files in this folder: it rebuilds on each file change. Put them in a folder outside the repository, for example `$HA_MENU_DEV`.
 
 ## Test
 
 ```sh
-cd ha-app/app
+cd watch-app/app
 npm test             # node --test ../tests/*.test.mjs
 ```
 
@@ -113,19 +113,19 @@ The tests are in [../tests/](../tests/), outside the Zeus project:
 
 ## Simulator
 
-The general setup (the Zepp OS Simulator on the Windows PC 192.0.2.10, the SSH reverse tunnel on port 7650) is in [../../watchface/03-dev-workflow.md](../../watchface/03-dev-workflow.md).
+The general setup: the Zepp OS Simulator runs on a PC (`<pc-address>`), and `zeus dev` runs on a machine on the same LAN (`<vm-address>`). See the Zepp OS docs for the simulator and the Developer Bridge.
 
-1. Start the fake HA ([sim_mock.mjs](../tests/sim_mock.mjs)). Never point the simulator at the live HA: a tap in the simulator would open the door.
+1. Start the fake HA ([sim_mock.mjs](../tests/sim_mock.mjs)). Never point the simulator at a real HA: a tap in the simulator can open a door.
    ```sh
-   HOST=0.0.0.0 node ha-app/tests/sim_mock.mjs 8123     # from the repository root
+   HOST=0.0.0.0 node watch-app/tests/sim_mock.mjs 8123     # from the repository root
    ```
    It answers from the demo home of [shared/demo.js](./shared/demo.js). `SLOW_CALL=12000` makes it answer each call after 12 s (a test of "No answer"). It prints each request with its time: that is the only log of the Side Service on the VM.
-2. Open port 8123 for the Windows PC only: `ufw allow from 192.0.2.10 to any port 8123 proto tcp`. Remove the rule after the test: `ufw delete allow from 192.0.2.10 to any port 8123 proto tcp`.
-3. Start one `zeus dev` (from `ha-app/app`, log outside the project):
+2. Open port 8123 for the Windows PC only: `ufw allow from <pc-address> to any port 8123 proto tcp`. Remove the rule after the test: `ufw delete allow from <pc-address> to any port 8123 proto tcp`.
+3. Start one `zeus dev` (from `watch-app/app`, log outside the project):
    ```sh
-   script -qfc './node_modules/.bin/zeus dev -t "Amazfit T-Rex 3 Pro (48mm)"' ~/.cache/ha-app/zeus-dev.log
+   script -qfc './node_modules/.bin/zeus dev -t "Amazfit T-Rex 3 Pro (48mm)"' "$HA_MENU_DEV/zeus-dev.log"
    ```
-4. In the Settings App of the simulator: the HA address `http://192.0.2.20:8123` (the LAN address of the VM), and the test token `TEST_TOKEN` of [fixtures/answers.mjs](../tests/fixtures/answers.mjs).
+4. In the Settings App of the simulator: the HA address `http://<vm-address>:8123` (the LAN address of the machine that runs the fake HA), and the test token `TEST_TOKEN` of [fixtures/answers.mjs](../tests/fixtures/answers.mjs).
 
 Facts seen in the simulator:
 

@@ -1,6 +1,6 @@
 """Small websocket client for the LOCAL test HA. Usage: ws.py '<json msg>' ..."""
-import asyncio, json, sys, aiohttp
-TOKEN = open("~/.cache/ha-integration/test-token").read().strip()
+import asyncio, json, os, sys, aiohttp
+TOKEN = open(os.path.join(os.environ.get("HA_MENU_DEV") or os.path.expanduser("~/.cache/zepp-ha-menu"), "test-token")).read().strip()
 async def main(msgs):
     async with aiohttp.ClientSession() as s:
         async with s.ws_connect("http://127.0.0.1:8123/api/websocket") as ws:

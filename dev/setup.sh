@@ -3,10 +3,10 @@
 # Idempotent: run it again to repair or update. Never touches the live HA.
 #
 # State (venv, test HA config and data, tokens, logs, screenshots) goes to
-# $HA_MENU_DEV, default ~/.cache/ha-integration. Only code is in the repo.
+# $HA_MENU_DEV, default ~/.cache/zepp-ha-menu. Only code is in the repo.
 #
-#   HA_VERSION   the HA version of the test HA. Keep it the version of the live
-#                HA (ssh root@<ha host> cat /config/.HA_VERSION). Default below.
+#   HA_VERSION   the HA version of the test HA. Default below: the tested HA
+#                version (an HA host has it in /config/.HA_VERSION).
 #
 # Steps:
 #   1. uv and a Python that the HA version needs (HA 2026.11 needs >= 3.14.2)
@@ -16,13 +16,13 @@
 #      ha_menu linked from this repository, user admin / admin-test-pass
 #   4. start the test HA on 127.0.0.1:8123, get the admin token, add the
 #      ha_menu config entry
-#   5. node packages of the watch app (ha-app/app)
+#   5. node packages of the watch app (watch-app/app)
 set -euo pipefail
 HA_VERSION=${HA_VERSION:-2026.11.2}
 PY=${PY:-3.14}
-STATE=${HA_MENU_DEV:-~/.cache/ha-integration}
+STATE=${HA_MENU_DEV:-$HOME/.cache/zepp-ha-menu}
 DEV=$(cd "$(dirname "$0")" && pwd)
-REPO=$(cd "$DEV/../.." && pwd)
+REPO=$(cd "$DEV/.." && pwd)
 export HA_MENU_DEV=$STATE
 mkdir -p "$STATE"
 
@@ -40,7 +40,7 @@ C=$STATE/hass-config
 mkdir -p "$C/.storage" "$C/custom_components"
 cp "$DEV/hass-config/configuration.yaml" "$C/configuration.yaml"
 [ -f "$C/.storage/onboarding" ] || printf '%s\n' '{"version":4,"minor_version":1,"key":"onboarding","data":{"done":["user","core_config","analytics","integration"]}}' > "$C/.storage/onboarding"
-ln -sfn "$REPO/ha-integration/custom_components/ha_menu" "$C/custom_components/ha_menu"
+ln -sfn "$REPO/custom_components/ha_menu" "$C/custom_components/ha_menu"
 if ! grep -q '"username": "admin"' "$C/.storage/auth_provider.homeassistant" 2>/dev/null; then
   "$STATE/venv/bin/hass" --script auth -c "$C" add admin admin-test-pass
 fi
@@ -65,6 +65,6 @@ done
 echo "   GET /api/ha_menu/info: HTTP $code"
 
 echo "== 5. node packages of the watch app"
-(cd "$REPO/ha-app/app" && npm install --no-audit --no-fund >/dev/null && echo "   npm install done")
+(cd "$REPO/watch-app/app" && npm install --no-audit --no-fund >/dev/null && echo "   npm install done")
 
-echo "Ready. Tests: see ha-integration/dev/README.md"
+echo "Ready. Tests: see dev/README.md"

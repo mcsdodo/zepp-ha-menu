@@ -513,7 +513,7 @@ export function isTemplate(text) {
 
 // The watch draws the chips in order and stops at the first chip that does not
 // fit whole on the line. The panel uses the chip shape of the spec page
-// (ha-app/tools/spec_page.py chips_row): 22 px left part with the glyph,
+// (watch-app/tools/spec_page.py chips_row): 22 px left part with the glyph,
 // 6 px gap, the text, 22 px right part, 8 px between chips, text 18 px at about
 // 0.56 of the size per character. The line is the row width, 400 px.
 export const CHIP_LINE = { width: 400, left: 28, right: 22, gap: 8, size: 18, charW: 0.56, maxChars: 12 }

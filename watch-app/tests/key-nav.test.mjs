@@ -239,10 +239,10 @@ test('layoutChips: in order, the first chip that does not fit ends the line, cen
   assert.equal(layoutChips([est('2 zapnuté'), est('zatvorená'), est('4.5 °C')]).length, 2)
 })
 
-test('layoutChips gives the same cut as the panel preview (ha-integration frontend/model.js chipsThatFit)', async () => {
+test('layoutChips gives the same cut as the panel preview (the integration frontend/model.js chipsThatFit)', async () => {
   const { layoutChips, estimateTextWidth, CHIPS } = await import('../app/shared/list-geometry.js')
   const { existsSync } = await import('node:fs')
-  const url = new URL('../../ha-integration/custom_components/ha_menu/frontend/model.js', import.meta.url)
+  const url = new URL('../../custom_components/ha_menu/frontend/model.js', import.meta.url)
   if (!existsSync(url)) return
   const { chipsThatFit } = await import(url.href)
   const cases = [

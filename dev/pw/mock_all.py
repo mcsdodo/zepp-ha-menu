@@ -1,8 +1,8 @@
 """Drive the panel on the mock page: each tab, an item of each type, dialogs.
-Screenshots to ~/.cache/ha-integration/shots/. Not committed."""
-import json, sys, time
+Screenshots to $HA_MENU_DEV/shots/. Not committed."""
+import json, os, sys, time
 from playwright.sync_api import sync_playwright
-OUT = "~/.cache/ha-integration/shots"
+OUT = os.path.join(os.environ.get("HA_MENU_DEV") or os.path.expanduser("~/.cache/zepp-ha-menu"), "shots")
 BASE = "http://127.0.0.1:8765/index.html"
 problems = []
 

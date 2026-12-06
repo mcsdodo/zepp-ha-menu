@@ -1,4 +1,4 @@
-// HTTP calls to the HA Menu integration (ha-integration/DESIGN.md 4).
+// HTTP calls to the HA Menu integration (DESIGN.md 4).
 // Used only by the Side Service. No @zos imports here.
 //
 // fetch has the Zepp Side Service shape:

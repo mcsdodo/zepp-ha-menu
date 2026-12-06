@@ -1,5 +1,5 @@
 // Settings of HA Menu, stored in settingsStorage on the phone
-// (SPEC.md, "Settings (phone)"; ha-integration/DESIGN.md 8.3).
+// (SPEC.md, "Settings (phone)"; DESIGN.md 8.3).
 // The Settings App writes them and the Side Service reads them at each
 // request. Each value is a plain string: the Settings App calls setItem
 // itself, so the format does not depend on the settingsKey prop of the UI.

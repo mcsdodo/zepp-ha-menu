@@ -1,8 +1,8 @@
-"""HA Menu: the specification page (the artifact, link in ha-app/CLAUDE.md).
+"""HA Menu: the specification page (the artifact of $HA_MENU_SPEC_ARTIFACT, see the review skill).
 
-    python3 -I ha-app/tools/spec_page.py [OUT.html] [--compare REF] [--out DIR] [--check]
+    python3 -I watch-app/tools/spec_page.py [OUT.html] [--compare REF] [--out DIR] [--check]
 
-Default OUT: ~/.cache/ha-app/spec.html (outside the repository).
+Default OUT: $HA_MENU_DEV/spec.html (outside the repository; HA_MENU_DEV default ~/.cache/zepp-ha-menu).
 --compare REF adds the section "Proposed changes" at the top: the spec text and the screens
               that differ from commit REF (normally the tag ha-app-approved), before and after.
               A status change is not a proposed change: a screen with only a new status or a new
@@ -11,7 +11,7 @@ Default OUT: ~/.cache/ha-app/spec.html (outside the repository).
 --out DIR     also writes DIR/index.html (the same page), for example the session scratchpad.
 --check       makes the page in memory and writes nothing. Exit 0 if the page builds.
 
-Sources, all in ha-app/spec/ (the source of truth):
+Sources, all in watch-app/spec/ (the source of truth):
   - SPEC.md       the text. Markers on their own line: <!-- hero -->, <!-- screens -->, <!-- arch -->.
                   A table cell that is only a status word (planned, built, verified)
                   shows as a badge.
@@ -20,9 +20,9 @@ Sources, all in ha-app/spec/ (the source of truth):
                   "status" of a screen: planned, built, verified.
   - shots/<id>.png  optional: a screenshot of the built screen from the watch or the simulator.
                   The page shows it beside the mockup of the screen with the same id.
-Row icons are glyphs of the app font ha-app/app/assets/default.r/fonts/mdi.ttf, by the MDI name
-in ha-app/app/shared/mdi-glyphs.js (tools/make_icon_font.py makes both). Needs fontTools.
-Edit those files, not the page. Publish OUT to the artifact URL in ha-app/CLAUDE.md.
+Row icons are glyphs of the app font watch-app/app/assets/default.r/fonts/mdi.ttf, by the MDI name
+in watch-app/app/shared/mdi-glyphs.js (tools/make_icon_font.py makes both). Needs fontTools.
+Edit those files, not the page. Publish OUT to the artifact of $HA_MENU_SPEC_ARTIFACT (see the review skill).
 
 Statuses: planned (approved, no code yet), built (in the code, the tests pass, on the watch, the
 operator did not check it yet), verified (the operator saw it work on the watch). The script refuses
@@ -51,7 +51,7 @@ SHOTS = os.path.join(APP, 'spec', 'shots')
 MDI_TTF = os.path.join(APP, 'app', 'assets', 'default.r', 'fonts', 'mdi.ttf')
 MDI_JS = os.path.join(APP, 'app', 'shared', 'mdi-glyphs.js')
 _ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-_ap.add_argument('out', nargs='?', default='~/.cache/ha-app/spec.html', help='the page (default: %(default)s)')
+_ap.add_argument('out', nargs='?', default=os.path.join(os.environ.get('HA_MENU_DEV') or os.path.expanduser('~/.cache/zepp-ha-menu'), 'spec.html'), help='the page (default: %(default)s)')
 _ap.add_argument('--compare', metavar='REF', help='show the differences to this commit as "Proposed changes"')
 _ap.add_argument('--out', dest='out_dir', metavar='DIR', help='also write DIR/index.html')
 _ap.add_argument('--check', action='store_true', help='make the page in memory, write nothing')
@@ -61,7 +61,7 @@ OUT = ARGV.out
 STATUS = ('planned', 'built', 'verified')  # an old spec that --compare reads can also have "later"
 # A Markdown table cell that is only a status word. "later" is here so that the check finds it.
 STATUS_CELL = re.compile(r'(?<=\|)[ \t]*(planned|built|verified|later)[ \t]*(?=\|)')
-REFUSED = 'Allowed statuses: %s. A feature that is not approved goes to ha-app/IDEA_POOL.md, not on the spec.' % ', '.join(STATUS)
+REFUSED = 'Allowed statuses: %s. A feature that is not approved does not go on the spec.' % ', '.join(STATUS)
 
 DATA = json.load(open(SCREENS, encoding='utf-8'))
 ACC = DATA['accent']
@@ -145,7 +145,7 @@ def frame(body, label):
 # The rows (rows, icons and texts) are 1.2 times the first design.
 # k(n) is a size of the first design, times ROW_K, rounded. The row width
 # cannot grow 1.2 times on the round screen: it is 400 px.
-# ha-app/app/shared/list-geometry.js and tools/make_icons.py use the same
+# watch-app/app/shared/list-geometry.js and tools/make_icons.py use the same
 # numbers.
 ROW_K = 1.2
 ROW_X, ROW_W = 40, 400
@@ -678,8 +678,8 @@ def text_diff(old, new):
 
 def compare_html(ref):
     short = git('rev-parse', '--short', ref + '^{commit}').strip()
-    old_md = git('show', '%s:ha-app/spec/SPEC.md' % ref)
-    old_screens = json.loads(git('show', '%s:ha-app/spec/screens.json' % ref))['screens']
+    old_md = git('show', '%s:./spec/SPEC.md' % ref)
+    old_screens = json.loads(git('show', '%s:./spec/screens.json' % ref))['screens']
     new_md = open(SPEC, encoding='utf-8').read()
     out = []
 

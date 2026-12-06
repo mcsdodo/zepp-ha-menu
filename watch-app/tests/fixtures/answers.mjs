@@ -1,4 +1,4 @@
-// The JSON examples of ha-integration/DESIGN.md (sections 4.4 to 4.7 and
+// The JSON examples of DESIGN.md (sections 4.4 to 4.7 and
 // 7.7) as test fixtures: the contract between the integration and the Side
 // Service. The item ids and the rev and arev values are the samples of
 // DESIGN.md. No entity id, no name of a real home. Each export is a

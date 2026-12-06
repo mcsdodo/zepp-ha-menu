@@ -2,7 +2,7 @@
 // 480 px screen at 60 % scale with the title, the chips and the rows of the
 // home screen or of the open group, from ha_menu/preview of the draft. The
 // focus ring is on the item in the editor. The icons are ha-icon with the
-// font names of the records. Sizes are the watch sizes of the ha-app spec
+// font names of the records. Sizes are the watch sizes of the watch app spec
 // ("Screens", "Row size": rows 400 x 94 px, a new row each 106 px).
 
 import { h, svgIcon, PATHS, fill, clear, add } from '../dom.js'

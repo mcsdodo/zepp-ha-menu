@@ -2,7 +2,7 @@
 # Start, stop or restart the LOCAL test HA (127.0.0.1:8123). Never the live HA.
 # Usage: hass.sh start|stop|restart|status
 set -u
-D=${HA_MENU_DEV:-~/.cache/ha-integration}
+D=${HA_MENU_DEV:-$HOME/.cache/zepp-ha-menu}
 PID=$D/hass.pid
 stop() {
   if [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; then

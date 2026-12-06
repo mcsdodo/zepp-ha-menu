@@ -1,4 +1,4 @@
-import sys, json
+import os, sys, json
 from common import *
 from playwright.sync_api import sync_playwright
 JS = """() => {
@@ -32,6 +32,6 @@ with sync_playwright() as p:
     pg.evaluate("window.__p.store.update(m => { const c = JSON.parse(JSON.stringify(m)); c.title = c.title + 'x'; return c })")
     pg.wait_for_timeout(800)
     print('400px header', pg.evaluate("Math.round(window.__p.shadowRoot.querySelector('.top').getBoundingClientRect().height)"), 'scrollW', pg.evaluate("document.documentElement.scrollWidth"))
-    pg.screenshot(path='~/.cache/ha-integration/shots/narrow.png')
+    pg.screenshot(path=os.path.join(os.environ.get('HA_MENU_DEV') or os.path.expanduser('~/.cache/zepp-ha-menu'), 'shots', 'narrow.png'))
     pg.evaluate("window.__p.store.discard()")
     b.close()

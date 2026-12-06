@@ -14,7 +14,7 @@ import { METHODS, READ_TIMEOUT_MS } from '../../shared/messages.js'
 import { clearSession } from '../../shared/session.js'
 import { ICON_FONT, LOGO_GLYPH, glyphText } from '../../shared/assets.js'
 
-// The "Not set up" screen (SPEC.md, "Setup and demo"; ha-integration/
+// The "Not set up" screen (SPEC.md, "Setup and demo";
 // DESIGN.md 8.10; screens.json "setup"; spec_page.py setup_body()). The
 // list page replaces itself with this page when a read gets NOT_SET_UP and
 // there is no cache. The row "Try the demo" sends DEMO {on: true}, then the

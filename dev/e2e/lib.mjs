@@ -1,8 +1,12 @@
 // Helpers of the e2e harness. LOCAL test HA only (127.0.0.1:8123).
 import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 export const U = 'http://127.0.0.1:8123'
-export const ADMIN = readFileSync('~/.cache/ha-integration/test-token', 'utf8').trim()
+// The state folder of the harness (dev/README.md).
+export const DEV = process.env.HA_MENU_DEV || join(homedir(), '.cache', 'zepp-ha-menu')
+export const ADMIN = readFileSync(join(DEV, 'test-token'), 'utf8').trim()
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // A websocket client of the admin.

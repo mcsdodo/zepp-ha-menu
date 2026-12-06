@@ -1,5 +1,5 @@
 // The text function t(key, vars) of the watch and of the Settings App
-// (SPEC.md, "Texts and language"; ha-integration/DESIGN.md 8.9).
+// (SPEC.md, "Texts and language"; DESIGN.md 8.9).
 // No @zos imports here: the shared modules get t as an argument.
 //
 // The texts are in .po files: page/i18n/<lang>.po (the watch and the card)

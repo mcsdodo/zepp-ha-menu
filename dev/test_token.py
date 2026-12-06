@@ -15,7 +15,7 @@ import aiohttp
 
 BASE = "http://127.0.0.1:8123"
 CLIENT = BASE + "/"
-OUT = os.path.join(os.environ.get("HA_MENU_DEV", "~/.cache/ha-integration"), "test-token")
+OUT = os.path.join(os.environ.get("HA_MENU_DEV") or os.path.expanduser("~/.cache/zepp-ha-menu"), "test-token")
 
 
 async def main(user: str, password: str) -> None:

@@ -1,5 +1,5 @@
 // The actions of the rows of one screen (SPEC.md, "Menu file", "States and
-// errors"; ha-integration/DESIGN.md 8.5, 8.6, 8.8). Pure logic with
+// errors"; DESIGN.md 8.5, 8.6, 8.8). Pure logic with
 // injected timers: the page gives the globals, the tests give a fake clock.
 // No @zos imports here.
 //

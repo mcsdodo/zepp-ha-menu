@@ -79,7 +79,7 @@ export function rightPart(item, record) {
 export const TONE_COLORS = { ok: '#3ddc84', bad: '#ff5a52', on: '#ff9933', muted: '#9aa0a6' }
 
 // The icon color of a row on the watch: the tone for ok, bad and on, else
-// light grey (ha-app spec, "Row icons", the look).
+// light grey (watch app spec, "Row icons", the look).
 export function iconColor(tone) {
   return tone === 'ok' || tone === 'bad' || tone === 'on' ? TONE_COLORS[tone] : '#d6d9dc'
 }

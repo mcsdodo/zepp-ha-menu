@@ -2,7 +2,7 @@
 
 Status: each feature has one status. `planned`: approved, no code yet. `built`: in the code, the tests pass, on the watch, but the operator did not check it yet. `verified`: the operator saw it work on the watch. This file and [screens.json](./screens.json) are the source of truth. [tools/spec_page.py](../tools/spec_page.py) makes the artifact page from them. Do not edit the page by hand.
 
-HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows a Home Assistant (HA) menu and sends its HA actions. The menu is in HA: the custom integration HA Menu (domain `ha_menu`) keeps it, renders its states and runs its actions. The operator edits the menu on the HA page "HA Menu". The integration is in [ha-integration/](../../ha-integration/). Its binding design, with all endpoints, fields and codes, is [DESIGN.md](../../ha-integration/DESIGN.md).
+HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows a Home Assistant (HA) menu and sends its HA actions. The menu is in HA: the custom integration HA Menu (domain `ha_menu`) keeps it, renders its states and runs its actions. The operator edits the menu on the HA page "HA Menu". The integration is in [the repository root](../../). Its binding design, with all endpoints, fields and codes, is [DESIGN.md](../../DESIGN.md).
 
 <!-- hero -->
 
@@ -234,7 +234,7 @@ The texts of the Settings App follow the language of the phone. The table shows 
 - The watch texts are in English and Slovak. The language of the watch decides. Other languages get English. The card uses the same texts.
 - The Settings App texts follow the language of the phone. The HA page follows the language of the HA user.
 - The names, the state texts from templates and the chip texts come from HA as the operator wrote them. The watch translates the plain HA states (`on`, `off`, `locked`, `open`, `closed`, ...), for example `locked` to "zamknuté".
-- All watch texts and their Slovak words: [DESIGN.md](../../ha-integration/DESIGN.md), section 8.9.
+- All watch texts and their Slovak words: [DESIGN.md](../../DESIGN.md), section 8.9.
 
 ## Setup and demo
 

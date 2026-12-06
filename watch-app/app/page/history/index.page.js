@@ -15,7 +15,7 @@ import { DEMO_LINE } from '../../shared/list-geometry.js'
 import { phoneOf, paramsOf, str, clearSession } from '../../shared/session.js'
 import { switchOf } from '../../shared/cache.js'
 
-// The history screen (SPEC.md, "Item screens"; ha-integration/DESIGN.md
+// The history screen (SPEC.md, "Item screens"; DESIGN.md
 // 8.5, 4.7; screens.json "history"; spec_page.py history_body()). The value
 // now in large type, 24 bars of 15 min (6 h, the oldest on the left), a
 // step with no value has no bar, min and max under the bars. The screen

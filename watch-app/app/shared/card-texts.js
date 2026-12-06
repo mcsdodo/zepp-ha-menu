@@ -1,5 +1,5 @@
 // The texts of the shortcut card, for the case that getText of @zos/i18n
-// does not work in an app widget (ha-integration/DESIGN.md 8.9, open
+// does not work in an app widget (DESIGN.md 8.9, open
 // point 7: not verified on the watch or in the simulator). The card uses
 // makeT(getText, CARD_TEXTS[language]): getText wins when it gives a text.
 // The values are copies of page/i18n/*.po; tests/card-texts.test.mjs checks

@@ -9,7 +9,7 @@
     "appId": 1139344,
     "appName": "HA Menu",
     "icon": "icon.png",
-    "vender": "homelab",
+    "vender": "mcsdodo",
     "description": "HA Menu: a Home Assistant menu on the watch, with the HA Menu integration."
   },
   "runtime": {

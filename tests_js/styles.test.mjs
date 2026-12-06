@@ -1,5 +1,5 @@
 // node --test for frontend/styles.js: the contrast of the text colors.
-// Run: node --test ha-integration/tests_js/*.test.mjs
+// Run: node --test tests_js/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { CSS } from '../custom_components/ha_menu/frontend/styles.js'

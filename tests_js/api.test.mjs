@@ -1,5 +1,5 @@
 // node --test for frontend/api.js: the error text of DESIGN.md 5.1.
-// Run: node --test ha-integration/tests_js/*.test.mjs
+// Run: node --test tests_js/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { errorText } from '../custom_components/ha_menu/frontend/api.js'

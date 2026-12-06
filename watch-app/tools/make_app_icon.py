@@ -1,8 +1,8 @@
 """HA Menu: make the app icon, the Home Assistant logo, white on the HA blue.
 
-    python3 -I ha-app/tools/make_app_icon.py [OUT_FILE]
+    python3 -I watch-app/tools/make_app_icon.py [OUT_FILE]
 
-Default OUT_FILE: ha-app/app/assets/default.r/icon.png (248 x 248, RGBA).
+Default OUT_FILE: watch-app/app/assets/default.r/icon.png (248 x 248, RGBA).
 
 The operator chose the icon ("use the Home Assistant icon, as AmazHA
 uses"; SPEC.md, "Goal"). AmazHA (https://amazha.app/favicon.svg) shows a white glyph on

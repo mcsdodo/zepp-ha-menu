@@ -1,5 +1,5 @@
 // The request handler of the Side Service, without zml and without globals
-// (SPEC.md, "Messages"; ha-integration/DESIGN.md 8.1, 8.2).
+// (SPEC.md, "Messages"; DESIGN.md 8.1, 8.2).
 // app-side/index.js gives it the settings storage and the fetch function.
 //
 // For each request, in this order:

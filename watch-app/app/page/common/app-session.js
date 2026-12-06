@@ -13,7 +13,7 @@ import { bootSession, phoneOf, createKeepAwake, KEEP_AWAKE_MS } from '../../shar
 // The @zos parts that every page of the app needs: the session state in
 // the app globalData (shared/session.js), the texts, the ctx of the
 // requests, the request ids, the buzz and the screen-on option
-// (ha-integration/DESIGN.md 8.2, 8.5, 8.8, 8.9).
+// (DESIGN.md 8.2, 8.5, 8.8, 8.9).
 
 export const logger = Logger.getLogger('ha-menu')
 

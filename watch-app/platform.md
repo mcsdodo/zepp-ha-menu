@@ -71,16 +71,16 @@ AmazHA is a closed-source HA app for Zepp OS. Its [changelog](https://amazha.app
 
 ## Home Assistant
 
-- HA serves `menu.json` without a login at `https://homeassistant.example.com/local/garmin/menu.json` (HTTP 200, read). The file is [HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json](../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json). [scripts/ha-static.py](../../HOME_CONFIG_REPO/scripts/ha-static.py) deploys that folder (read).
+- HA serves a file in `/config/www/` without a login at `/local/...`, for example the GarminHomeAssistant `menu.json` at `/local/garmin/menu.json` (HTTP 200, read).
 - `POST /api/template` with a long-lived token returned `closed` for `cover.garage_door` (read). So a Side Service can show the state lines of the menu.
 - `/api/template` needs the token of an HA administrator (summary, from the AmazHA docs).
-- `homeassistant.example.com` resolves only on the home LAN: public DNS (1.1.1.1, 8.8.8.8) has no record for this name (read). So a Side Service `fetch` to it works only while the phone is on the home Wi-Fi (inferred). See [spec/SPEC.md](./spec/SPEC.md), "Open questions".
+- An HA address that resolves only on the home LAN (no public DNS record) works for a Side Service `fetch` only while the phone is on the home Wi-Fi (inferred). See [spec/SPEC.md](./spec/SPEC.md), "Open questions".
 
 ## The menu format
 
-`menu.json` uses the schema of the GarminHomeAssistant project, so the app reads that format. No other app needs the file now. The idea of a format of its own is in [IDEA_POOL.md](./IDEA_POOL.md).
+`menu.json` uses the schema of the GarminHomeAssistant project, so the app reads that format. No other app needs the file now.
 
-Checked against `config.schema.json` and the source of GarminHomeAssistant, commit `5392e4d` (read). The live `menu.json` is valid.
+Checked against `config.schema.json` and the source of GarminHomeAssistant, commit `5392e4d` (read).
 
 - **`confirm`** can be `true` or a text (schema, read). With `true`, HA Menu shows "<name>?" (read, probe). For the PC row that is "PC?", not "Sleep the PC?".
 - **Deprecated in the schema** (read): the type `template` (now `tap` with `content`, or `info`) and `tap_action.service` (now `tap_action.action`).
@@ -101,7 +101,7 @@ So do not move `menu.json` to the new names before the app supports them: 4 rows
 
 ## Background work and notifications
 
-The HA companion app sends notifications to the phone, and Zepp mirrors them to the watch without the action buttons. A mini app can show a watch notification with buttons, but there is no push path from HA or from the phone to the watch: the watch must poll. Nothing in this section is tested on the T-Rex 3 Pro. The idea is in [IDEA_POOL.md](./IDEA_POOL.md), "Notifications with buttons".
+The HA companion app sends notifications to the phone, and Zepp mirrors them to the watch without the action buttons. A mini app can show a watch notification with buttons, but there is no push path from HA or from the phone to the watch: the watch must poll. Nothing in this section is tested on the T-Rex 3 Pro. Notifications with buttons are not planned.
 
 ### What Zepp OS gives (docs)
 

@@ -1,5 +1,5 @@
 // The calls of the item screens: cover, level, select and the PIN pad
-// (SPEC.md, "Item screens"; ha-integration/DESIGN.md 8.5). Pure logic with
+// (SPEC.md, "Item screens"; DESIGN.md 8.5). Pure logic with
 // injected timers and requests. The pages in page/cover, page/level,
 // page/select and page/pin draw. No @zos imports here.
 //

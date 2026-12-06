@@ -1,5 +1,5 @@
 // The localStorage cache of the watch, version 2 (SPEC.md, "Architecture";
-// ha-integration/DESIGN.md 8.7, "Cache v2"). No @zos imports here.
+// DESIGN.md 8.7, "Cache v2"). No @zos imports here.
 //
 // One key, one JSON string: { v: 2, at, build, reset, menu }
 //   menu:  the MENU answer with the later records merged in by id

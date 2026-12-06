@@ -1,5 +1,5 @@
 // A small local mock of the HA Menu integration for the tests of HA Menu
-// (ha-integration/DESIGN.md 4). Not a test file.
+// (DESIGN.md 4). Not a test file.
 //
 // It serves, with the Bearer token (else 401 with a text body, as HA does):
 //   GET  /api/ha_menu/info            opts.info()     (default fixtures info)

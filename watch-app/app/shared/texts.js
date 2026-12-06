@@ -1,6 +1,6 @@
 // The texts of errors, strips, ages and states, through the text function
 // t(key, vars) of i18n.js (SPEC.md, "Texts and language";
-// ha-integration/DESIGN.md 8.6, 8.9). The keys are in page/i18n/*.po and
+// DESIGN.md 8.6, 8.9). The keys are in page/i18n/*.po and
 // setting/i18n/*.po. No @zos imports here.
 
 // zml MessageError codes (zml src/shared/message.js).

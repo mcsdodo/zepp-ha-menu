@@ -1,5 +1,5 @@
 // The demo: a sample home that the Side Service answers from
-// (SPEC.md, "Setup and demo"; ha-integration/DESIGN.md 8.10). No request
+// (SPEC.md, "Setup and demo"; DESIGN.md 8.10). No request
 // leaves the phone. The answers have the shape of the integration answers
 // (DESIGN.md 4.5 to 4.7, 7.7): the Side Service adds glyph and phone as for
 // HA. Generic names and ids. No @zos imports here, and only the Side

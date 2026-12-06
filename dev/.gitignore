@@ -1,4 +1,4 @@
-# Output of the harness goes to ~/.cache/ha-integration/; this keeps strays out.
+# Output of the harness goes to $HA_MENU_DEV; this keeps strays out.
 __pycache__/
 *.log
 *.png

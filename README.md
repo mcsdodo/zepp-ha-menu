@@ -1,6 +1,6 @@
 # HA Menu integration -- the Home Assistant side of HA Menu
 
-A Home Assistant custom integration, to install through HACS. It replaces the `menu.json` file of HA Menu ([../ha-app/](../ha-app/)) with a menu that HA stores, and gives HA a sidebar page to edit it.
+A Home Assistant custom integration, to install through HACS. It gives the HA Menu watch app ([watch-app/](./watch-app/)) a menu that HA stores, and gives HA a sidebar page to edit it.
 
 What it does (the full list is in [DESIGN.md](./DESIGN.md), section 1):
 
@@ -8,20 +8,21 @@ What it does (the full list is in [DESIGN.md](./DESIGN.md), section 1):
 - Give a sidebar page with an item list, an item editor (entity picker, icon, template with a live preview, tap action, confirm rule, PIN), the shortcut card tiles, the Watches list and a watch preview.
 - Render the templates inside HA, so the token of the phone does not have to belong to an administrator. A button makes the user "Watch" and its token.
 - Run an action by item id, with the confirm rule and the PIN checked inside HA.
-- Keep the menu behind the HA login. Today `menu.json` is a public file under `/local/`.
+- Keep the menu behind the HA login. A `menu.json` file under `/local/` is public.
 
-**Status:** the code is written and passes all tests and the end-to-end test on the local test HA. It is not on the live HA yet. The status of each feature goes into DESIGN.md with the words planned, built, verified.
+**Status:** the status of each feature goes into DESIGN.md with the words planned, built, verified.
 
 ## Folder map
 
 | Path | What |
 |---|---|
 | [DESIGN.md](./DESIGN.md) | The binding design: scope, the phone HTTP API, the websocket API, the menu schema, rendering, auth, the panel, tests. |
-| [CLAUDE.md](./CLAUDE.md) | The rules, the design artefact link and its publish steps. |
+| [CLAUDE.md](./CLAUDE.md) | The rules, and the publish steps of the design boards. |
 | [design/project/](./design/project/) | The source of the design artefact: [canvas.json](./design/project/canvas.json) (the board index) and one `*.dc.html` file for each board. DESIGN.md section 16 lists where it differs from the boards. |
 | [custom_components/ha_menu/](./custom_components/ha_menu/) | The integration: backend Python and the panel in `frontend/`. DESIGN.md section 15.1. |
 | [tests/](./tests/), [tests_js/](./tests_js/) | The backend tests (pytest) and the panel unit tests (node). DESIGN.md sections 15.2 and 15.3. |
-| [dev/](./dev/README.md) | The development harness: environment setup, the local test HA, the end-to-end test, the workflow templates. |
+| [dev/](./dev/README.md) | The development harness: environment setup, the local test HA, the end-to-end test. |
+| [watch-app/](./watch-app/) | The watch app: the Zeus project, its spec and its tests. |
 
 ## Remove HA Menu
 

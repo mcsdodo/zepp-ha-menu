@@ -12,7 +12,7 @@ import { estimateTextWidth } from '../../shared/list-geometry.js'
 import { phoneOf, paramsOf, str } from '../../shared/session.js'
 import { LEVEL_MINUS_SRC, LEVEL_PLUS_SRC } from '../../shared/assets.js'
 
-// The level screen (SPEC.md, "Item screens"; ha-integration/DESIGN.md 8.5;
+// The level screen (SPEC.md, "Item screens"; DESIGN.md 8.5;
 // screens.json "level"; spec_page.py level_body()). The value in large type
 // with its unit, a bar from min to max, - and + for touch, and OK. UP and
 // DOWN change the value by one step on the watch, SELECT or OK sends it,

@@ -14,7 +14,7 @@ import { testView } from '../shared/settings-test.js'
 import { makeT } from '../shared/i18n.js'
 
 // Settings App (Zepp App on the phone; SPEC.md, "Settings (phone)";
-// ha-integration/DESIGN.md 8.3). It writes plain strings with
+// DESIGN.md 8.3). It writes plain strings with
 // settingsStorage.setItem. The Side Service reads them at each request.
 // The page builds again on each settingsStorage change (register.md), so the
 // test result and the support text show when the Side Service writes them.

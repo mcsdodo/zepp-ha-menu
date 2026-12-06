@@ -13,7 +13,7 @@ import { PIN_KEYS } from '../../shared/item-screens.js'
 import { phoneOf, paramsOf, str } from '../../shared/session.js'
 import { PIN_DEL_SRC } from '../../shared/assets.js'
 
-// The PIN pad (SPEC.md, "Item screens"; ha-integration/DESIGN.md 8.5, 6.5;
+// The PIN pad (SPEC.md, "Item screens"; DESIGN.md 8.5, 6.5;
 // screens.json "pin", "pin-wrong"; spec_page.py pin_body()). 12 keys: 1 to
 // 9, delete, 0, OK. UP and DOWN move the ring over the keys, SELECT presses.
 // The digits show as marks and are never stored or logged. OK sends the call

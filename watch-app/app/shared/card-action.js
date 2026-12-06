@@ -1,5 +1,5 @@
 // The action screen that a tap on a card tile opens (SPEC.md, "Shortcut
-// card"; ha-integration/DESIGN.md 8.7). The card cannot use Bluetooth, so
+// card"; DESIGN.md 8.7). The card cannot use Bluetooth, so
 // this page of the app sends the CALL. Pure logic with injected timers: the
 // page gives the globals, the tests give a fake clock. No @zos imports here.
 //

@@ -1,4 +1,4 @@
-# HA Menu Settings App texts, Slovak. ha-integration/DESIGN.md 8.9.
+# HA Menu Settings App texts, Slovak. DESIGN.md 8.9.
 
 msgid "sectionHa"
 msgstr "Home Assistant"

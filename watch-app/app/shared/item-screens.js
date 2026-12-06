@@ -1,5 +1,5 @@
 // The logic of the item screens (SPEC.md, "Item screens";
-// ha-integration/DESIGN.md 8.5): level, PIN pad, cover buttons, select
+// DESIGN.md 8.5): level, PIN pad, cover buttons, select
 // list, history, app row. Pure functions, no @zos imports. Texts come
 // through t (i18n.js).
 

@@ -11,10 +11,9 @@ import { openTokenDialog } from '../components/token-dialog.js'
 import { openImportDialog, readJsonFile, fetchJsonUrl, pickFile } from '../components/import-dialog.js'
 import { pinControl } from '../components/pin-control.js'
 
-// Documentation and issue links: the public repository is not decided yet
-// (DESIGN.md 17, point 1); these are the manifest.json values.
-const DOC_URL = 'https://github.com/OWNER/ha-menu'
-const ISSUE_URL = 'https://github.com/OWNER/ha-menu/issues'
+// Documentation and issue links: the manifest.json values.
+const DOC_URL = 'https://github.com/mcsdodo/zepp-ha-menu'
+const ISSUE_URL = 'https://github.com/mcsdodo/zepp-ha-menu/issues'
 
 const OPTIONS = [
   { key: 'hold_s', min: 3, max: 60, step: 1, unit: 's' },

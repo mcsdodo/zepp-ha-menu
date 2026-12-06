@@ -1,6 +1,6 @@
 // node --test for frontend/store.js: the save with base_rev (DESIGN.md 11.3)
 // against a mock hass.callWS.
-// Run: node --test ha-integration/tests_js/*.test.mjs
+// Run: node --test tests_js/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Store } from '../custom_components/ha_menu/frontend/store.js'

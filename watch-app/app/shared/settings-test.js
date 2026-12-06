@@ -1,5 +1,5 @@
 // The Test button of the Settings App (SPEC.md, "Settings (phone)";
-// ha-integration/DESIGN.md 8.3, "Test"). No @zos imports here.
+// DESIGN.md 8.3, "Test"). No @zos imports here.
 //
 // For each address that is set, in order: GET /api/ha_menu/info. Then, on
 // the first address that answered with allowed: true (and API versions that

@@ -1,5 +1,5 @@
 // The ctx of each watch request, the watch key and the request id
-// (ha-integration/DESIGN.md 2, 8.2, 8.5). No @zos imports here: the page
+// (DESIGN.md 2, 8.2, 8.5). No @zos imports here: the page
 // gives the device info (getDeviceInfo() of @zos/device).
 
 // The version of the app. tests/app-json.test.mjs checks that app.json has
