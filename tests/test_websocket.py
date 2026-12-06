@@ -25,7 +25,7 @@ from custom_components.ha_menu.schema import walk
 from custom_components.ha_menu.watches import Headers
 from custom_components.ha_menu.websocket_api import COMMANDS
 
-from .conftest import ServiceLog, load_fixture
+from .conftest import ServiceLog
 
 
 @pytest.fixture
@@ -247,9 +247,13 @@ async def test_import_and_export(ws: Any, runtime: HaMenuRuntime, example_menu: 
     assert res["format"] == "ha_menu" and res["menu"] == example_menu and res["notes"] == []
     assert res["diff"] == {"added": [], "changed": [], "removed": []}
 
-    garmin = load_fixture("garmin_menu.json")
-    res = await result(ws, "ha_menu/import", data=garmin, format="auto")
-    assert res["format"] == "garmin" and res["notes"] and len(res["diff"]["removed"]) == 14
+    # No Garmin import: "auto" refuses a GarminHomeAssistant menu.json, and
+    # the format "garmin" is not a value of the command.
+    garmin = {"title": "Home", "items": [{"name": "TV", "type": "tap", "tap_action": {"service": "script.tv"}}]}
+    msg = await call(ws, "ha_menu/import", data=garmin, format="auto")
+    assert msg["error"]["code"] == "invalid"
+    msg = await call(ws, "ha_menu/import", data=garmin, format="garmin")
+    assert msg["error"]["code"] == "invalid_format"
     assert runtime.menu_store.menu == example_menu  # the import does not save
 
     msg = await call(ws, "ha_menu/import", data={"x": 1})

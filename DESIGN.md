@@ -58,7 +58,7 @@ Release 1 has all features below. Part: I = integration backend (builder 1), P =
 | Id | Feature | Part | Where |
 |---|---|---|---|
 | T1 | State line from any template. | I | 7 |
-| T2 | Color and mark from a `states` map or a `color` template. The emoji rule stays for imported items. | I | 7.2 |
+| T2 | Color and mark from a `states` map or a `color` template. The emoji rule stays for items with `emoji_marks: true`. | I | 7.2 |
 | T3 | Confirm condition as a template (`confirm.when`). | I, P | 6.4 |
 | T4 | Action data as templates, rendered at call time. | I | 4.6 |
 | T5 | Up to 3 home chips from templates, on the watch home screen. | I, P, W | 6.2, 8.5 |
@@ -126,7 +126,7 @@ One word, one meaning. These names are the same in the JSON, in the code and in 
 |---|---|
 | menu | The stored JSON object of section 6. One menu for each HA. |
 | item | One entry of `items` (top level or inside a group). |
-| `id` | The id of an item or a chip. 6 characters `[a-z0-9]`, made by the panel or the converter, never changed. The watch, the cache, the card and `CALL` use it. The wire field `path` goes away. |
+| `id` | The id of an item or a chip. 6 characters `[a-z0-9]`, made by the panel (or by the import, for a duplicate id), never changed. The watch, the cache, the card and `CALL` use it. The wire field `path` goes away. |
 | `rev` | The menu revision: the first 12 hex characters of SHA-256 over the canonical JSON of the menu (section 6.8). A new save gives a new `rev`. `STATES` compares it. |
 | `arev` | The action revision of one item: the first 8 hex characters of SHA-256 over the canonical JSON of the action fields of the item (section 6.8). `CALL` compares it. A change of a name or a template does not change it. |
 | record | The rendered state of one item (section 7.6). |
@@ -158,7 +158,7 @@ keys, i18n                 glyph map, demo data                            phone
 
 | Part | Builder | Does | Does not |
 |---|---|---|---|
-| Integration backend (`custom_components/ha_menu/`, Python) | 1 | Stores and validates the menu. Renders each item. Runs the action by id with the checks of section 4.6. Serves the phone views (section 4), the websocket commands (section 5), the panel files, the config flow, the options, the diagnostics, the converter, the token button, the Watches records, the PIN store. | Draw anything. Accept template text from the phone. |
+| Integration backend (`custom_components/ha_menu/`, Python) | 1 | Stores and validates the menu. Renders each item. Runs the action by id with the checks of section 4.6. Serves the phone views (section 4), the websocket commands (section 5), the panel files, the config flow, the options, the diagnostics, the import and export file, the token button, the Watches records, the PIN store. | Draw anything. Accept template text from the phone. |
 | Panel (`custom_components/ha_menu/frontend/`, plain JS ES modules, no build step) | 2 | The 4 tabs of section 11. It talks only to the websocket commands of section 5 and to the core command `render_template`. | Call the phone views. Hold menu logic that the backend does not check again. |
 | Side Service and Settings App ([app-side/](../ha-app/app/app-side/), [setting/](../ha-app/app/setting/), [shared/](../ha-app/app/shared/)) | 3 | Calls the phone views on 1 of 2 addresses with the timeouts of section 4.2. Adds the glyph code point to each icon name. Answers from the demo data in demo mode. Gives the phone options to the watch. | Parse a menu, render templates, apply emoji or icon rules. These files go away: `shared/menu.js` (parse), `shared/states.js`, `shared/emoji.js`, `shared/actions.js`, the rules of `shared/icons.js`. |
 | Watch app ([page/](../ha-app/app/page/), [app-widget/](../ha-app/app/app-widget/), [shared/](../ha-app/app/shared/)) | 3 | Draws the rows, chips, the card and the new screens. Keeps the cache. Timed refresh. Confirm, hold, PIN pad, level, select, cover, history, app launch. | Talk to HA. |
@@ -476,7 +476,7 @@ Answer 200:
 | `ha_menu/subscribe` | none | A subscription. Sends events `{"event": "saved", "rev": "..."}` after a save, and `{"event": "watch", "key": "<user id>:<watch key>"}` after a watch row changes. |
 | `ha_menu/preview` | `menu` (a draft, not saved) | `{ok: true, records, chips, card, errors, timings_ms}`. `records` keyed by id (section 7.6), `errors` keyed by id (the template error text), `timings_ms` keyed by id. The preview renders hidden items too (and the children of a hidden group): their records have `"hidden": true`. The draft is validated first; an invalid draft gives `{ok: false, errors}`. |
 | `ha_menu/test_call` | `item` (a draft item), `value?`, `option?`, `button?`, `pin?` | `{ok, item, duration_ms, pending}` or `{ok: false, code, detail}`. Runs steps 7 and 11 to 14 of 4.6 with the context of the admin. No confirm check (the panel asks first). No replay. Fires `ha_menu_action` with `"test": true`. |
-| `ha_menu/import` | `data` (the parsed file), `format`: `auto`, `ha_menu` or `garmin` | `{menu, format, notes, diff}`. Does not save. `notes`: list of `{path, text}`. `diff`: `{added: [ids], changed: [ids], removed: [ids]}` against the saved menu. |
+| `ha_menu/import` | `data` (the parsed file), `format`: `auto` or `ha_menu` (both take only the own file of 6.9) | `{menu, format, notes, diff}`. Does not save. `notes`: list of `{path, text}`. `diff`: `{added: [ids], changed: [ids], removed: [ids]}` against the saved menu. |
 | `ha_menu/export` | none | `{file_name: "ha-menu.json", data: {...}}` (section 6.9) |
 | `ha_menu/area/suggest` | `area_id` | `{group, skipped}`: a draft group item (E13, 5.3), `skipped` the count of entities with no row type. |
 | `ha_menu/check_template` | `template` | `{result, error, slow}`. `slow` is true if `async_render_will_timeout(template_limit_s)` is true. |
@@ -602,7 +602,7 @@ The template field preview uses the core command `render_template` with `report_
 | `state` | action, toggle, info, group, cover, level, select | string | yes | `""` = default state line (7.1) |
 | `states` | action, toggle, info, cover, select | object | no (applied to the result) | 0 to 12 keys. Key: an exact result text, or `"*"` for any other. Value: `{"text"?: string 0 to 32, "color"?: color, "mark"?: mark}`. |
 | `color` | action, toggle, info, group, cover, level, select | string | yes | result `ok`, `bad`, `on`, `muted`. It wins over `states` and the emoji rule. |
-| `emoji_marks` | action, toggle, info, group | boolean | no | default `false`. The emoji rule of 7.2. The converter sets it. |
+| `emoji_marks` | action, toggle, info, group | boolean | no | default `false`. The emoji rule of 7.2. No part of HA Menu sets it now. An imported own file can have it, and the panel can turn it off (11.4). |
 | `confirm` | action, toggle, cover | object | `when`: yes | absent = no confirm. `{"text"?: string 0 to 40, "when"?: template}`. No `when`: always. No `text`: "`<name>?`". |
 | `pin` | action, toggle, cover | object | no | absent = no PIN. `{"mode": "check"}` or `{"mode": "code", "field": "code"}` (6.5). Mode `code` only on an `action` item, or on a `toggle` item of domain `lock`; else error `not_allowed_here`. |
 | `exit` | action, toggle, cover, level, select | boolean | no | default `false`. After a good result the watch goes to the watch face (E7). |
@@ -716,10 +716,9 @@ Export file `ha-menu.json`:
 
 Import (`ha_menu/import`):
 
-- `format` `auto`: a top-level `"format": "ha_menu"` is the own format; an object with `items` and no `format` (a `$schema` that names GarminHomeAssistant, or items with `tap_action`, `content` or types `template` or `tap`) is `garmin`; else error `invalid`.
+- `format` `auto` or `ha_menu`: the file must be an object with `"format": "ha_menu"` and a `menu` object. Any other file gets the error `invalid`. There is no Garmin import (section 10). The value `garmin` gets `invalid_format` from the command schema.
 - Own format: validate the menu. Duplicate ids in the file: the second one gets a new id (a note).
 - The import replaces the whole menu after the panel shows the diff and the user clicks Save. An item whose id is in the saved menu keeps its id, so the card and the watch caches keep it.
-- Garmin format: section 10.
 
 ### 6.10 Full example
 
@@ -899,7 +898,7 @@ The integration renders the items of the menu in menu order, parents before chil
 1. `hidden` is true, or a parent group is hidden: for the phone (`menu`, `states`, `call`), no record and no children. Only `ha_menu/preview` renders them, with `hidden: true` (5.2).
 2. `visible`. A result that is false gives the record `{"visible": false, "icon": "<icon of step 8>"}` and nothing else (the card draws a grey tile with the icon, 8.7). **Truth rule** (the one rule for `visible` and `confirm.when`): the result is stripped and lowercased. `false`, `0`, `no`, `off`, `none` and `""` are false. All other results are true (for example `locked` and `unknown`). A render error counts as true (the row shows, with the error; a confirm is asked).
 3. `state` (or the default of 7.1). Cut to 64 characters.
-4. **Emoji rule** (only with `emoji_marks: true`; T2 compatibility for imported items). The same rule as [emoji.js](../ha-app/app/shared/emoji.js) `splitEmoji` (read): the first mapped emoji gives the mark and the color: U+1F512 gives `lock` and `ok`; U+1F513 gives `lock-open` and `bad`; U+23F8 (with or without U+FE0F) gives `pause` and `muted`. All code points in the emoji ranges of `emoji.js` are removed. The text is trimmed. Builder 1 ports `EMOJI_RANGES` and the tests of `splitEmoji` to Python.
+4. **Emoji rule** (only with `emoji_marks: true`; T2 compatibility for items of an older menu). The same rule as [emoji.js](../ha-app/app/shared/emoji.js) `splitEmoji` (read): the first mapped emoji gives the mark and the color: U+1F512 gives `lock` and `ok`; U+1F513 gives `lock-open` and `bad`; U+23F8 (with or without U+FE0F) gives `pause` and `muted`. All code points in the emoji ranges of `emoji.js` are removed. The text is trimmed. Builder 1 ports `EMOJI_RANGES` and the tests of `splitEmoji` to Python.
 5. `states` map. The key is the result of `state` when `state` is a template, else `raw`. An exact key match, else `"*"`, else no match. A match gives `text` (replaces the state text when present), `color` and `mark`.
 6. `color` template. Its result wins when it is one of the 4 colors. Another result is ignored.
 7. Default color, when steps 4 to 6 gave none: the domain defaults below, then `on` for a toggle that is on, then, for a group with `state` `""` and `color` `""`, `on` if one of its toggle children (not hidden, record without `visible: false`) is on; else `muted`. The integration sets this group color after the records of the children. Such a group gets the record field `count: true` (8.5: the watch counts the children, as [list-model.js](../ha-app/app/shared/list-model.js) `groupSub` does now, read).
@@ -1390,75 +1389,9 @@ Notes:
 
 ---
 
-## 10. GarminHomeAssistant `menu.json` converter
+## 10. No GarminHomeAssistant import
 
-`converter.py`, used by `ha_menu/import` with `format` `garmin` (or `auto`). It runs once. It does not save: the panel shows the result and the diff, then saves.
-
-### 10.1 Rules
-
-| Garmin input | HA Menu output |
-|---|---|
-| top `title` | `title`, cut to 24 characters |
-| `$schema` | dropped |
-| `type: "template"` with a valid `tap_action` | `action` |
-| `type: "template"` with no valid `tap_action` | `info` |
-| `type: "tap"` | `action` |
-| `type: "toggle"`, entity domain in the toggle table (6.6) | `toggle` |
-| `type: "toggle"`, other domain | `action` with `tap: {"action": "<domain>.toggle", "data": {"entity_id": "<entity>"}}` and `state` `""` (a note) |
-| `type: "group"` | `group`; `title` kept when it is set |
-| `type: "info"` | `info` |
-| other type | dropped (a note) |
-| `content` on `template` or `info` | `state` (the template text as it is) |
-| `content` on `tap`, `toggle`, `group` | dropped: the app ignores it now (summary, `current.md` 6.4) (a note) |
-| an emoji code point (ranges of `emoji.js`) in `content` | `emoji_marks: true` |
-| `entity` | `entity`, when it matches the entity id pattern |
-| `tap_action.service`, else `tap_action.action` | `tap.action` (must match `^[a-z0-9_]+\.[a-z0-9_]+$`, else the item has no valid action) |
-| `tap_action.data` | `tap.data`, as it is, except `entity_id`: an entity id or a list of entity ids moves to `tap.target.entity_id` when the target has none, because the action editor of the panel reads the target. HA takes both forms. |
-| `tap_action.confirm`: a text | `confirm: {"text": "<text>"}` (cut to 40, a note when cut) |
-| `tap_action.confirm`: `true` | `confirm: {}` (the text is "`<name>?`", as now) |
-| `tap_action.confirm` on a `toggle` | dropped: the app ignores it now (a note) |
-| `tap_action.pin` | dropped: the app ignores it now (a note) |
-| `enabled: false` | `hidden: true` |
-| `name` | cut to 32 characters (a note when cut); empty: the object part of the entity id |
-| (no field) | a new `id` for each item |
-| (no field) | `card.tiles`: the ids of the first 3 top-level items that are not hidden (the card shows the same tiles as now) |
-| (no field) | `chips: []`, `card.title: ""` |
-
-**Icon rule of the converter.** Now the app takes the `icon` attribute of the entity first, then the rules of [icons.js](../ha-app/app/shared/icons.js) (read). The converter:
-
-1. If the item has an entity whose `icon` attribute in `hass.states` is an MDI name of the font: `icon` stays `""`. At run time the integration uses the same attribute (7.4).
-2. Else it applies all rules of `icons.js`, the 2 house rules too (`lock` gives `car`; the service domain `dahua` gives `door`). They run once, in the converter, so the imported icons are the icons of today. The runtime has no house rules (7.4). The rules: lock: `car`; service domain `dahua`: `door`; group: the icon of the first child that has one; domain `cover`: `garage`; entity domain `camera` or the word `door` in the entity or service object id: `door`; domain `media_player` or the word `tv`: `television`; the word `pc`: `desktop-tower`; domain `light` or `switch`: `lightbulb`. A match writes `"mdi:<name>"`. No match: `""`.
-
-The converter reads `hass.states` of its own HA. That read is inside HA, not a call from an agent.
-
-### 10.2 What stays the same and what changes
-
-The same after the import: the rows and their order, the state texts, the colors and the marks (the emoji rule of 7.2 is the rule of `emoji.js`), the confirm texts, the tap hint of a row with no state, the group text "N z M zapnuté", the 3 card tiles, the 2 taps and 3 taps of the card.
-
-Changes:
-
-- A toggle calls `turn_on` or `turn_off` (6.6), not `<domain>.toggle`. The result is the same.
-- The watch gets the new menu from the integration, so the watch cache starts again (cache v2).
-
-### 10.3 Worked example: the operator's file (remove before the public release)
-
-Input: [menu.json](../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json) (read), 6 top-level items. Output (ids are samples; `icon` "attr" means: `""` when the entity has an `icon` attribute in the font, else the value shown):
-
-| # | Name | Type | Entity | `state` | `emoji_marks` | `tap` | `confirm` | `icon` |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Garáž | `action` | `cover.garage_door` | the `content` template | true | `cover.stop_cover`, data `{"entity_id": "cover.garage_door"}` | none | attr, else `mdi:garage` |
-| 2 | Auto | `action` | `lock.car_lock` | the `content` template | true | `script.car_lock_toggle`, data `{"lock_entity_id": "lock.car_lock"}` | none | attr, else `mdi:car` (the converter rule, 10.1) |
-| 3 | Front door | `action` | `camera.front_gate` | the `content` template | false | `script.open_front_door`, data `{"door_id": 1}` | text "Open the front door?" | attr, else `mdi:door` |
-| 4 | PC | `action` | `button.pc_sleep` | the `content` template | true | `button.press`, data `{"entity_id": "button.pc_sleep"}` | text "Sleep the PC?" | attr, else `mdi:desktop-tower` |
-| 5 | TV | `action` | none | `""` | false | `script.tv_mode`, data `{"mode": "Off"}` | none | `mdi:television` |
-| 6 | Kids room | `group`, `title` "Kids room" | none | `""` | false | | | `mdi:lightbulb` (from the first child), or `""` when the first child's icon is from its attribute |
-| 6.1 to 6.5 | fairy lights, left door, left wall, right door, right wall | `toggle` | `light.plug_3`, `light.kids_room_door_left`, `light.kids_room_wall_left`, `light.kids_room_door_right`, `light.kids_room_wall_right` | `""` | false | (turn on, turn off) | none | attr, else `mdi:lightbulb` |
-
-`title` "Home". `card.tiles`: the ids of Garáž, Auto, Front door. Notes: none, except that `$schema` is dropped.
-
-Rendered as today: Garáž "zatvorená" green with the lock mark, or "otvorená" red with the open lock, or the state grey with the pause mark; Auto "zamknuté" green or "odomknuté" red; Front door "zatvorené" grey; PC "spí" or "beží" grey (the 2 emoji have no mapping and are removed, as now); TV "ťukni"; the group "N z 5 zapnuté".
-
-Test: `tests/private/test_operator_import.py` reads the file at `HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json` and skips when it is not there. It checks the table above and renders each `state` with set states. The folder `tests/private/` and this section go before the public release.
+HA Menu has no import of a GarminHomeAssistant `menu.json` (operator decision). The import takes only the own export file (6.9). On a first install, the operator makes the menu on the HA page, or restores an exported `ha-menu.json`.
 
 ---
 
@@ -1520,7 +1453,7 @@ Three columns.
 - **Home chips** under the list: up to 3 chips, each with icon, text template and color template, each with its live result.
 - **Middle: item editor.** Top: the icon, the name, and the type as a segmented control with 8 segments (Action, Toggle, Info, Group, Cover, Level, Select, App). A type change keeps the fields that the new type allows and drops the rest (with an undo). Blocks:
   1. **Basics:** "Name on the watch" with the counter "4 of 32", "Icon (names in the watch font)", "Entity" (the type decides the domains it offers, 6.6).
-  2. **State line:** a switch "From the state" or "Template". "From the state" shows a table of the states of the entity, each with text, color and mark (the `states` map, with a row "any other" for `"*"`). "Template" shows the template field with its live preview: the result, its color, and an error in red. A "Color" template field under it. The emoji rule shows as a checkbox "Lock and pause emoji give a color" only when `emoji_marks` is true (imported items).
+  2. **State line:** a switch "From the state" or "Template". "From the state" shows a table of the states of the entity, each with text, color and mark (the `states` map, with a row "any other" for `"*"`). "Template" shows the template field with its live preview: the result, its color, and an error in red. A "Color" template field under it. The emoji rule shows as a checkbox "Lock and pause emoji give a color" only when `emoji_marks` is true (an item of an older menu).
   3. **Tap:** Action: the action field (action, target, data; "Data (values take templates)"). Toggle: the line "Turns <entity> on or off" with the 2 services of 6.6. Cover: 3 checkboxes Open, Stop, Close. Level: min, max, step, unit with the defaults of 6.6 as placeholders. Select: the options of the entity, read only. App: a select of the 6 targets. Info: "Show 6 h history". The button "Test now..." asks for a confirm, then runs `ha_menu/test_call`, and shows the result.
   4. **Safety** (action, toggle, cover): None, "Confirm with 2 taps", "Confirm only when..." (template field with a live true or false), "PIN". PIN shows the mode (HA Menu checks the PIN; or the code goes to the action as `code`, offered only for an action item or a toggle of domain `lock`, 6.4), and in mode `check` the field "Set PIN" (`ha_menu/pin/set`), the state (set, not set, locked) and "Unlock".
   5. **More:** "Show only when..." (template), "Hidden", "Go to the watch face after" (types of 6.4), "Card tile": none, 1, 2 or 3.
@@ -1546,7 +1479,7 @@ A table from `ha_menu/watches/list`: HA user, Watch (model name), App version (w
 
 - **Phone access.** The text of the board. "Make a watch token": a dialog that runs `ha_menu/token/create` and shows the token once, with "Copy" and the steps: "Zepp app: your watch, HA Menu, Settings. Paste the token." "Users that may use HA Menu": the allowed users, with "Add user" (a select of `ha_menu/users/list`) and a remove button. A warning next to an admin user. The text: "This token can still call any HA action directly, not only the menu items. Keep the phone locked. An empty list means: no phone gets access."
 - **Calls.** 3 number fields (`ha_menu/options/set`): "Wait after No answer" (`hold_s`, "The watch sends no new call of that item"), "Wait for a toggle" (`toggle_wait_s`, "HA waits for the new state before it answers"), "Template time limit" (`template_limit_s`, "A slower template gets a warning on save").
-- **Import.** "Import a GarminHomeAssistant menu.json once. Its templates stay. Its lock and pause emoji become colors and marks." "Choose menu.json..." (a file input). "Import from a URL": **the browser** fetches the URL with `fetch()` (CORS can block it; then the page says so). The integration never fetches a URL. Both go to `ha_menu/import`, then the diff ("6 items added, 0 changed, 0 removed") and the notes, then Save or Cancel.
+- **Import.** "Restore a menu from an HA Menu export file (ha-menu.json). The import replaces the whole menu." "Choose ha-menu.json..." (a file input). "Import from a URL": **the browser** fetches the URL with `fetch()` (CORS can block it; then the page says so). The integration never fetches a URL. Both go to `ha_menu/import`, then the diff ("6 items added, 0 changed, 0 removed") and the notes, then Save or Cancel.
 - **Integration.** Version, Watch API ("1, oldest that works 1"), Menu `rev` (short) and the time of the last save, links "Documentation" and "Report a problem".
 
 ### 11.9 Panel files and tests
@@ -1625,7 +1558,7 @@ Inside one API version, both sides change only by addition and ignore unknown fi
 1. The integration 1.0.0 on the test HA: all pytest tests pass, the panel spike result is known, the smoke test of 15.4 passes.
 2. The watch app with API 1 in the simulator against the test HA (the Side Service in the simulator reaches the test HA on the LAN address of the VM, not `127.0.0.1`: [ha-app/CLAUDE.md](../ha-app/CLAUDE.md), Rules).
 3. The ha-app spec page shows the built state of each feature (statuses), and is published again.
-4. On the operator's yes: the integration goes to the live HA (each step is a live write: copy, restart, config flow; [CLAUDE.md](./CLAUDE.md), Rules). Then the import of the operator's `menu.json`, the token button, the token into the Zepp app.
+4. On the operator's yes: the integration goes to the live HA (each step is a live write: copy, restart, config flow; [CLAUDE.md](./CLAUDE.md), Rules). Then the menu: the operator makes it on the HA page, or restores an exported `ha-menu.json`. Then the token button, the token into the Zepp app.
 5. Then the watch app goes to the watch (skill `deploying-ha-app`). The old app on the watch keeps working with `/local/garmin/menu.json` until this step.
 6. Later, for the public release: a public repository with `custom_components/ha_menu/` and `hacs.json` at the root (section 15), the store upload of the watch app after the integration is on the Marketplace (critique I10).
 
@@ -1634,7 +1567,7 @@ Inside one API version, both sides change only by addition and ignore unknown fi
 - The HACS action checks the domain against HA core and the `brand/` folder with at least `icon.png` (read in the critique, N10). The catalog name clash and the HA brand rule for the "HA" prefix stay open.
 - Store: screenshots 360 x 360 PNG with a transparent background, 3 or more, made from the demo; icon 240 x 240 PNG, round, transparent; a privacy text; the permissions; name and text for each language (read in the critique, N8).
 - The privacy text names what the app sends (critique N4): the watch model number (`deviceSource`), the watch key (an 8-character hash of the watch uuid, not the uuid), and the app version and API version. The app sends them only to the user's own HA. HA Menu keeps them in the Watches records for at most 90 days (section 12), and never sends them to a third party.
-- No private data in the public repository (design.md 7, "Private data out"): section 10.3 and `tests/private/` go.
+- No private data in the public repository (design.md 7, "Private data out").
 
 ---
 
@@ -1662,7 +1595,7 @@ ha-integration/
     pin.py              PIN hash, check, lockout
     http_api.py         the 5 views
     websocket_api.py    the commands of section 5
-    converter.py        section 10
+    backup.py           section 6.9: the import and the export file
     token.py            section 9.3
     watches.py          section 12
     history.py          section 4.7
@@ -1721,12 +1654,11 @@ Run: `cd ha-integration && ~/.cache/ha-integration/venv/bin/python -m pytest tes
 | `tests/test_domains.py` | the toggle, level, select and cover tables; range and step checks |
 | `tests/test_pin.py` | set, check, wrong, lockout after 5, unlock, restart keeps the lock, mode `code` puts the digits into the data, PIN not in export or diagnostics; a cover `open` and `stop` with a wrong PIN at once after 4 wrong PINs: both get 423 |
 | `tests/test_history.py` | uses the `recorder_mock` fixture (read: `pytest_homeassistant/plugins.py` line 2072); the 24 bars, carry forward, `null` before the first state, the cache, 422 `no_history` without the recorder and for an item with no history, 410 for an unknown item |
-| `tests/test_websocket.py` | each command of section 5; admin only (a non-admin gets `unauthorized`); `save` conflict; `preview` of a draft (`ok: true`, hidden items with `hidden: true`); `info` shape of 5.2; options writes do not reload the entry; `watches/forget` with the key string; `test_call`; `import` diff; `export` shape; `area/suggest` |
+| `tests/test_websocket.py` | each command of section 5; admin only (a non-admin gets `unauthorized`); `save` conflict; `preview` of a draft (`ok: true`, hidden items with `hidden: true`); `info` shape of 5.2; options writes do not reload the entry; `watches/forget` with the key string; `test_call`; `import` diff, a Garmin file refused; `export` shape; `area/suggest` |
 | `tests/test_token.py` | the user is created once, not admin, in `system-users`, not local only; a second press replaces the token (the old one gets 401 on `/api/ha_menu/info`, the new one 200); the user is added to the allowed users; no owner: error |
-| `tests/test_converter.py` | each rule of 10.1 with a generic fixture `tests/fixtures/garmin_menu.json` (generic entity ids), the emoji items render as the watch rendered them, the icon rule with and without an entity `icon` attribute |
+| `tests/test_backup.py` | the import of 6.9: a duplicate id gets a new id (a note), the diff, a group changes only with its own fields, a file of another format is refused; export then import gives the same menu |
 | `tests/test_watches.py` | the record, the 20 limit, the 90 day removal, no IP and no token stored; the table of event times has only the keys of the records; `rev_seen` stores only a rev |
 | `tests/test_diagnostics.py` | the content of 13; a check that no entity id, name, template or token of the fixture is in the JSON text |
-| `tests/private/test_operator_import.py` | 10.3 (remove before the public release) |
 
 ### 15.3 Panel and watch tests
 
@@ -1761,8 +1693,6 @@ The boards in [design/project/](./design/project/) were drawn before the decisio
 |---|---|---|
 | Main | Type control: Action, Toggle, Info, Group, Cover, Select | 8 types: also Level and App (6.3) |
 | Main | Safety: "PIN (later)", disabled | PIN is in release 1 (M8), with 2 modes (6.5) |
-| Main | Garage as a "Cover" row | The operator's garage imports as an `action` with `cover.stop_cover` (10.3); type `cover` is a choice after the import |
-| Main | The car row with "Confirm only when..." the lock is locked | The import keeps that row as it is now (no confirm). A `when` is a later edit by the operator. |
 | Settings | "Wait after Bez odpovede" as an HA setting | The value is stored in HA (`hold_s`) and the watch applies it (`opts.hold_ms`). HA does not hold calls. |
 | Settings | "Wait for a toggle: 2 s" | Same: `toggle_wait_s` default 2 s, capped by the call budget (4.6) |
 | Settings | "Import from a URL" | The browser fetches the URL; the integration never fetches a URL (11.8) |

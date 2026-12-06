@@ -4,7 +4,7 @@ A Home Assistant custom integration, to install through HACS. It replaces the `m
 
 What it does (the full list is in [DESIGN.md](./DESIGN.md), section 1):
 
-- Store the menu in HA. Import and export it as a file. Import a GarminHomeAssistant `menu.json` once.
+- Store the menu in HA. Export it as a file (`ha-menu.json`), and import that file to restore the menu. There is no import of a GarminHomeAssistant `menu.json`.
 - Give a sidebar page with an item list, an item editor (entity picker, icon, template with a live preview, tap action, confirm rule, PIN), the shortcut card tiles, the Watches list and a watch preview.
 - Render the templates inside HA, so the token of the phone does not have to belong to an administrator. A button makes the user "Watch" and its token.
 - Run an action by item id, with the confirm rule and the PIN checked inside HA.
@@ -16,7 +16,7 @@ What it does (the full list is in [DESIGN.md](./DESIGN.md), section 1):
 
 | Path | What |
 |---|---|
-| [DESIGN.md](./DESIGN.md) | The binding design: scope, the phone HTTP API, the websocket API, the menu schema, rendering, auth, the converter, the panel, tests. |
+| [DESIGN.md](./DESIGN.md) | The binding design: scope, the phone HTTP API, the websocket API, the menu schema, rendering, auth, the panel, tests. |
 | [CLAUDE.md](./CLAUDE.md) | The rules, the design artefact link and its publish steps. |
 | [design/project/](./design/project/) | The source of the design artefact: [canvas.json](./design/project/canvas.json) (the board index) and one `*.dc.html` file for each board. DESIGN.md section 16 lists where it differs from the boards. |
 | [custom_components/ha_menu/](./custom_components/ha_menu/) | The integration: backend Python and the panel in `frontend/`. DESIGN.md section 15.1. |

@@ -1,13 +1,13 @@
 """Websocket helper for the HA Menu deploy on the LIVE HA. Admin commands only.
 
 Env: HA_URL (https://<host>, the ha_url of the site main in HOME_CONFIG_REPO/scripts/ha_sites.py),
-HA_TOKEN (an admin token; never printed), HA_MENU_GARMIN (the old menu.json, for import and save).
+HA_TOKEN (an admin token; never printed).
 
-Usage: venv/bin/python ws.py <step>
-  import   - ha_menu/import of the GarminHomeAssistant menu.json, no save; prints notes and items
-  save     - import again, then ha_menu/menu/save with the base_rev of menu/get
-  users    - ha_menu/users/list
-  allow ID - ha_menu/users/set_allowed with the given user ids (comma list)
+Usage: venv/bin/python deploy_ws.py <step> [arg]
+  import FILE - ha_menu/import of an HA Menu export file (ha-menu.json), no save; prints notes and items
+  save FILE   - import FILE, then ha_menu/menu/save with the base_rev of menu/get
+  users       - ha_menu/users/list
+  allow IDS   - ha_menu/users/set_allowed with the given user ids (comma list)
 The token comes from HA_TOKEN in the environment and is never printed.
 """
 import asyncio
@@ -18,10 +18,15 @@ import sys
 import aiohttp
 
 URL = os.environ["HA_URL"].rstrip("/").replace("https://", "wss://").replace("http://", "ws://") + "/api/websocket"
-MENU = os.environ.get("HA_MENU_GARMIN", "~/_dev/HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json")
 
 
 async def main(step: str, arg: str | None) -> None:
+    menu_file = None
+    if step in ("import", "save"):
+        if not arg:
+            raise SystemExit(f"{step} needs FILE: an HA Menu export file (ha-menu.json)")
+        with open(arg, encoding="utf-8") as f:
+            menu_file = json.load(f)
     token = os.environ["HA_TOKEN"]
     async with aiohttp.ClientSession() as s, s.ws_connect(URL, heartbeat=30) as ws:
         await ws.receive_json()
@@ -41,7 +46,7 @@ async def main(step: str, arg: str | None) -> None:
                     return m["result"]
 
         if step in ("import", "save"):
-            data = json.load(open(MENU, encoding="utf-8"))
+            data = menu_file
             imp = await call("ha_menu/import", data=data, format="auto")
             print("format:", imp["format"], "| notes:", json.dumps(imp["notes"], ensure_ascii=False))
             print("diff:", {k: len(v) for k, v in imp["diff"].items()})

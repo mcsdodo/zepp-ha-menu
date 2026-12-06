@@ -1,6 +1,6 @@
 """The emoji rule (DESIGN.md 7.2 step 4): a port of ha-app/app/shared/emoji.js.
 
-Only items with `emoji_marks: true` use it (imported items). The first
+Only items with `emoji_marks: true` use it. The first
 mapped emoji gives the mark and the color:
   U+1F512 (closed lock)                    -> mark "lock",      color "ok"
   U+1F513 (open lock)                      -> mark "lock-open", color "bad"
@@ -58,11 +58,6 @@ class EmojiSplit(NamedTuple):
 def is_emoji_code_point(cp: int) -> bool:
     """Return True when the code point is in EMOJI_RANGES."""
     return any(lo <= cp <= hi for lo, hi in EMOJI_RANGES)
-
-
-def has_emoji(text: str) -> bool:
-    """Return True when the text has a code point of EMOJI_RANGES."""
-    return any(is_emoji_code_point(ord(ch)) for ch in text)
 
 
 def split_emoji(text: object) -> EmojiSplit:

@@ -35,7 +35,6 @@ const DYNAMIC = [
   'state.default.group', 'state.default.level',
   ...['on', 'off', 'unavailable', 'unknown', 'locked', 'unlocked', 'locking', 'unlocking', 'open', 'closed', 'opening', 'closing', 'jammed'].map((x) => 'w.state.' + x),
   'age.now', 'age.min', 'age.hour', 'age.day',
-  'import.format.garmin', 'import.format.own',
 ]
 
 test('every key of the code is in en.json and sk.json', () => {
@@ -64,6 +63,11 @@ test('the watch texts are the texts of DESIGN.md 8.9', () => {
   assert.equal(sk['w.groupCountOn'], '{on} z {all} zapnuté')
   assert.equal(sk['w.more'], 'Ďalšie')
   assert.equal(en['w.templateError'], 'template error')
+})
+
+test('the panel has no GarminHomeAssistant import (DESIGN.md 10)', () => {
+  const files = jsFiles(FRONT).concat([join(FRONT, 'i18n', 'en.json'), join(FRONT, 'i18n', 'sk.json')])
+  for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), /garmin/i, f)
 })
 
 test('no typographic characters in the panel files', () => {

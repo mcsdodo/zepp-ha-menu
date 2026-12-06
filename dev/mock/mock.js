@@ -253,16 +253,11 @@ export function makeMock(opts = {}) {
     'ha_menu/test_call': (m) => (m.item.type === 'cover' && m.button === 'stop' ? { ok: false, code: 'action_failed', detail: 'Cover is not moving' } : { ok: true, item: recordOf(m.item, {}, false), duration_ms: 84, pending: false }),
     'ha_menu/import': (m) => {
       const data = m.data
-      let menu
-      let format
-      if (data.format === 'ha_menu') { menu = data.menu; format = 'ha_menu' } else if (Array.isArray(data.items)) {
-        format = 'garmin'
-        menu = { version: 1, title: (data.title || 'Home').slice(0, 24), chips: [], card: { tiles: [], title: '' }, items: data.items.map((it, i) => ({ id: 'imp' + String(i).padStart(3, '0'), type: it.type === 'toggle' ? 'toggle' : it.type === 'group' ? 'group' : 'action', name: it.name || 'x', entity: it.entity, tap: it.type !== 'toggle' && it.type !== 'group' ? { action: (it.tap_action && it.tap_action.service) || 'script.x' } : undefined, items: it.type === 'group' ? [] : undefined })) }
-        menu.card.tiles = menu.items.slice(0, 3).map((i) => i.id)
-      } else fail('invalid', 'Unknown file format')
+      if (!data || data.format !== 'ha_menu' || !data.menu) fail('invalid', 'The file is not an HA Menu export file')
+      const menu = data.menu
       const ids = (mm) => { const s = new Set(); const go = (l) => (l || []).forEach((i) => { s.add(i.id); go(i.items) }); go(mm.items); return s }
       const a = ids(saved.menu); const b = ids(menu)
-      return { menu, format, notes: format === 'garmin' ? [{ path: '$schema', text: 'Dropped: $schema' }] : [], diff: { added: [...b].filter((x) => !a.has(x)), changed: [], removed: [...a].filter((x) => !b.has(x)) } }
+      return { menu, format: 'ha_menu', notes: [], diff: { added: [...b].filter((x) => !a.has(x)), changed: [], removed: [...a].filter((x) => !b.has(x)) } }
     },
     'ha_menu/export': () => ({ file_name: 'ha-menu.json', data: { format: 'ha_menu', version: 1, integration: '1.0.0', menu: clone(saved.menu) } }),
     'ha_menu/area/suggest': (m) => ({

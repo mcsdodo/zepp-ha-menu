@@ -26,7 +26,7 @@ from homeassistant.exceptions import TemplateError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.template import Template
 
-from . import area, converter, diagnostics, token
+from . import area, backup, diagnostics, token
 from .const import (
     API,
     API_MIN,
@@ -290,7 +290,7 @@ async def ws_test_call(hass: HomeAssistant, connection: ActiveConnection, msg: M
     {
         vol.Required("type"): "ha_menu/import",
         vol.Required("data"): object,
-        vol.Optional("format", default="auto"): vol.In(["auto", "ha_menu", "garmin"]),
+        vol.Optional("format", default="auto"): vol.In(["auto", "ha_menu"]),
     }
 )
 @websocket_api.require_admin
@@ -299,8 +299,8 @@ def ws_import(hass: HomeAssistant, connection: ActiveConnection, msg: Msg) -> No
     if (runtime := _runtime(hass, connection, msg)) is None:
         return
     try:
-        result = converter.import_file(hass, msg["data"], msg["format"], runtime.menu_store.menu)
-    except converter.ImportFailed as err:
+        result = backup.import_file(hass, msg["data"], msg["format"], runtime.menu_store.menu)
+    except backup.ImportFailed as err:
         _send_invalid(connection, msg, err.errors, str(err))
         return
     connection.send_result(msg["id"], result)
@@ -312,7 +312,7 @@ def ws_import(hass: HomeAssistant, connection: ActiveConnection, msg: Msg) -> No
 def ws_export(hass: HomeAssistant, connection: ActiveConnection, msg: Msg) -> None:
     if (runtime := _runtime(hass, connection, msg)) is None:
         return
-    connection.send_result(msg["id"], converter.export_file(runtime.menu_store.menu, INTEGRATION_VERSION))
+    connection.send_result(msg["id"], backup.export_file(runtime.menu_store.menu, INTEGRATION_VERSION))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "ha_menu/area/suggest", vol.Required("area_id"): str})
@@ -322,7 +322,7 @@ def ws_area_suggest(hass: HomeAssistant, connection: ActiveConnection, msg: Msg)
     if (runtime := _runtime(hass, connection, msg)) is None:
         return
     try:
-        result = area.suggest(hass, msg["area_id"], converter.menu_ids(runtime.menu_store.menu))
+        result = area.suggest(hass, msg["area_id"], backup.menu_ids(runtime.menu_store.menu))
     except area.AreaNotFound:
         connection.send_error(msg["id"], ERR_NOT_FOUND, "No area with this id")
         return

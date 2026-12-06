@@ -142,9 +142,11 @@ def flows(pg):
     shot("token")
     pg.click("ha-menu-panel >> dialog button:has-text('Close')")
     time.sleep(0.3)
-    # import a garmin file
-    garmin = {"$schema": "https://raw.githubusercontent.com/house-of-abbey/GarminHomeAssistant/main/config.schema.json", "title": "Home", "items": [{"name": "TV", "type": "tap", "tap_action": {"service": "script.tv"}}, {"name": "Light", "type": "toggle", "entity": "light.kitchen_lights"}]}
-    pg.evaluate("(d) => import('./frontend/components/import-dialog.js').then(m => m.openImportDialog(window.__panel.store, d))", garmin)
+    # import an own-format file
+    own = {"format": "ha_menu", "version": 1, "integration": "1.0.0", "menu": {"version": 1, "title": "Home", "chips": [], "card": {"tiles": [], "title": ""}, "items": [
+        {"id": "imp001", "type": "action", "name": "TV", "tap": {"action": "script.tv"}},
+        {"id": "imp002", "type": "toggle", "name": "Light", "entity": "light.kitchen_lights"}]}}
+    pg.evaluate("(d) => import('./frontend/components/import-dialog.js').then(m => m.openImportDialog(window.__panel.store, d))", own)
     time.sleep(0.8)
     shot("import")
     pg.click("ha-menu-panel >> dialog button:has-text('Save')")

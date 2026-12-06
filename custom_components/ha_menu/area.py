@@ -12,7 +12,7 @@ from homeassistant.helpers import entity_registry as er
 
 from . import icons
 from .const import LIMITS
-from .converter import new_id
+from .backup import new_id
 from .domains import TOGGLE_DOMAINS, domain_of
 
 MAX_ROWS = 30

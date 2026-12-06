@@ -5,12 +5,7 @@
 // Not committed. Prints a pass/fail table; exit code = fail count.
 import { readFileSync } from 'node:fs'
 import { U, ADMIN, wait, adminWs, states, makeTable, sameKeys } from './lib.mjs'
-import { existsSync, mkdirSync } from 'node:fs'
-// The operator check is private (real entity ids): it runs only when its file and the source menu exist.
-const OPERATOR_SRC = '~/_dev/HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json'
-const checkOperatorImport = existsSync(new URL('./private/operator.mjs', import.meta.url)) && existsSync(OPERATOR_SRC)
-  ? (await import('./private/operator.mjs')).checkOperatorImport
-  : null
+import { mkdirSync } from 'node:fs'
 const OUT_DIR = '~/.cache/ha-integration/e2e-out'
 mkdirSync(OUT_DIR, { recursive: true })
 
@@ -59,11 +54,7 @@ const WATCH = tok2.token
 { const { writeFileSync } = await import('node:fs'); writeFileSync(OUT_DIR + '/watch-token', WATCH, { mode: 0o600 }) }
 const OLD = tok1.token
 
-// ---------- 3. operator import (a copy) ----------
-if (checkOperatorImport) await checkOperatorImport({ a, check, WATCH, makeHandler: (tok) => handlerFor(tok).handler })
-else console.log('SKIP operator import: the private check or the source menu is missing')
-
-// ---------- 4. the e2e menu ----------
+// ---------- 3. the e2e menu ----------
 async function saveMenu(menu) {
   const cur = await a.call('ha_menu/menu/get')
   return a.call('ha_menu/menu/save', { menu, base_rev: cur.rev })
@@ -73,6 +64,9 @@ async function saveMenu(menu) {
   const c = await a.cmd('ha_menu/menu/save', { menu: MENU, base_rev: 'ffffffffffff' })
   check('menu', 'save with a stale base_rev: error conflict, nothing saved', !c.success && c.error.code === 'conflict' && (await a.call('ha_menu/menu/get')).rev === cur.rev, c)
 }
+// Start with no PIN: a save of a menu with no items forgets the PINs of the
+// last run (DESIGN.md 6.5).
+await saveMenu({ version: 1, title: 'Home', chips: [], card: { tiles: [], title: '' }, items: [] })
 const saved = await saveMenu(MENU)
 check('menu', 'save e2e menu ok', saved.ok === true, saved)
 const warnCodes = (saved.warnings || []).map((w) => w.code)
@@ -92,7 +86,7 @@ await a.service('cover', 'close_cover', {}, { entity_id: 'cover.garage_door' })
 await a.service('cover', 'close_cover', {}, { entity_id: 'cover.kitchen_window' })
 await wait(2600)
 
-// ---------- 5. the Side Service handler ----------
+// ---------- 4. the Side Service handler ----------
 function handlerFor(token, { headerPatch } = {}) {
   const settings = new Map([['haUrl', U], ['token', token]])
   const zf = makeZeppFetch()

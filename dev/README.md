@@ -30,9 +30,8 @@ Keep `HA_VERSION` the same as the live HA. The live version is in `/config/.HA_V
 | [hass-config/](./hass-config/) | The test HA config. It has no `http:` block: HA 2026.11 reverts an HTTP config change that nobody confirms within 5 min. |
 | [e2e/all.sh](./e2e/all.sh) | The end-to-end run: the phone code against the real test HA, the panel in Chrome, the phone code again, and a scan of the HA log. Output goes to `$HA_MENU_DEV/e2e-out/`, screenshots to `$HA_MENU_DEV/shots/e2e/`. |
 | [e2e/run.mjs](./e2e/run.mjs) | The phone part: the real Side Service handler of `ha-app/app` under node. It checks each endpoint, each item type, the errors, the replay and the guard. It prints a pass and fail table. |
-| [e2e/panel.py](./e2e/panel.py) | The panel part: Playwright with `/usr/bin/google-chrome`, each tab, each item type, save, conflict, import, token, no console errors. |
+| [e2e/panel.py](./e2e/panel.py) | The panel part: Playwright with `/usr/bin/google-chrome`, each tab, each item type, save, conflict, the import of a changed export file, token, no console errors. |
 | [e2e/menu_e2e.json](./e2e/menu_e2e.json) | A menu with every item type, on the demo entities. |
-| [e2e/private/](./e2e/private/) | The check of the operator's real `menu.json` import. It has private entity ids. It runs only when the file and the source menu exist. Remove it before a public release. |
 | [pw/](./pw/) | Playwright helpers (`halogin.py` logs in) and `mock_all.py`, the panel run on the mock page. |
 | [mock/](./mock/) | The panel with a mocked `hass`, no HA needed: run `mock/serve.sh`, then `pw/mock_all.py`. `mock/frontend` is a link to the panel files. |
 | [panel-checks/](./panel-checks/) | Extra panel checks on the test HA: contrast, drag order, keyboard, gaps, narrow width. |
@@ -46,8 +45,6 @@ node --test ha-integration/tests_js/*.test.mjs                                  
 cd ha-app/app && npm test && npx zeus build                                            # watch app
 ha-integration/dev/e2e/all.sh                                                           # end to end
 ```
-
-`tests/private/` and `dev/e2e/private/` read the operator's real `menu.json` from `HOME_CONFIG_REPO`. They read a local file only and never call the live HA.
 
 ## Workflows
 

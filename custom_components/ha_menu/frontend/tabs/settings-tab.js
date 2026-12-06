@@ -170,7 +170,7 @@ class SettingsTab extends HTMLElement {
         msg.textContent = err && err.message ? err.message : String(err)
       }
     }
-    const url = h('input', { type: 'text', placeholder: 'https://.../menu.json', spellcheck: 'false' })
+    const url = h('input', { type: 'text', placeholder: 'https://.../ha-menu.json', spellcheck: 'false' })
     fill(this.importBox, h('h2', null, t('settings.import')), h('p', null, t('settings.importText')),
       h('div', { class: 'row-wrap' }, F.button(t('settings.chooseFile'), () => pickFile(this, (f) => run(() => readJsonFile(f))))),
       h('div', { class: 'row-wrap' }, h('div', { style: { flex: '1 1 280px' } }, url),

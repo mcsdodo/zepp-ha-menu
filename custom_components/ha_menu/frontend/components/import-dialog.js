@@ -1,6 +1,6 @@
-// The import (DESIGN.md 6.9, 10, 11.8): a file (ha-menu.json or a
-// GarminHomeAssistant menu.json) goes to ha_menu/import. The dialog shows the
-// format, the diff ("6 items added, 0 changed, 0 removed") and the notes.
+// The import (DESIGN.md 6.9, 11.8): an HA Menu export file (ha-menu.json)
+// goes to ha_menu/import. The dialog shows the format, the diff ("6 items
+// added, 0 changed, 0 removed") and the notes.
 // Save replaces the whole menu and saves it; Cancel changes nothing.
 
 import { h, fill, add } from '../dom.js'
@@ -57,7 +57,7 @@ export async function openImportDialog(store, data) {
   const savedMenu = (store.saved && store.saved.menu) || M.emptyMenu()
   const list = (ids, m) => (ids.length ? h('ul', { class: 'diff-list' }, ids.map((id) => h('li', null, nameOf(id, m)))) : null)
   const parts = [
-    h('p', null, t('import.format.' + (res.format === 'garmin' ? 'garmin' : 'own'))),
+    h('p', null, t('import.format.own')),
     h('p', null, h('strong', null, t('import.diff', { added: diff.added.length, changed: diff.changed.length, removed: diff.removed.length }))),
   ]
   if (diff.added.length) parts.push(h('details', null, h('summary', null, t('import.added')), list(diff.added, menu)))

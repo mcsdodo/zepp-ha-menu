@@ -2,19 +2,20 @@
 Run after run.mjs (the Watches tab then has the harness phone).
 Run: ~/.cache/ha-integration/venv/bin/python ha-integration/dev/e2e/panel.py (or all.sh)
 Screenshots: ~/.cache/ha-integration/shots/e2e/. Not committed."""
-import json, os, re, shutil, sys, time
+import json, os, re, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pw"))
 from halogin import login
 from playwright.sync_api import sync_playwright
 
 OUT = "~/.cache/ha-integration/shots/e2e"  # outside the repository
 ADMIN = open("~/.cache/ha-integration/test-token").read().strip()
-GARMIN_COPY = "~/.cache/ha-integration/e2e-out/garmin_copy.json"
-os.makedirs(os.path.dirname(GARMIN_COPY), exist_ok=True)
-_OPERATOR_MENU = "~/_dev/HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json"
-# The operator's private menu when it exists, else the generic test fixture.
-shutil.copyfile(_OPERATOR_MENU if os.path.exists(_OPERATOR_MENU) else os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "..", "tests", "fixtures", "garmin_menu.json"), GARMIN_COPY)
+# An export file of the saved menu, with changes; made by the import check.
+IMPORT_FILE = "~/.cache/ha-integration/e2e-out/import_copy.json"
+os.makedirs(os.path.dirname(IMPORT_FILE), exist_ok=True)
+
+
+def count_items(items):
+    return sum(1 + count_items(i.get("items") or []) for i in items)
 
 rows = []
 console = []
@@ -294,14 +295,24 @@ with sync_playwright() as p:
         sleep(1.5)
         check("conflict", "Load again: draft = the other window's menu", ev("window.__p.store.draft.title") == "Other window" and not ev("window.__p.store.dirty"), ev("window.__p.store.draft.title"))
 
-        # import dialog with the Garmin copy
+        # import dialog with an export file of the saved menu, with changes:
+        # a new title, one item renamed, one item removed
+        imp = ev("window.__p.hass.callWS({type: 'ha_menu/export'})")["data"]
+        imp_menu = imp["menu"]
+        imp_menu["title"] = "Restored"
+        imp_menu["items"][0]["name"] = "Restored item"
+        gone = [i for i in imp_menu["items"] if i["type"] != "group" and i["id"] not in imp_menu["card"]["tiles"] and i is not imp_menu["items"][0]][-1]
+        imp_menu["items"].remove(gone)
+        with open(IMPORT_FILE, "w", encoding="utf-8") as f:
+            json.dump(imp, f, ensure_ascii=False)
+        n_imp = count_items(imp_menu["items"])
         with pg.expect_file_chooser() as fc:
             pg.locator(f"{P} header >> text=Import file").first.click()
-        fc.value.set_files(GARMIN_COPY)
+        fc.value.set_files(IMPORT_FILE)
         sleep(2.5)
         dtext = ev("(() => { const t = []; const walk = (r) => { for (const el of r.querySelectorAll('*')) { if (el.shadowRoot) walk(el.shadowRoot) } t.push(r.textContent || '') }; walk(window.__p.shadowRoot); return t.join(' ') })()")
-        check("import", "dialog: Garmin format and the diff line", "GarminHomeAssistant" in dtext and "items added" in dtext, dtext[-400:])
-        check("import", "dialog: 11 items", "has 11 items" in dtext, "")
+        check("import", "dialog: own format and the diff line (0 added, 1 changed, 1 removed)", "HA Menu export file" in dtext and "0 items added, 1 changed, 1 removed" in dtext, dtext[-400:])
+        check("import", f"dialog: {n_imp} items", f"has {n_imp} items" in dtext, dtext[-200:])
         shot("08-import")
         pg.locator(f'{P} .dlg-actions >> text="Cancel"').last.click()
         sleep(1)
@@ -415,40 +426,34 @@ with sync_playwright() as p:
             ev("([d]) => window.__p.hass.callWS({type: 'config/device_registry/update', device_id: d, area_id: null})", [ent["device_id"]])
             ev("(a) => window.__p.hass.callWS({type: 'config/area_registry/delete', area_id: a})", ar["area_id"])
 
-        # import the Garmin copy and Save, then open each converted item
+        # import the export file and Save, then open each top-level item
         pg.click(f"{P} .tab >> text=Menu")
         sleep(1)
         with pg.expect_file_chooser() as fc:
             pg.locator(f"{P} header >> text=Import file").first.click()
-        fc.value.set_files(GARMIN_COPY)
+        fc.value.set_files(IMPORT_FILE)
         sleep(2.5)
         pg.locator(f'{P} .dlg-actions >> text="Save"').last.click()
         sleep(2.5)
         got = ev("window.__p.hass.callWS({type: 'ha_menu/menu/get'})")
+        ids = [i["id"] for i in got["menu"]["items"]]
         names = [i["name"] for i in got["menu"]["items"]]
-        check("import", "Save: the Garmin menu is saved (6 top items, Auto, car icon)", len(names) == 6 and "Auto" in names and got["menu"]["items"][1]["icon"] == "mdi:car", names)
+        check("import", "Save: the file menu is saved (title, ids, renamed item, removed item)",
+              got["menu"]["title"] == "Restored" and ids == [i["id"] for i in imp_menu["items"]] and names[0] == "Restored item" and gone["id"] not in ids, [got["menu"]["title"], names])
         check("import", "Save: draft clean, no error message", not ev("window.__p.store.dirty") and (ev("window.__p.store.message") or {}).get("kind") != "error", ev("window.__p.store.message"))
         sleep(1.5)
-        ids = [i["id"] for i in got["menu"]["items"]] + [got["menu"]["items"][5]["items"][0]["id"]]
         recs = ev("window.__p.store.preview && window.__p.store.preview.records") or {}
-        check("import", "preview records of the imported menu, no template error", all(i in recs for i in ids[:6]) and not any(recs[i].get("error") for i in ids[:6] if i in recs), {i: recs.get(i) for i in ids[:6]})
+        check("import", "preview records of the imported menu", all(i in recs for i in ids), [i for i in ids if i not in recs])
         for n, iid in enumerate(ids):
-            if n == 6:
-                pg.locator(f"{P} .irow[data-id=\"{ids[5]}\"] button[aria-expanded]").first.click() if pg.locator(f"{P} .irow[data-id=\"{ids[5]}\"] button[aria-expanded]").count() else None
-                sleep(0.8)
             if not pg.locator(f"{P} .irow[data-id=\"{iid}\"]").count():
                 check("import", f"imported row {n} in the list", False, iid)
                 continue
             pg.click(f"{P} .irow[data-id=\"{iid}\"]")
             sleep(1.2)
             head = ev("window.__p.shadowRoot.querySelector('ha-menu-item-editor .ed-head h2').textContent")
-            check("import", f"editor opens imported item {n}: {head}", head == ([*names, got['menu']['items'][5]['items'][0]['name']][n]), head)
-            if n in (0, 3, 6):
-                h = ev("window.__p.shadowRoot.querySelector('.page').scrollHeight + 160")
-                pg.set_viewport_size({"width": 1440, "height": min(max(h, 1000), 4200)})
-                sleep(0.5)
-                shot(f"14-imported-{n}")
-                pg.set_viewport_size({"width": 1440, "height": 1000})
+            check("import", f"editor opens imported item {n}: {head}", head == names[n], head)
+            if n == 0:
+                shot("14-imported-0")
         check("import", "opening the editors did not change the draft", not ev("window.__p.store.dirty"), ev("JSON.stringify(window.__p.store.draft).slice(0, 300)"))
 
         # narrow width and dark
@@ -483,9 +488,8 @@ with sync_playwright() as p:
 errs = [c for c in console if c.startswith("error") or c.startswith("pageerror")]
 warns = [c for c in console if c.startswith("warning")]
 check("console", "no console errors and no page errors", not errs, " | ".join(errs[:6]))
-# Expected: the conflict save. Also HA's own action editor asks manifest/get
-# for "dahua" (the imported operator action); the test HA has no dahua.
-unexp = [e for e in ws_err if not (e[0] == "ha_menu/menu/save" and e[1] == "conflict") and not e[0].startswith('manifest/get {"integration": "dahua"}')]
+# Expected: the conflict save.
+unexp = [e for e in ws_err if not (e[0] == "ha_menu/menu/save" and e[1] == "conflict")]
 check("websocket", "no failed websocket command except the expected conflict", not unexp, unexp)
 print("websocket errors:", ws_err)
 fail = 0
