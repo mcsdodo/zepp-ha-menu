@@ -19,7 +19,7 @@
       ],
       "text": [
         "The first screen. It shows the top-level items of the menu that the HA Menu integration keeps in HA, in menu order, with the menu `title` on top. The picture shows the operator's menu.",
-        "Each row: an icon, the `name`, a state line, and on the right a toggle pill or `>`. HA gives the state text, the color and the mark of each row: green for locked or closed, red for open, grey for other states. The operator's rows get them from the emoji of their state template.",
+        "Each row: an icon, the `name`, a state line, and on the right a toggle pill or `>`. HA gives the state text, the color and the mark of each row: green for locked or closed, red for open, grey for other states. The operator's rows get them from their state table.",
         "A tap on an `action` row runs its action. A tap on a `group` row opens the group screen. The rows have the icons of the operator's menu (SPEC.md, \"Row icons\")."
       ]
     },

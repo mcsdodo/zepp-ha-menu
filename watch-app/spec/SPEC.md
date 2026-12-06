@@ -30,7 +30,7 @@ Each feature that the operator sees has one row here.
 
 | Id | The operator wants to | Menu item | Described in | Status |
 |---|---|---|---|---|
-| UC1 | See if the garage door is open, closed or stopped | Garáž (`action`, state template with the emoji rule) | "Menu file", screen "Home" | planned |
+| UC1 | See if the garage door is open, closed or stopped | Garáž (`action`, a state table on the raw state) | "Menu file", screen "Home" | planned |
 | UC2 | Stop the garage door while it moves | Garáž, tap: `cover.stop_cover` | "Menu file", screen "Result" | planned |
 | UC3 | See if the car is locked, and lock or unlock it | Auto (`action`): `script.car_lock_toggle` with `lock_entity_id` | "Menu file", screen "Result" | planned |
 | UC4 | Open the front door, with a confirm step, and see if the door is open or closed | Front door (`action`, state template of the entrance magnet `binary_sensor.front_door_contact`, `confirm`): `script.open_front_door` with `door_id: 1` | "Menu file", screen "Confirm" | planned |
@@ -72,7 +72,7 @@ Each feature that the operator sees has one row here.
 
 - UC14: UP, DOWN, SELECT and SELECT held, on the home screen and the group screen.
 - "Keys and gestures", the shortcut button: is HA Menu in Settings > Preferences > Shortcut Buttons? (open question 2)
-- When UC1, UC3, UC4 and UC9 are `built`: the state lines show no emoji and no empty box: the integration removes each emoji ("Menu file").
+- When UC1, UC3, UC4 and UC9 are `built`: the state lines show no emoji and no empty box. The state texts come from the state table or a plain template ("Menu file").
 - When UC2 to UC6 and UC9 are `built`: the time from a tap to "hotovo" in the row. On the card, the same check for the 3 tiles.
 - After step 7 of "Milestones": UC14 and UC15 again, because the menu then comes from the integration.
 
@@ -97,7 +97,7 @@ Item types:
 
 - An item of a type that the app does not know shows as a grey row with "nepodporované". The app does not stop.
 - **States and colors.** HA renders the state line of each item, and gives each row its color (green `ok`, red `bad`, the accent `on`, grey `muted`) and its lead mark (a lock, an open lock, a pause). A row with a failed template shows "chyba šablóny" in grey. One bad template breaks only its own row.
-- **Emoji rule.** A state template can hold emoji (🔒 🔓 ⏸️ 💤 🖥️). The watch font may not draw them, so the integration removes each emoji and maps it to a mark and a color: 🔒 to a green lock, 🔓 to a red open lock, ⏸️ to a grey pause. Other emoji are removed. A new item uses a table of states or a color template, with no emoji.
+- **No emoji.** The watch font cannot draw emoji. A state text, a mark and a color come from the state table or from a template with plain text. The HA page warns on save when a name or a text holds an emoji.
 - **Confirm.** An item with `confirm` needs the second tap (screen "Confirm"). Its text is the question. The confirm stays in the row, under the finger: no dialog. The second tap counts only 0.6 s or more after the first. Why: a fast double tap must not open the door. A confirm can have a condition (`confirm.when`): then it asks only while the condition is true. A `toggle` can have a confirm too. From the shortcut card, each item needs one tap more: 2 taps, 3 with a confirm ("Shortcut card").
 - An `action` row with `confirm` and a state shows its state, not the hint "ťukni 2x". It still needs 2 taps.
 - **PIN.** An item with a PIN opens the PIN pad before the call ("Item screens").
