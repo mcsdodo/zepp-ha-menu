@@ -8,7 +8,8 @@
 // UP and DOWN change a local value by step between min and max. The values
 // are the grid min + k * step, and max. A step that passes max stops at max
 // (also when max is not on the grid). An unknown value (level.value null)
-// shows "--" and starts at min; SELECT sends only after UP or DOWN.
+// shows "--" and starts at min; SELECT sends only after UP or DOWN. So does
+// a known value off the grid.
 
 const EPS = 1e-6
 
@@ -53,9 +54,21 @@ export function stepLevel(state, dir) {
   return Object.assign({}, state, { value: next, changed: true })
 }
 
-// SELECT sends only a known value, or a value that UP or DOWN changed.
+// True for a value that HA accepts (DESIGN.md 6.6): min to max, and on the
+// step grid or max. The tolerance is the one of HA (1e-6).
+export function levelOnGrid(state) {
+  if (!state || state.value < state.min - EPS || state.value > state.max + EPS) return false
+  if (Math.abs(state.value - state.max) <= EPS) return true
+  const k = (state.value - state.min) / state.step
+  return Math.abs(k - Math.round(k)) <= EPS
+}
+
+// SELECT sends a value that UP or DOWN changed, or a known value that HA
+// accepts. HA gives the real value, which can be off the grid (a light at
+// brightness 110 of 255 shows 43 % with a step of 10); HA refuses that
+// value with 422, so SELECT sends it only after UP or DOWN.
 export function canSendLevel(state) {
-  return !!state && (state.known || state.changed)
+  return !!state && (state.changed || (state.known && levelOnGrid(state)))
 }
 
 // The value text in large type: "60 %", or "--" (levelUnknown).

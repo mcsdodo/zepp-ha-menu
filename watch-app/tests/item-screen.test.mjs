@@ -166,6 +166,20 @@ test('level: a null value shows "--" and SELECT sends only after UP or DOWN', ()
   assert.equal(last(s.reqs).params.value, 100)
 })
 
+test('level: a known value off the grid shows, and SELECT sends only after UP or DOWN', () => {
+  const m = fx.menu()
+  m.items.find((i) => i.id === LIGHT).level = { value: 43, min: 0, max: 100, step: 10, unit: '%' }
+  const s = setup(LIGHT, {}, m)
+  const lv = createLevelScreen(s.o)
+  assert.equal(lv.view(tEn).text, '43 %')
+  assert.equal(lv.send('key'), 'none', 'HA answers 422 bad_value for 43 with step 10')
+  assert.equal(s.reqs.length, 0)
+  lv.step(-1)
+  assert.equal(lv.view(tEn).text, '40 %')
+  assert.equal(lv.send('key'), 'sent')
+  assert.equal(last(s.reqs).params.value, 40)
+})
+
 test('select: a press sends option; the check moves after the answer', async () => {
   const s = setup(SPEED)
   const call = createItemCall(s.o)

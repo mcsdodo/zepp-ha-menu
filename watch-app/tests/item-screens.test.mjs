@@ -6,6 +6,7 @@ import {
   initLevel,
   stepLevel,
   canSendLevel,
+  levelOnGrid,
   levelText,
   levelFraction,
   initPin,
@@ -43,6 +44,21 @@ test('level: an off-grid max is reachable, and DOWN from it goes back to the gri
   assert.equal(s.value, 100)
   s = stepLevel(s, -1)
   assert.equal(s.value, 95)
+})
+
+test('level: a known value sends with no change only when HA accepts it (on the grid or max)', () => {
+  // HA gives brightness 110 of 255 as 43 % (DESIGN.md 6.6); step 10.
+  let s = initLevel({ value: 43, min: 0, max: 100, step: 10, unit: '%' })
+  assert.equal(levelText(s, tEn), '43 %')
+  assert.equal(levelOnGrid(s), false)
+  assert.equal(canSendLevel(s), false, 'HA answers 422 for 43')
+  s = stepLevel(s, 1)
+  assert.equal(s.value, 50)
+  assert.equal(canSendLevel(s), true)
+  assert.equal(canSendLevel(initLevel({ value: 40, min: 0, max: 100, step: 10 })), true, 'on the grid')
+  assert.equal(canSendLevel(initLevel({ value: 100, min: 5, max: 100, step: 10 })), true, 'max, off the grid')
+  assert.equal(canSendLevel(initLevel({ value: 21.5, min: 7, max: 35, step: 0.5 })), true, 'a step of 0.5')
+  assert.equal(canSendLevel(initLevel({ value: 0.3, min: 0, max: 1, step: 0.1 })), true, 'a float step within 1e-6')
 })
 
 test('level: a null value shows "--", starts at min, and sends only after UP or DOWN', () => {
