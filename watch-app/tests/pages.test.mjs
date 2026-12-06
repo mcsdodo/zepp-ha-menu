@@ -323,10 +323,23 @@ test('the card: SELECT opens the home screen while the card has the focus, the o
   assert.equal(key('SELECT'), true)
   assert.deepEqual(z().routes.slice(before), [['push', { url: 'page/home/index.page' }]])
   c.onPause()
-  assert.equal(z().keys, null, 'no key callback after the focus leaves the card')
+  assert.equal(key('SELECT'), false, 'no action after the focus leaves the card')
+  assert.equal(z().routes.length, before + 1)
+})
+
+test('the card does not take the keys of the page that it opened (UC38)', async () => {
+  await open('page/home/index.page.js')
+  leave()
+  newSession()
+  const c = await card()
   c.onResume()
+  key('SELECT')
+  const home = await open('page/home/index.page.js')
+  c.onPause()
   c.onDestroy()
-  assert.equal(z().keys, null, 'no key callback after the card goes')
+  assert.equal(typeof z().keys, 'function', 'the page keeps its key callback')
+  assert.equal(key('UP'), true, 'UP still reaches the home page')
+  assert.ok(home)
 })
 
 test('the card texts come from the table of getLanguage() when getText gives nothing', async () => {

@@ -5,7 +5,7 @@ import * as router from '@zos/router'
 import { LocalStorage } from '@zos/storage'
 import { getText } from '@zos/i18n'
 import { getLanguage } from '@zos/settings'
-import { onKey, offKey, KEY_SELECT, KEY_EVENT_CLICK } from '@zos/interaction'
+import { onKey, KEY_SELECT, KEY_EVENT_CLICK } from '@zos/interaction'
 
 import { loadCache } from '../shared/cache.js'
 import { findItem } from '../shared/list-model.js'
@@ -125,27 +125,30 @@ AppWidget({
 
   // The card comes into view again: the age, and a newer cache.
   onResume() {
+    this.focused = true
     this.draw()
     this.bindSelect()
   },
 
   onPause() {
-    this.unbindSelect()
+    this.focused = false
   },
 
   onDestroy() {
-    this.unbindSelect()
+    this.focused = false
   },
 
   // SELECT on the card with the focus opens the home screen, as a tap on
-  // the title (SPEC.md, "Shortcut card", "SELECT key"). The docs say that a
-  // card gets no key events, so this works only if the watch sends them.
-  // The callback lives only while the card has the focus, and every other
-  // key keeps its system action (false).
+  // the title (SPEC.md, "Shortcut card", "SELECT key"). onKey has one
+  // registration, so the card does not call offKey: that could remove the
+  // keys of the page that the card opened. The flag makes the callback keep
+  // the system action when the card has no focus, and every other key keeps
+  // its system action (false), as in page/common/keys.js.
   bindSelect() {
     try {
       onKey({
         callback: (key, ev) => {
+          if (!this.focused) return false
           if (key === KEY_SELECT && ev === KEY_EVENT_CLICK) {
             open(HOME_PAGE)
             return true
@@ -155,14 +158,6 @@ AppWidget({
       })
     } catch (e) {
       logger.log('card onKey: ' + (e && e.message))
-    }
-  },
-
-  unbindSelect() {
-    try {
-      offKey()
-    } catch (e) {
-      logger.log('card offKey: ' + (e && e.message))
     }
   },
 
