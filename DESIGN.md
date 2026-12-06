@@ -1479,7 +1479,7 @@ A table from `ha_menu/watches/list`: HA user, Watch (model name), App version (w
 
 - **Phone access.** The text of the board. "Make a watch token": a dialog that runs `ha_menu/token/create` and shows the token once, with "Copy" and the steps: "Zepp app: your watch, HA Menu, Settings. Paste the token." "Users that may use HA Menu": the allowed users, with "Add user" (a select of `ha_menu/users/list`) and a remove button. A warning next to an admin user. The text: "This token can still call any HA action directly, not only the menu items. Keep the phone locked. An empty list means: no phone gets access."
 - **Calls.** 3 number fields (`ha_menu/options/set`): "Wait after No answer" (`hold_s`, "The watch sends no new call of that item"), "Wait for a toggle" (`toggle_wait_s`, "HA waits for the new state before it answers"), "Template time limit" (`template_limit_s`, "A slower template gets a warning on save").
-- **Import.** "Restore a menu from an HA Menu export file (ha-menu.json). The import replaces the whole menu." "Choose ha-menu.json..." (a file input). "Import from a URL": **the browser** fetches the URL with `fetch()` (CORS can block it; then the page says so). The integration never fetches a URL. A file that is not an object with `"format": "ha_menu"` gets the panel text "The file is not an HA Menu export file (ha-menu.json)." and no call to HA. The other files go to `ha_menu/import`, then the diff ("6 items added, 0 changed, 0 removed") and the notes, then Save or Cancel.
+- **Import.** "Restore a menu from an HA Menu export file (ha-menu.json). The import replaces the whole menu." "Choose ha-menu.json..." (a file input). "Import from a URL": **the browser** fetches the URL with `fetch()` (CORS can block it; then the page says so). The integration never fetches a URL. A file that is not an object with `"format": "ha_menu"` gets the panel text "The file is not an HA Menu export file (ha-menu.json). Export the menu from this page to get one." and no call to HA. The other files go to `ha_menu/import`, then the diff ("6 items added, 0 changed, 0 removed") and the notes, then Save or Cancel.
 - **Integration.** Version, Watch API ("1, oldest that works 1"), Menu `rev` (short) and the time of the last save, links "Documentation" and "Report a problem".
 
 ### 11.9 Panel files and tests
@@ -1490,7 +1490,7 @@ A table from `ha_menu/watches/list`: HA user, Watch (model name), App version (w
 | `frontend/load-ha-elements.js` | the load trick (11.2) |
 | `frontend/fields.js` | the field functions with the fallback |
 | `frontend/api.js` | one function for each websocket command of section 5 |
-| `frontend/model.js` | pure functions: new id, add, move, delete, type change, draft diff, tile slots. No DOM, no `hass`. |
+| `frontend/model.js` | pure functions: new id, add, move, delete, type change, draft diff, tile slots, the export file check of the import. No DOM, no `hass`. |
 | `frontend/tabs/menu-tab.js`, `card-tab.js`, `watches-tab.js`, `settings-tab.js` | the tabs |
 | `frontend/components/item-list.js`, `item-editor.js`, `watch-preview.js`, `import-dialog.js`, `area-dialog.js`, `token-dialog.js` | the parts |
 | `frontend/components/template-field.js`, `pin-control.js`, `row-text.js` | a template field with its live preview; the PIN state and buttons; the state line and the tone of a row as the watch shows them (8.5) |
