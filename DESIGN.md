@@ -1638,7 +1638,7 @@ zepp-ha-menu/
 - `hacs.json`: `{"name": "HA Menu", "homeassistant": "2026.11.0"}` (summary, `ha-integration.md` 6.4). HACS ignores other keys, so there is no `render_readme`.
 - `translations/en.json` and `sk.json`: the config flow (one step "user" with the text "Add HA Menu. Then open HA Menu in the sidebar."), the options flow (4 fields), the abort `single_instance_allowed`.
 - Config flow: `async_step_user` shows the text and creates the entry with `data: {}` and `options: {"allowed_users": [], "hold_s": 10, "toggle_wait_s": 2, "template_limit_s": 1}`. The options flow is a plain `OptionsFlow` (not `OptionsFlowWithReload`), and the entry has no update listener that reloads (5.2, "Options writes do not reload the entry").
-- `brand/`: the art of the app icon on a square with round corners. `watch-app/tools/make_app_icon.py` draws both. No dark images: the HA `brands` view serves `icon.png` and `icon@2x.png` for `dark_icon.png` and `dark_icon@2x.png` (read, `ha/components/brands/const.py`, `IMAGE_FALLBACKS`).
+- `brand/`: the art of the app icon on a square with round corners. [watch-app/tools/make_app_icon.py](watch-app/tools/make_app_icon.py) draws both. No dark images: the HA `brands` view serves `icon.png` and `icon@2x.png` for `dark_icon.png` and `dark_icon@2x.png` (read, `ha/components/brands/const.py`, `IMAGE_FALLBACKS`).
 
 ### 15.2 Backend tests (pytest)
 

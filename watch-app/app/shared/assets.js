@@ -51,7 +51,8 @@ export function rightSrc(right) {
 
 // The glyph 'home-automation': the logo of the setup page, of the card with no
 // data and of the tile "More". A literal, so that the card does not load all of
-// MDI_GLYPHS (tests/assets.test.mjs checks it).
+// MDI_GLYPHS (tests/card-model.test.mjs checks the import, tests/assets.test.mjs
+// the code point).
 export const LOGO_GLYPH = 0xe0fe
 
 export const BACK_SRC = 'icons/back.png'

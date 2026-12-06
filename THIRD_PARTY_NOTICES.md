@@ -10,7 +10,7 @@ The code of HA Menu is under the MIT licence ([LICENSE](./LICENSE)). These parts
   - [watch-app/app/assets/default.r/fonts/mdi.ttf](./watch-app/app/assets/default.r/fonts/mdi.ttf): a changed file. It is a subset of the MDI font, with the code points moved to U+E000 and up. [watch-app/tools/make_icon_font.py](./watch-app/tools/make_icon_font.py) makes it from the MDI packages.
   - [watch-app/app/shared/mdi-glyphs.js](./watch-app/app/shared/mdi-glyphs.js) and [custom_components/ha_menu/frontend/icons.json](./custom_components/ha_menu/frontend/icons.json): the MDI icon names and their code points in the subset font.
 
-Pictogrammers states that icons in the "Brand / Logos" category are not covered by its licence. The subset font has no glyph of this category: `make_icon_font.py` leaves out each icon with the MDI tag "Brand / Logo".
+Pictogrammers states that icons in the "Brand / Logos" category are not covered by its licence. The subset font has no glyph of this category: [make_icon_font.py](./watch-app/tools/make_icon_font.py) leaves out each icon with the MDI tag "Brand / Logo".
 
 The app icon and the brand images of the integration do not come from MDI. [watch-app/tools/make_app_icon.py](./watch-app/tools/make_app_icon.py) draws them from code.
 
