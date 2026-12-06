@@ -1,0 +1,193 @@
+{
+ "version": 1,
+ "title": "A home with a very long",
+ "chips": [],
+ "card": {
+  "tiles": [
+   "sq6n5b",
+   "om6uk9",
+   "du5nfq"
+  ],
+  "title": ""
+ },
+ "items": [
+  {
+   "id": "sq6n5b",
+   "type": "action",
+   "name": "Garage",
+   "entity": "cover.garage_door",
+   "state": "{% if is_state('cover.garage_door', 'open') %}🔓 open{% elif is_state('cover.garage_door', 'closed') %}🔒 closed{% else %}⏸️ {{ states('cover.garage_door') }}{% endif %}",
+   "emoji_marks": true,
+   "tap": {
+    "action": "cover.stop_cover",
+    "target": {
+     "entity_id": "cover.garage_door"
+    }
+   },
+   "icon": "mdi:garage"
+  },
+  {
+   "id": "skm18z",
+   "type": "toggle",
+   "name": "Porch (off)",
+   "hidden": true,
+   "entity": "light.porch",
+   "icon": "mdi:lightbulb"
+  },
+  {
+   "id": "om6uk9",
+   "type": "action",
+   "name": "Car",
+   "entity": "lock.car",
+   "state": "{% if is_state('lock.car', 'locked') %}🔒 locked{% else %}🔓 unlocked{% endif %}",
+   "emoji_marks": true,
+   "tap": {
+    "action": "script.car_lock_toggle",
+    "data": {
+     "lock_entity_id": "lock.car"
+    }
+   },
+   "icon": "mdi:car"
+  },
+  {
+   "id": "du5nfq",
+   "type": "action",
+   "name": "Open the gate",
+   "entity": "camera.front_gate",
+   "state": "{% if is_state('binary_sensor.gate_contact', 'on') %}open{% else %}closed{% endif %}",
+   "tap": {
+    "action": "script.open_front_door",
+    "data": {
+     "door_id": 1
+    }
+   },
+   "confirm": {
+    "text": "Open the front gate?"
+   },
+   "icon": "mdi:door"
+  },
+  {
+   "id": "g2ml66",
+   "type": "action",
+   "name": "PC",
+   "entity": "button.pc_sleep",
+   "state": "{% if is_state('button.pc_sleep', 'unavailable') %}💤 asleep{% else %}🖥️ awake{% endif %}",
+   "emoji_marks": true,
+   "tap": {
+    "action": "button.press",
+    "target": {
+     "entity_id": "button.pc_sleep"
+    }
+   },
+   "confirm": {
+    "text": "Put the PC to sleep now and also lock it"
+   },
+   "icon": "mdi:desktop-tower"
+  },
+  {
+   "id": "o66km7",
+   "type": "action",
+   "name": "TV",
+   "tap": {
+    "action": "script.tv_mode",
+    "data": {
+     "mode": "Off"
+    }
+   },
+   "icon": "mdi:television"
+  },
+  {
+   "id": "smlrj2",
+   "type": "info",
+   "name": "Outside",
+   "entity": "sensor.outside_temperature",
+   "state": "{{ states('sensor.outside_temperature') }} °C",
+   "icon": ""
+  },
+  {
+   "id": "s2fqxl",
+   "type": "info",
+   "name": "Humidity",
+   "state": "{{ states('sensor.humidity') }} %",
+   "icon": ""
+  },
+  {
+   "id": "dhg9fn",
+   "type": "toggle",
+   "name": "Desk",
+   "entity": "light.desk",
+   "icon": "mdi:lightbulb"
+  },
+  {
+   "id": "xoxc7f",
+   "type": "action",
+   "name": "Heating",
+   "entity": "climate.hvac",
+   "tap": {
+    "action": "climate.toggle",
+    "data": {
+     "entity_id": "climate.hvac"
+    }
+   },
+   "icon": ""
+  },
+  {
+   "id": "wvzsyh",
+   "type": "group",
+   "name": "Bedroom lights",
+   "title": "Bedroom",
+   "items": [
+    {
+     "id": "8m4h15",
+     "type": "toggle",
+     "name": "left",
+     "entity": "light.bed_left",
+     "icon": "mdi:lightbulb"
+    },
+    {
+     "id": "d3s71e",
+     "type": "toggle",
+     "name": "right",
+     "hidden": true,
+     "entity": "light.bed_right",
+     "icon": "mdi:lightbulb"
+    }
+   ],
+   "icon": "mdi:lightbulb"
+  },
+  {
+   "id": "oo2a11",
+   "type": "action",
+   "name": "Fan switch",
+   "tap": {
+    "action": "switch.turn_on",
+    "target": {
+     "entity_id": "switch.fan"
+    }
+   },
+   "confirm": {},
+   "icon": "mdi:lightbulb"
+  },
+  {
+   "id": "9yimv5",
+   "type": "toggle",
+   "name": "desk_lamp",
+   "entity": "light.desk_lamp",
+   "icon": "mdi:lightbulb"
+  },
+  {
+   "id": "jshazx",
+   "type": "toggle",
+   "name": "A switch with a name that is far",
+   "entity": "switch.a_switch_with_a_very_long_name",
+   "icon": "mdi:lightbulb"
+  },
+  {
+   "id": "2n85iy",
+   "type": "info",
+   "name": "Broken action",
+   "state": "text",
+   "icon": ""
+  }
+ ]
+}

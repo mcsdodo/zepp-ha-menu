@@ -2,7 +2,7 @@
 Run after run.mjs (the Watches tab then has the harness phone).
 Run: ~/.cache/ha-integration/venv/bin/python ha-integration/dev/e2e/panel.py (or all.sh)
 Screenshots: ~/.cache/ha-integration/shots/e2e/. Not committed."""
-import json, os, re, sys, time
+import json, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pw"))
 from halogin import login
 from playwright.sync_api import sync_playwright
@@ -318,6 +318,45 @@ with sync_playwright() as p:
         sleep(1)
         check("import", "Cancel: nothing saved", ev("window.__p.hass.callWS({type: 'ha_menu/menu/get'})")["menu"]["title"] == "Other window")
 
+        # Settings tab: Import from a URL. The browser fetches the URL; page.route
+        # gives the answers (route.fulfill does not check CORS, so the CORS text
+        # import.fetchBlocked is not tested here).
+        URL_BASE = "https://files.example.test/"
+        cors = {"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}
+        other_app = {"title": "Home", "items": [{"name": "TV", "type": "tap", "tap_action": {"service": "script.tv"}}]}
+        pg.route(URL_BASE + "ha-menu.json", lambda r: r.fulfill(status=200, headers=cors, body=json.dumps(imp)))
+        pg.route(URL_BASE + "missing.json", lambda r: r.fulfill(status=404, headers=cors, body="no"))
+        pg.route(URL_BASE + "menu.json", lambda r: r.fulfill(status=200, headers=cors, body=json.dumps(other_app)))
+        all_text = lambda: ev("(() => { const t = []; const walk = (r) => { for (const el of r.querySelectorAll('*')) { if (el.shadowRoot) walk(el.shadowRoot) } t.push(r.textContent || '') }; walk(window.__p.shadowRoot); return t.join(' ') })()")
+        nerr = len(ws_err)
+
+        def url_import(name):
+            pg.locator(f'{P} ha-menu-settings-tab input[placeholder="https://.../ha-menu.json"]').first.fill(URL_BASE + name)
+            pg.locator(f'{P} ha-menu-settings-tab >> text="Import from a URL"').first.click()
+            sleep(2.5)
+            return all_text()
+        pg.click(f"{P} .tab >> text=Settings")
+        sleep(1.5)
+        utext = url_import("ha-menu.json")
+        check("import url", "URL: dialog with the own format and the diff (0 added, 1 changed, 1 removed)", "HA Menu export file" in utext and "0 items added, 1 changed, 1 removed" in utext, utext[-400:])
+        pg.locator(f'{P} .dlg-actions >> text="Cancel"').last.click()
+        sleep(1)
+        check("import url", "URL: Cancel saves nothing", ev("window.__p.hass.callWS({type: 'ha_menu/menu/get'})")["menu"]["title"] == "Other window")
+        utext = url_import("missing.json")
+        check("import url", "URL: HTTP 404 gives 'The URL gave HTTP 404.'", "The URL gave HTTP 404." in utext, utext[-300:])
+        utext = url_import("menu.json")
+        check("import url", "URL: a menu.json of another app gives the panel text, Save stays disabled", "The file is not an HA Menu export file (ha-menu.json)." in utext and pg.locator(f'{P} .dlg-actions >> text="Save"').last.is_disabled(), utext[-300:])
+        check("import url", "URL: the refusal makes no ha_menu/import call", not [e for e in ws_err[nerr:] if e[0] == "ha_menu/import"], ws_err[nerr:])
+        pg.locator(f'{P} .dlg-actions >> text="Cancel"').last.click()
+        sleep(1)
+        pg.unroute(URL_BASE + "ha-menu.json")
+        pg.unroute(URL_BASE + "missing.json")
+        pg.unroute(URL_BASE + "menu.json")
+        # Chrome logs the 404 of missing.json as a console error: expected.
+        console[:] = [c for c in console if not ("404" in c and ("Failed to load resource" in c or "files.example.test" in c))]
+        pg.click(f"{P} .tab >> text=Menu")
+        sleep(1)
+
         # Card tab
         pg.click(f"{P} .tab >> text=Shortcut card")
         sleep(2)
@@ -444,6 +483,7 @@ with sync_playwright() as p:
         sleep(1.5)
         recs = ev("window.__p.store.preview && window.__p.store.preview.records") or {}
         check("import", "preview records of the imported menu", all(i in recs for i in ids), [i for i in ids if i not in recs])
+        check("import", "the imported menu has an emoji_marks item (legacy item shape)", any(i.get("emoji_marks") for i in got["menu"]["items"]), names)
         for n, iid in enumerate(ids):
             if not pg.locator(f"{P} .irow[data-id=\"{iid}\"]").count():
                 check("import", f"imported row {n} in the list", False, iid)
@@ -452,6 +492,9 @@ with sync_playwright() as p:
             sleep(1.2)
             head = ev("window.__p.shadowRoot.querySelector('ha-menu-item-editor .ed-head h2').textContent")
             check("import", f"editor opens imported item {n}: {head}", head == names[n], head)
+            if got["menu"]["items"][n].get("emoji_marks"):
+                etext = ev("window.__p.shadowRoot.querySelector('ha-menu-item-editor').textContent")
+                check("import", f"emoji_marks item {head}: the switch 'Lock and pause emoji give a color'", "Lock and pause emoji give a color" in etext, etext[-300:])
             if n == 0:
                 shot("14-imported-0")
         check("import", "opening the editors did not change the draft", not ev("window.__p.store.dirty"), ev("JSON.stringify(window.__p.store.draft).slice(0, 300)"))

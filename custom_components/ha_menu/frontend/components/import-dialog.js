@@ -44,6 +44,12 @@ export async function openImportDialog(store, data) {
   const saveBtn = F.button(t('import.save'), () => save(), { variant: 'primary', plain: true, disabled: true })
   add(d.body, out, h('div', { class: 'dlg-actions' }, F.button(t('common.cancel'), () => d.close(), { plain: true }), saveBtn))
   d.open()
+  // Another file (for example a menu.json of another app): a panel text in
+  // the language of the user, and no call to HA.
+  if (!M.isExportFile(data)) {
+    fill(out, h('p', { class: 'err-text' }, t('import.notOwnFormat')))
+    return d
+  }
   let res = null
   try {
     res = await api.importMenu(store.hass, data, 'auto')

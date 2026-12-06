@@ -28,7 +28,7 @@ Release 1 has all features below. Part: I = integration backend (builder 1), P =
 | Id | Feature | Part | Where |
 |---|---|---|---|
 | F1 | The menu is stored in HA, with import and export as a JSON file. | I, P | 6, 5.2, 6.9 |
-| F2 | 5 phone HTTP endpoints with a Bearer token. The public `/local/menu.json` goes away. | I, S | 4 |
+| F2 | 5 phone HTTP endpoints with a Bearer token. The public `/local/garmin/menu.json` goes away. | I, S | 4 |
 | F3 | HA renders each template of each item alone. One bad template breaks one row. | I | 7 |
 | F4 | An action runs by item id. HA checks the item, the confirm rule and the PIN, then calls the action with the context of the phone user. | I, S | 4.6 |
 | F5 | The HA page: item list, item editor with pickers and live preview, watch preview. | P | 11 |
@@ -126,7 +126,7 @@ One word, one meaning. These names are the same in the JSON, in the code and in 
 |---|---|
 | menu | The stored JSON object of section 6. One menu for each HA. |
 | item | One entry of `items` (top level or inside a group). |
-| `id` | The id of an item or a chip. 6 characters `[a-z0-9]`, made by the panel (or by the import, for a duplicate id), never changed. The watch, the cache, the card and `CALL` use it. The wire field `path` goes away. |
+| `id` | The id of an item or a chip. 6 characters `[a-z0-9]`, made by the panel, by "Add from an area", or by the import for a duplicate id, never changed. The watch, the cache, the card and `CALL` use it. The wire field `path` goes away. |
 | `rev` | The menu revision: the first 12 hex characters of SHA-256 over the canonical JSON of the menu (section 6.8). A new save gives a new `rev`. `STATES` compares it. |
 | `arev` | The action revision of one item: the first 8 hex characters of SHA-256 over the canonical JSON of the action fields of the item (section 6.8). `CALL` compares it. A change of a name or a template does not change it. |
 | record | The rendered state of one item (section 7.6). |
@@ -1479,7 +1479,7 @@ A table from `ha_menu/watches/list`: HA user, Watch (model name), App version (w
 
 - **Phone access.** The text of the board. "Make a watch token": a dialog that runs `ha_menu/token/create` and shows the token once, with "Copy" and the steps: "Zepp app: your watch, HA Menu, Settings. Paste the token." "Users that may use HA Menu": the allowed users, with "Add user" (a select of `ha_menu/users/list`) and a remove button. A warning next to an admin user. The text: "This token can still call any HA action directly, not only the menu items. Keep the phone locked. An empty list means: no phone gets access."
 - **Calls.** 3 number fields (`ha_menu/options/set`): "Wait after No answer" (`hold_s`, "The watch sends no new call of that item"), "Wait for a toggle" (`toggle_wait_s`, "HA waits for the new state before it answers"), "Template time limit" (`template_limit_s`, "A slower template gets a warning on save").
-- **Import.** "Restore a menu from an HA Menu export file (ha-menu.json). The import replaces the whole menu." "Choose ha-menu.json..." (a file input). "Import from a URL": **the browser** fetches the URL with `fetch()` (CORS can block it; then the page says so). The integration never fetches a URL. Both go to `ha_menu/import`, then the diff ("6 items added, 0 changed, 0 removed") and the notes, then Save or Cancel.
+- **Import.** "Restore a menu from an HA Menu export file (ha-menu.json). The import replaces the whole menu." "Choose ha-menu.json..." (a file input). "Import from a URL": **the browser** fetches the URL with `fetch()` (CORS can block it; then the page says so). The integration never fetches a URL. A file that is not an object with `"format": "ha_menu"` gets the panel text "The file is not an HA Menu export file (ha-menu.json)." and no call to HA. The other files go to `ha_menu/import`, then the diff ("6 items added, 0 changed, 0 removed") and the notes, then Save or Cancel.
 - **Integration.** Version, Watch API ("1, oldest that works 1"), Menu `rev` (short) and the time of the last save, links "Documentation" and "Report a problem".
 
 ### 11.9 Panel files and tests
@@ -1657,6 +1657,7 @@ Run: `cd ha-integration && ~/.cache/ha-integration/venv/bin/python -m pytest tes
 | `tests/test_websocket.py` | each command of section 5; admin only (a non-admin gets `unauthorized`); `save` conflict; `preview` of a draft (`ok: true`, hidden items with `hidden: true`); `info` shape of 5.2; options writes do not reload the entry; `watches/forget` with the key string; `test_call`; `import` diff, a Garmin file refused; `export` shape; `area/suggest` |
 | `tests/test_token.py` | the user is created once, not admin, in `system-users`, not local only; a second press replaces the token (the old one gets 401 on `/api/ha_menu/info`, the new one 200); the user is added to the allowed users; no owner: error |
 | `tests/test_backup.py` | the import of 6.9: a duplicate id gets a new id (a note), the diff, a group changes only with its own fields, a file of another format is refused; export then import gives the same menu |
+| `tests/test_legacy_menu.py` | a stored menu in the legacy item shape (the frozen fixture `legacy_menu.json`: `emoji_marks`, lock, open-lock and pause emoji in state templates, `mdi:*` and empty icons): it loads with no error, renders lock, lock-open and pause, exports, imports and saves again with no change |
 | `tests/test_watches.py` | the record, the 20 limit, the 90 day removal, no IP and no token stored; the table of event times has only the keys of the records; `rev_seen` stores only a rev |
 | `tests/test_diagnostics.py` | the content of 13; a check that no entity id, name, template or token of the fixture is in the JSON text |
 

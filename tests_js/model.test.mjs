@@ -266,3 +266,12 @@ test('normalize: fills the top-level fields', () => {
   assert.equal(m.title, 'Home')
   assert.deepEqual(M.normalize(null), M.emptyMenu())
 })
+
+test('isExportFile: only an object with "format": "ha_menu" (DESIGN.md 6.9)', () => {
+  assert.equal(M.isExportFile({ format: 'ha_menu', version: 1, menu: M.emptyMenu() }), true)
+  assert.equal(M.isExportFile({ title: 'Home', items: [{ name: 'TV', type: 'tap' }] }), false) // a menu.json of another app
+  assert.equal(M.isExportFile({ version: 1, items: [] }), false) // a menu with no export wrapper
+  assert.equal(M.isExportFile([{ format: 'ha_menu' }]), false)
+  assert.equal(M.isExportFile(null), false)
+  assert.equal(M.isExportFile('ha_menu'), false)
+})

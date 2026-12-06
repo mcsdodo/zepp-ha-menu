@@ -84,6 +84,7 @@ await a.service('select', 'select_option', { option: 'ridiculous_speed' }, { ent
 await a.service('climate', 'set_temperature', { temperature: 21 }, { entity_id: 'climate.hvac' })
 await a.service('cover', 'close_cover', {}, { entity_id: 'cover.garage_door' })
 await a.service('cover', 'close_cover', {}, { entity_id: 'cover.kitchen_window' })
+await a.service('lock', 'unlock', {}, { entity_id: 'lock.poorly_installed_door' })
 await wait(2600)
 
 // ---------- 4. the Side Service handler ----------
@@ -118,7 +119,7 @@ const tryReq = async (method, params, h = H) => {
 
 // Settings Test (info then menu)
 const test = await H.test()
-check('info', 'Settings Test: line ok, user, version', test.lines.length === 1 && test.lines[0].ok && test.lines[0].user === wu.name && test.lines[0].version === '1.0.0' && test.last.ok && test.last.count === 14, test)
+check('info', 'Settings Test: line ok, user, version', test.lines.length === 1 && test.lines[0].ok && test.lines[0].user === wu.name && test.lines[0].version === '1.0.0' && test.last.ok && test.last.count === 15, test)
 const infoRaw = raw.find((r) => r.path === '/api/ha_menu/info')
 check('info', 'GET info 200, shape 4.4', infoRaw && infoRaw.status === 200 && sameKeys(infoRaw.body, ['integration', 'api', 'api_min', 'rev', 'allowed', 'user']) && infoRaw.body.allowed === true && infoRaw.body.api === 1 && infoRaw.body.api_min === 1, infoRaw)
 check('info', 'GET info under 100 ms', infoRaw && infoRaw.ms < 100, infoRaw && infoRaw.ms)
@@ -134,7 +135,7 @@ check('menu', 'headers sent: Api, App, Device, Watch', menuRaw.headers['X-HA-Men
 const byId = {}
 const walk = (list) => { for (const it of list) { byId[it.id] = it; if (it.items) walk(it.items) } }
 walk(menu.items)
-check('menu', 'hidden item h0d3nn not sent; 14 top items', !byId.h0d3nn && menu.items.length === 14, Object.keys(byId))
+check('menu', 'hidden item h0d3nn not sent; 15 top items', !byId.h0d3nn && menu.items.length === 15, Object.keys(byId))
 check('menu', 'card tiles and title', JSON.stringify(menu.card.tiles) === '["k3f9aa","m2x1bb","q8w2cc"]' && menu.card.title === 'Alarm disarmed', menu.card)
 check('menu', '2 chips with glyph, 4 keys + glyph', menu.chips.length === 2 && menu.chips.every((c) => sameKeys(c, ['id', 'icon', 'text', 'color', 'glyph'])) && menu.chips[1].text === 'disarmed', menu.chips)
 const REC = ['state', 'raw', 'color', 'mark', 'icon', 'glyph']
@@ -152,6 +153,7 @@ const shape = {
   a9l1gg: [...REC, 'id', 'type', 'name', 'arev', 'confirm', 'pin'],
   g5h7hh: [...REC, 'id', 'type', 'name', 'title', 'items', 'count'],
   m5u5mm: [...REC, 'id', 'type', 'name', 'app'],
+  e1m2jj: [...REC, 'id', 'type', 'name', 'arev', 'confirm'],
   a4z9ll: ['id', 'type', 'name', 'arev', 'visible', 'icon', 'glyph']
 }
 for (const [id, keys] of Object.entries(shape)) check('menu', `item ${id} keys (7.7)`, byId[id] && sameKeys(byId[id], keys), byId[id] && Object.keys(byId[id]).sort())
@@ -165,6 +167,7 @@ check('menu', 'level climate: attrs min 7 max 35 step 0.5 unit °C', byId.c1l2mt
 check('menu', 'select options and option', byId.x7y8ff.option === 'ridiculous_speed' && byId.x7y8ff.options.length === 3 && byId.x7y8ff.state === 'ridiculous_speed', byId.x7y8ff)
 check('menu', 'group count, color on, children', byId.g5h7hh.count === true && byId.g5h7hh.color === 'on' && byId.g5h7hh.items.length === 4, byId.g5h7hh)
 check('menu', 'visible:false record only visible+icon (+static)', byId.a4z9ll.visible === false && byId.a4z9ll.icon === 'window-shutter' && byId.a4z9ll.glyph === glyphOf('window-shutter'), byId.a4z9ll)
+check('menu', 'emoji_marks item Car (7.5): unlocked, lock-open mark, color bad', byId.e1m2jj.state === 'unlocked' && byId.e1m2jj.mark === 'lock-open' && byId.e1m2jj.color === 'bad' && byId.e1m2jj.icon === 'car', byId.e1m2jj)
 check('menu', 'app music static app', JSON.stringify(byId.m5u5mm.app) === '{"target":"music"}', byId.m5u5mm)
 check('menu', 'glyph matches icon on every item', Object.values(byId).every((it) => it.glyph === glyphOf(it.icon)), null)
 const REV = menu.rev
@@ -174,7 +177,7 @@ const st = await req('STATES', { rev: REV })
 const stRaw = lastRaw()
 check('states', 'STATES 200 under 1 s, keys', stRaw.status === 200 && stRaw.ms < 1000 && sameKeys(st, ['rev', 'chips', 'card', 'records', 'phone']), [stRaw.status, Object.keys(st)])
 check('states', 'raw states keys rev, chips, card, records', sameKeys(stRaw.body, ['rev', 'chips', 'card', 'records']) && sameKeys(stRaw.body.card, ['title']), stRaw.body && Object.keys(stRaw.body))
-check('states', 'a record for each item, all levels (18)', Object.keys(st.records).length === 18 && Object.keys(st.records).every((k) => byId[k]), Object.keys(st.records))
+check('states', 'a record for each item, all levels (19)', Object.keys(st.records).length === 19 && Object.keys(st.records).every((k) => byId[k]), Object.keys(st.records))
 check('states', 'records have glyph, no static fields', Object.values(st.records).every((r) => typeof r.glyph === 'number' && !('name' in r) && !('arev' in r)), st.records.k3f9aa)
 let e = await tryReq('STATES', { rev: 'aaaaaaaaaaaa' })
 check('states', 'old rev: STALE_MENU, raw 409 stale_menu + rev', !e.ok && e.e.code === 'STALE_MENU' && lastRaw().status === 409 && lastRaw().body.code === 'stale_menu' && lastRaw().body.rev === REV, [e, lastRaw()])

@@ -411,6 +411,12 @@ export function draftDiff(saved, draft) {
   return { added, changed, removed }
 }
 
+// An HA Menu export file (DESIGN.md 6.9): an object with "format": "ha_menu".
+// The import dialog refuses another file before it calls ha_menu/import.
+export function isExportFile(data) {
+  return !!data && typeof data === 'object' && !Array.isArray(data) && data.format === 'ha_menu'
+}
+
 // ---- counts and limits ----
 
 export function countItems(menu) {

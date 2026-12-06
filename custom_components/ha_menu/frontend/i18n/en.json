@@ -89,6 +89,7 @@
   "import.format.own": "Format: HA Menu export file.",
   "import.items": "The imported menu has {n} items.",
   "import.notJson": "The file is not JSON.",
+  "import.notOwnFormat": "The file is not an HA Menu export file (ha-menu.json). Export the menu from this page to get one.",
   "import.notes": "Notes",
   "import.readFailed": "The browser could not read the file.",
   "import.removed": "Removed",
