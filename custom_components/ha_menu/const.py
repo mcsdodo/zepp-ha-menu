@@ -38,7 +38,7 @@ OPTION_RANGES: Final = {
 
 # Store keys (DESIGN.md 6.1).
 STORE_VERSION: Final = 1
-STORE_MINOR_VERSION: Final = 1
+STORE_MINOR_VERSION: Final = 2
 STORE_MENU: Final = "ha_menu.menu"
 STORE_SECRETS: Final = "ha_menu.secrets"
 STORE_WATCHES: Final = "ha_menu.watches"

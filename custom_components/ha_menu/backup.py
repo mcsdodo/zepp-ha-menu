@@ -15,7 +15,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from .const import RE_ID
-from .schema import Issue, canonical, validate, walk
+from .schema import Issue, canonical, drop_removed_fields, validate, walk
 
 ID_CHARS = string.ascii_lowercase + string.digits
 
@@ -83,6 +83,8 @@ def _own_menu(data: dict[str, Any], taken: set[str], notes: list[Note]) -> dict[
             fix(chip, f"chips[{i}]")
     for item, path, _level, _parents in walk(menu.get("items") or []):
         fix(item, path)
+    for path in drop_removed_fields(menu):
+        notes.append({"path": path, "text": "The emoji rule is removed: the field emoji_marks is dropped"})
     return menu
 
 

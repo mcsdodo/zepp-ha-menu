@@ -58,7 +58,7 @@ Release 1 has all features below. Part: I = integration backend (builder 1), P =
 | Id | Feature | Part | Where |
 |---|---|---|---|
 | T1 | State line from any template. | I | 7 |
-| T2 | Color and mark from a `states` map or a `color` template. The emoji rule stays for items with `emoji_marks: true`. | I | 7.2 |
+| T2 | Color and mark from a `states` map or a `color` template. There is no emoji rule: an emoji in a text gives the save warning `emoji` (6.4). | I | 7.2 |
 | T3 | Confirm condition as a template (`confirm.when`). | I, P | 6.4 |
 | T4 | Action data as templates, rendered at call time. | I | 4.6 |
 | T5 | Up to 3 home chips from templates, on the watch home screen. | I, P, W | 6.2, 8.5 |
@@ -553,7 +553,8 @@ The template field preview uses the core command `render_template` with `report_
 | `ha_menu.secrets` | `<config>/.storage/ha_menu.secrets` | the PIN hashes and the lockouts (6.5) | yes (`private=True`) |
 | `ha_menu.watches` | `<config>/.storage/ha_menu.watches` | the Watches records (section 12) | no |
 
-- Use a `helpers.storage.Store` subclass, version 1, minor version 1, with `_async_migrate_func` (summary, `ha-integration.md` 4.1, read there: `Store(hass, version, key, private=False, *, atomic_writes=False, encoder=None, max_readable_version=None, minor_version=1, ...)`).
+- Use a `helpers.storage.Store` subclass, version 1, minor version 2, with `_async_migrate_func` (summary, `ha-integration.md` 4.1, read there: `Store(hass, version, key, private=False, *, atomic_writes=False, encoder=None, max_readable_version=None, minor_version=1, ...)`).
+- Migration 1.1 to 1.2: the menu store removes the field `emoji_marks` of each item (the emoji rule is removed) and sets `rev` again. The other 2 stores do not change. `MenuStore.async_load` also removes the field before it validates, so a load never fails for it.
 - Validate on load and on save (summary, `ha-integration.md` 4.1: since 2026.9 integrations that validated only on write broke). A menu that fails on load: keep the file, log an error, serve an empty menu, and show the errors in the panel (`ha_menu/menu/get` adds `load_errors`).
 - Import `probatio` directly for the schema (summary, `ha-integration.md` 4.2: HA 2026.11.2 pins `probatio==0.13.0`). Rules that a schema cannot say (unique ids, tile ids, depth, row counts, template syntax) are a second pass in `schema.py`.
 - A new install starts with an empty menu: `{"version": 1, "title": "Home", "chips": [], "card": {"tiles": [], "title": ""}, "items": []}`.
@@ -601,8 +602,7 @@ The template field preview uses the core command `render_template` with `report_
 | `entity` | toggle, cover, level, select: required; action, info: optional | string | no | an entity id `^[a-z0-9_]+\.[a-z0-9_]+$`. It need not exist now (warning `entity_missing`). Its domain must fit the type (6.6). |
 | `state` | action, toggle, info, group, cover, level, select | string | yes | `""` = default state line (7.1) |
 | `states` | action, toggle, info, cover, select | object | no (applied to the result) | 0 to 12 keys. Key: an exact result text, or `"*"` for any other. Value: `{"text"?: string 0 to 32, "color"?: color, "mark"?: mark}`. |
-| `color` | action, toggle, info, group, cover, level, select | string | yes | result `ok`, `bad`, `on`, `muted`. It wins over `states` and the emoji rule. |
-| `emoji_marks` | action, toggle, info, group | boolean | no | default `false`. The emoji rule of 7.2. No part of HA Menu sets it now. An imported own file can have it, and the panel can turn it off (11.4). |
+| `color` | action, toggle, info, group, cover, level, select | string | yes | result `ok`, `bad`, `on`, `muted`. It wins over `states`. |
 | `confirm` | action, toggle, cover | object | `when`: yes | absent = no confirm. `{"text"?: string 0 to 40, "when"?: template}`. No `when`: always. No `text`: "`<name>?`". |
 | `pin` | action, toggle, cover | object | no | absent = no PIN. `{"mode": "check"}` or `{"mode": "code", "field": "code"}` (6.5). Mode `code` only on an `action` item, or on a `toggle` item of domain `lock`; else error `not_allowed_here`. |
 | `exit` | action, toggle, cover, level, select | boolean | no | default `false`. After a good result the watch goes to the watch face (E7). |
@@ -697,7 +697,7 @@ All service calls send `{"entity_id": "<entity>"}` as `target`. A toggle on anot
 | rendered state text | cut to 64 characters by the integration | (no error) |
 | select options sent | 20 | warning `many_options` |
 
-Other validation codes: `required`, `bad_type` (a JSON type), `bad_id`, `duplicate_id`, `bad_entity`, `bad_domain`, `bad_action`, `bad_icon`, `bad_tile`, `not_allowed_here`, `template_syntax` (from `Template(text, hass).ensure_valid()`, read: `ha/helpers/template/__init__.py` line 409), `slow_template` (warning, 7.5), `entity_missing` (warning), `pin_not_set` (warning).
+Other validation codes: `required`, `bad_type` (a JSON type), `bad_id`, `duplicate_id`, `bad_entity`, `bad_domain`, `bad_action`, `bad_icon`, `bad_tile`, `not_allowed_here`, `template_syntax` (from `Template(text, hass).ensure_valid()`, read: `ha/helpers/template/__init__.py` line 409), `slow_template` (warning, 7.5), `entity_missing` (warning), `pin_not_set` (warning), `emoji` (warning, "The watch cannot draw emoji": the watch font has no emoji. A name, a `state` template, a `states` text, a chip text, the card title or a confirm text holds a code point of U+2300 to U+23FF, U+2600 to U+27BF, U+2B00 to U+2BFF, U+1F000 to U+1FAFF, or U+FE0F. The save is still allowed.).
 
 ### 6.8 `rev` and `arev`
 
@@ -717,7 +717,7 @@ Export file `ha-menu.json`:
 Import (`ha_menu/import`):
 
 - `format` `auto` or `ha_menu`: the file must be an object with `"format": "ha_menu"` and a `menu` object. Any other file gets the error `invalid`. There is no Garmin import (section 10). The value `garmin` gets `invalid_format` from the command schema.
-- Own format: validate the menu. Duplicate ids in the file: the second one gets a new id (a note).
+- Own format: validate the menu. Duplicate ids in the file: the second one gets a new id (a note). An item with the removed field `emoji_marks` (a file of an older version): the import removes the field and adds the note "The emoji rule is removed: the field emoji_marks is dropped". The import never fails for it.
 - The import replaces the whole menu after the panel shows the diff and the user clicks Save. An item whose id is in the saved menu keeps its id, so the card and the watch caches keep it.
 
 ### 6.10 Full example
@@ -898,10 +898,10 @@ The integration renders the items of the menu in menu order, parents before chil
 1. `hidden` is true, or a parent group is hidden: for the phone (`menu`, `states`, `call`), no record and no children. Only `ha_menu/preview` renders them, with `hidden: true` (5.2).
 2. `visible`. A result that is false gives the record `{"visible": false, "icon": "<icon of step 8>"}` and nothing else (the card draws a grey tile with the icon, 8.7). **Truth rule** (the one rule for `visible` and `confirm.when`): the result is stripped and lowercased. `false`, `0`, `no`, `off`, `none` and `""` are false. All other results are true (for example `locked` and `unknown`). A render error counts as true (the row shows, with the error; a confirm is asked).
 3. `state` (or the default of 7.1). Cut to 64 characters.
-4. **Emoji rule** (only with `emoji_marks: true`; T2 compatibility for items of an older menu). The same rule as [emoji.js](../ha-app/app/shared/emoji.js) `splitEmoji` (read): the first mapped emoji gives the mark and the color: U+1F512 gives `lock` and `ok`; U+1F513 gives `lock-open` and `bad`; U+23F8 (with or without U+FE0F) gives `pause` and `muted`. All code points in the emoji ranges of `emoji.js` are removed. The text is trimmed. Builder 1 ports `EMOJI_RANGES` and the tests of `splitEmoji` to Python.
+4. Removed (it was the emoji rule of `emoji_marks`). The state text stays as it is: an emoji in it gives no mark and no color. The other steps keep their numbers.
 5. `states` map. The key is the result of `state` when `state` is a template, else `raw`. An exact key match, else `"*"`, else no match. A match gives `text` (replaces the state text when present), `color` and `mark`.
 6. `color` template. Its result wins when it is one of the 4 colors. Another result is ignored.
-7. Default color, when steps 4 to 6 gave none: the domain defaults below, then `on` for a toggle that is on, then, for a group with `state` `""` and `color` `""`, `on` if one of its toggle children (not hidden, record without `visible: false`) is on; else `muted`. The integration sets this group color after the records of the children. Such a group gets the record field `count: true` (8.5: the watch counts the children, as [list-model.js](../ha-app/app/shared/list-model.js) `groupSub` does now, read).
+7. Default color, when steps 5 and 6 gave none: the domain defaults below, then `on` for a toggle that is on, then, for a group with `state` `""` and `color` `""`, `on` if one of its toggle children (not hidden, record without `visible: false`) is on; else `muted`. The integration sets this group color after the records of the children. Such a group gets the record field `count: true` (8.5: the watch counts the children, as [list-model.js](../ha-app/app/shared/list-model.js) `groupSub` does now, read).
 8. `icon` (7.4).
 9. `confirm.when`, with the truth rule of step 2. The record `confirm` is the confirm text when a confirm is needed now, else `""`.
 10. Type fields: `on` (toggle), `level`, `options` and `option` (select), `position` (cover), `pin` and `pin_locked`, `count` (group).
@@ -1453,7 +1453,7 @@ Three columns.
 - **Home chips** under the list: up to 3 chips, each with icon, text template and color template, each with its live result.
 - **Middle: item editor.** Top: the icon, the name, and the type as a segmented control with 8 segments (Action, Toggle, Info, Group, Cover, Level, Select, App). A type change keeps the fields that the new type allows and drops the rest (with an undo). Blocks:
   1. **Basics:** "Name on the watch" with the counter "4 of 32", "Icon (names in the watch font)", "Entity" (the type decides the domains it offers, 6.6).
-  2. **State line:** a switch "From the state" or "Template". "From the state" shows a table of the states of the entity, each with text, color and mark (the `states` map, with a row "any other" for `"*"`). "Template" shows the template field with its live preview: the result, its color, and an error in red. A "Color" template field under it. The emoji rule shows as a checkbox "Lock and pause emoji give a color" only when `emoji_marks` is true (an item of an older menu).
+  2. **State line:** a switch "From the state" or "Template". "From the state" shows a table of the states of the entity, each with text, color and mark (the `states` map, with a row "any other" for `"*"`). "Template" shows the template field with its live preview: the result, its color, and an error in red. A "Color" template field under it.
   3. **Tap:** Action: the action field (action, target, data; "Data (values take templates)"). Toggle: the line "Turns <entity> on or off" with the 2 services of 6.6. Cover: 3 checkboxes Open, Stop, Close. Level: min, max, step, unit with the defaults of 6.6 as placeholders. Select: the options of the entity, read only. App: a select of the 6 targets. Info: "Show 6 h history". The button "Test now..." asks for a confirm, then runs `ha_menu/test_call`, and shows the result.
   4. **Safety** (action, toggle, cover): None, "Confirm with 2 taps", "Confirm only when..." (template field with a live true or false), "PIN". PIN shows the mode (HA Menu checks the PIN; or the code goes to the action as `code`, offered only for an action item or a toggle of domain `lock`, 6.4), and in mode `check` the field "Set PIN" (`ha_menu/pin/set`), the state (set, not set, locked) and "Unlock".
   5. **More:** "Show only when..." (template), "Hidden", "Go to the watch face after" (types of 6.4), "Card tile": none, 1, 2 or 3.
@@ -1527,7 +1527,7 @@ The panel never computes `rev`, `arev` or records. The backend validates each sa
 
 - versions: integration, `api`, `api_min`, HA version.
 - options: `hold_s`, `toggle_wait_s`, `template_limit_s`, the count of allowed users, and if any allowed user is an admin (boolean).
-- menu stats: the count of items by type, groups, list levels, hidden items, items with a confirm, a `when`, a PIN (by mode), a `visible`, `emoji_marks`; the count of chips and tiles; the count of template fields; the `rev`; load errors (codes only).
+- menu stats: the count of items by type, groups, list levels, hidden items, items with a confirm, a `when`, a PIN (by mode), a `visible`; the count of chips and tiles; the count of template fields; the `rev`; load errors (codes only).
 - render stats: for each item id: the type, the last render error class (for example `TemplateError`, no text), the maximum render time in ms.
 - PIN: for each PIN item id: set or not, locked or not. Never a hash or a salt.
 - calls: counts by answer code since the start of HA.
@@ -1547,7 +1547,7 @@ The panel never computes `rev`, `arev` or records. The backend validates each sa
 | `api` | `const.py` | integer, `1` for release 1. A change that is not an addition gives a new `api`. |
 | `api_min` | `const.py` | the oldest app API that the integration serves. The integration keeps each API for at least 2 watch app releases (critique I10). |
 | `APP_API`, `APP_API_MIN` | watch `shared/messages.js` | `1`, `1` |
-| store version | `ha_menu.menu` | version 1, minor 1. A new field with a default is a minor version. |
+| store version | `ha_menu.menu` | version 1, minor 2 (1.2 removes `emoji_marks`, 6.1). A new field with a default, or a removed field, is a minor version. |
 | cache version | watch `cache.js` | 2 |
 
 Inside one API version, both sides change only by addition and ignore unknown fields.
@@ -1588,7 +1588,6 @@ ha-integration/
     store.py            the 3 stores, load, migration
     schema.py           probatio schema and the second pass (6.7)
     render.py           records, chips, card title, 2 s cache, timing
-    emoji.py            the emoji rule (port of emoji.js)
     icons.py            font list from frontend/icons.json, domain and type defaults
     domains.py          the tables of 6.6
     actions.py          the steps of 4.6: replay, guard, confirm, PIN, run, toggle wait, event
@@ -1648,7 +1647,6 @@ Run: `cd ha-integration && ~/.cache/ha-integration/venv/bin/python -m pytest tes
 | `tests/test_store.py` | save, load, the empty start, validate on load, a broken file, the migration hook; 2 saves with one `base_rev` and a slow write: one saves, one gets the conflict |
 | `tests/test_schema.py` | every rule and limit of 6.4 and 6.7, every error code, `rev` and `arev` (a name change keeps `arev`); each format check refuses a value with a final newline |
 | `tests/test_render.py` | the order of 7.2, the truth rule (one rule for `visible` and `confirm.when`; a `when` that gives `locked` needs a confirm), the group `count` and its color from the toggle children, the `visible: false` record with `icon`, the `states` map with `"*"`, `color` precedence, the domain defaults, the icon order of 7.4, one bad template breaks one item, `hidden` and `visible`, the 2 s cache and its clear on save, the default state lines of 7.1 |
-| `tests/test_emoji.py` | the port of the `splitEmoji` tests of the watch app |
 | `tests/test_http.py` | each view: 200 shapes equal the examples of sections 4 and 7 (keys and types), 401 with no token, 403 `not_allowed` with an empty list, `info` with `allowed: false`, 409 `stale_menu`, 426, 503 `not_ready`, the headers recorded in the Watches data, a bad header value stored as unknown |
 | `tests/test_call.py` | each status and `code` of 4.6; a field of another type is ignored; a refusal is not in the replay table; replay of a done call and of a running call; a retry after a `pending` answer gets the final answer; a retry with the same `request_id` and another `id` gets 400; the in-flight guard; 2 concurrent calls of one PIN item with different `request_id`s: one runs, one gets 429; the guard ends after its maximum life (with a log warning); a cover `stop` while `open` runs; the confirm `when` at call time; PIN mode `code`: `invalid_code` gives 406 and counts, another failure gives 502 and does not count; mode `code` on a cover is `not_allowed_here`; `value == max` off the step grid; the toggle service from `on`; the toggle wait with a state change and with none; the budget `pending` answer with a slow service; the shield (the task goes on after the answer); data templates with `parse_result` (`door_id: 1` stays a number); the context user id; the event `ha_menu_action`; `template_error` and `no_service` give the phone a fixed `message` |
 | `tests/test_domains.py` | the toggle, level, select and cover tables; range and step checks |
@@ -1657,7 +1655,7 @@ Run: `cd ha-integration && ~/.cache/ha-integration/venv/bin/python -m pytest tes
 | `tests/test_websocket.py` | each command of section 5; admin only (a non-admin gets `unauthorized`); `save` conflict; `preview` of a draft (`ok: true`, hidden items with `hidden: true`); `info` shape of 5.2; options writes do not reload the entry; `watches/forget` with the key string; `test_call`; `import` diff, a Garmin file refused; `export` shape; `area/suggest` |
 | `tests/test_token.py` | the user is created once, not admin, in `system-users`, not local only; a second press replaces the token (the old one gets 401 on `/api/ha_menu/info`, the new one 200); the user is added to the allowed users; no owner: error |
 | `tests/test_backup.py` | the import of 6.9: a duplicate id gets a new id (a note), the diff, a group changes only with its own fields, a file of another format is refused; export then import gives the same menu |
-| `tests/test_legacy_menu.py` | a stored menu in the legacy item shape (the frozen fixture `legacy_menu.json`: `emoji_marks`, lock, open-lock and pause emoji in state templates, `mdi:*` and empty icons): it loads with no error, renders lock, lock-open and pause, exports, imports and saves again with no change |
+| `tests/test_emoji_removed.py` | the removed emoji rule: a stored menu of minor version 1 with `emoji_marks` loads with no load error, migrates to 1.2 (the field is gone) and renders the state as plain text; a file of minor version 2 with the field loads too; the import removes the field with a note; the warning `emoji` on each text field, and no warning for `°`, `%` and Slovak letters |
 | `tests/test_watches.py` | the record, the 20 limit, the 90 day removal, no IP and no token stored; the table of event times has only the keys of the records; `rev_seen` stores only a rev |
 | `tests/test_diagnostics.py` | the content of 13; a check that no entity id, name, template or token of the fixture is in the JSON text |
 

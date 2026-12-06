@@ -24,7 +24,6 @@ export const FIELD_TYPES = {
   state: ['action', 'toggle', 'info', 'group', 'cover', 'level', 'select'],
   states: ['action', 'toggle', 'info', 'cover', 'select'],
   color: ['action', 'toggle', 'info', 'group', 'cover', 'level', 'select'],
-  emoji_marks: ['action', 'toggle', 'info', 'group'],
   confirm: ['action', 'toggle', 'cover'],
   pin: ['action', 'toggle', 'cover'],
   exit: ['action', 'toggle', 'cover', 'level', 'select'],

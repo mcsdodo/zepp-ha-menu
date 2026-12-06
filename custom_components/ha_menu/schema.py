@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 import hashlib
 import json
+import re
 from typing import Any
 
 import probatio as vol
@@ -80,6 +81,42 @@ def walk(
         yield item, p, level, parents
         if item.get("type") == "group" and isinstance(item.get("items"), list):
             yield from walk(item["items"], f"{p}.items", level + 1, (*parents, item))
+
+
+# Fields that HA Menu no longer has. Old data can still hold them: the store
+# migration and the import drop them (DESIGN.md 6.1, 6.9). A load never fails for them.
+REMOVED_FIELDS = ("emoji_marks",)
+
+
+def drop_removed_fields(menu: Any) -> list[str]:
+    """Remove REMOVED_FIELDS from each item of the menu, in place. Return their paths."""
+    dropped: list[str] = []
+    if not isinstance(menu, dict):
+        return dropped
+    for item, path, _level, _parents in walk(menu.get("items")):
+        for key in REMOVED_FIELDS:
+            if key in item:
+                del item[key]
+                dropped.append(f"{path}.{key}")
+    return dropped
+
+
+# The emoji check (DESIGN.md 6.4): the watch font has no emoji. A simple check
+# of the emoji and pictograph blocks, plus the variation selector U+FE0F.
+_EMOJI = re.compile(
+    "["
+    "\U0001F000-\U0001FAFF"  # mahjong ... symbols and pictographs extended-A
+    "\u2300-\u23FF"  # miscellaneous technical (watch, hourglass, pause)
+    "\u2600-\u27BF"  # miscellaneous symbols, dingbats
+    "\u2B00-\u2BFF"  # arrows and stars
+    "\uFE0F"  # variation selector 16 (emoji style)
+    "]"
+)
+
+
+def has_emoji(text: Any) -> bool:
+    """True when the text holds an emoji or a pictograph."""
+    return isinstance(text, str) and _EMOJI.search(text) is not None
 
 
 def is_hidden(item: dict[str, Any], parents: tuple[dict[str, Any], ...]) -> bool:
@@ -178,7 +215,6 @@ ITEM_SCHEMA = vol.Schema(
             str: {vol.Optional("text"): str, vol.Optional("color"): str, vol.Optional("mark"): str}
         },
         vol.Optional("color"): str,
-        vol.Optional("emoji_marks"): bool,
         vol.Optional("confirm"): {vol.Optional("text"): str, vol.Optional("when"): str},
         vol.Optional("pin"): {vol.Required("mode"): str, vol.Optional("field"): str},
         vol.Optional("exit"): bool,
@@ -208,7 +244,6 @@ FIELD_TYPES: dict[str, tuple[str, ...]] = {
     "state": ("action", "toggle", "info", "group", "cover", "level", "select"),
     "states": ("action", "toggle", "info", "cover", "select"),
     "color": ("action", "toggle", "info", "group", "cover", "level", "select"),
-    "emoji_marks": ("action", "toggle", "info", "group"),
     "confirm": ("action", "toggle", "cover"),
     "pin": ("action", "toggle", "cover"),
     "exit": ("action", "toggle", "cover", "level", "select"),
@@ -302,6 +337,10 @@ class _Checker:
             except TemplateError as exc:
                 self.err(path, "template_syntax", str(exc)[:200])
 
+    def check_emoji(self, text: Any, path: str) -> None:
+        if has_emoji(text):
+            self.warn(path, "emoji", "The watch cannot draw emoji")
+
     def check_static_icon(self, value: Any, path: str) -> None:
         if not isinstance(value, str) or value == "" or is_template_string(value):
             return
@@ -355,6 +394,8 @@ class _Checker:
                 self.check_id(chip.get("id"), f"{path}.id")
             if "text" not in bad and isinstance(chip.get("text"), str) and chip["text"].strip() == "":
                 self.err(f"{path}.text", "required", "A chip needs a text")
+            if "text" not in bad:
+                self.check_emoji(chip.get("text"), f"{path}.text")
             for key in ("icon", "text", "color"):
                 if key not in bad:
                     self.check_template(chip.get(key), f"{path}.{key}")
@@ -374,6 +415,7 @@ class _Checker:
                 self.err("card.title", "too_long", f"The card title is longer than {LIMITS['card_title']} characters")
             else:
                 self.check_template(title, "card.title")
+            self.check_emoji(title, "card.title")
         tiles = card.get("tiles") or []
         if not isinstance(tiles, list):
             return
@@ -439,6 +481,9 @@ class _Checker:
                 self.err(f"{path}.name", "required", "The name is empty")
             elif len(name) > LIMITS["name"]:
                 self.err(f"{path}.name", "too_long", f"The name is longer than {LIMITS['name']} characters")
+            self.check_emoji(name, f"{path}.name")
+        if "state" not in bad:
+            self.check_emoji(item.get("state"), f"{path}.state")
         for key in ("icon", "visible", "state", "color"):
             if key not in bad:
                 self.check_template(item.get(key), f"{path}.{key}")
@@ -460,6 +505,7 @@ class _Checker:
             if len(confirm.get("text", "")) > LIMITS["confirm_text"]:
                 self.err(f"{path}.confirm.text", "too_long", f"The confirm text is longer than {LIMITS['confirm_text']} characters")
             self.check_template(confirm.get("when"), f"{path}.confirm.when")
+            self.check_emoji(confirm.get("text"), f"{path}.confirm.text")
         if "pin" not in bad and isinstance(item.get("pin"), dict):
             self.check_pin(item, itype, f"{path}.pin")
         if itype == "action" and "tap" not in bad:
@@ -522,6 +568,7 @@ class _Checker:
                     self.err(f"{vpath}.{k}", "not_allowed_here", f"Unknown field {k}")
             if len(value.get("text", "")) > STATES_TEXT_MAX:
                 self.err(f"{vpath}.text", "too_long", f"The text is longer than {STATES_TEXT_MAX} characters")
+            self.check_emoji(value.get("text"), f"{vpath}.text")
             if "color" in value and value["color"] not in COLORS:
                 self.err(f"{vpath}.color", "bad_value", "A color is ok, bad, on or muted")
             if "mark" in value and value["mark"] not in MARKS:

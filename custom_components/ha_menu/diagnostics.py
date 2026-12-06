@@ -74,8 +74,6 @@ def _menu_stats(runtime: HaMenuRuntime) -> dict[str, Any]:
             stats[f"pin_{pin.get('mode')}"] += 1
         if item.get("visible"):
             stats["visible"] += 1
-        if item.get("emoji_marks") is True:
-            stats["emoji_marks"] += 1
     return {
         "items_by_type": dict(by_type),
         "groups": by_type["group"],
@@ -86,7 +84,6 @@ def _menu_stats(runtime: HaMenuRuntime) -> dict[str, Any]:
         "pin_check": stats["pin_check"],
         "pin_code": stats["pin_code"],
         "visible": stats["visible"],
-        "emoji_marks": stats["emoji_marks"],
         "chips": len(menu.get("chips") or []),
         "tiles": len((menu.get("card") or {}).get("tiles") or []),
         "template_fields": sum(1 for _ in template_fields(menu)),

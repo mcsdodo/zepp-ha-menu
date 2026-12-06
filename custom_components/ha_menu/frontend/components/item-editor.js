@@ -323,10 +323,6 @@ class ItemEditor extends HTMLElement {
         onChange: (v) => this.patch({ color: v || undefined }),
       }))
     }
-    if (M.allows(it.type, 'emoji_marks') && it.emoji_marks) {
-      const sw = F.switchField({ label: t('state.emoji'), value: true, onChange: (v) => this.patch({ emoji_marks: v ? true : undefined }) })
-      add(box, sw.el)
-    }
     return box
   }
 

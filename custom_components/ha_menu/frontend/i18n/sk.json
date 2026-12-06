@@ -214,7 +214,6 @@
   "state.colorEmpty": "Prázdne: z tabuľky, inak predvolená",
   "state.default.group": "Hodinky spočítajú prepínače skupiny: \"N z M zapnuté\".",
   "state.default.level": "Hodnota a jej jednotka, napríklad \"60 %\".",
-  "state.emoji": "Emoji zámku a pauzy dávajú farbu",
   "state.fromState": "Zo stavu",
   "state.live": "Živý náhľad",
   "state.mapColor": "Farba",

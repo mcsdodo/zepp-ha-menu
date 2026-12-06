@@ -108,24 +108,21 @@ async def test_states_map_and_star(renderer: Renderer, hass: HomeAssistant) -> N
 async def test_color_template_wins(renderer: Renderer) -> None:
     item = {
         "id": "aaaaa1", "type": "info", "name": "I", "entity": "lock.front_door",
-        "states": {"locked": {"color": "ok"}}, "color": "{{ 'bad' }}", "emoji_marks": True,
-        "state": "\U0001f512 zamknuté",
+        "states": {"locked": {"color": "ok", "mark": "lock"}}, "color": "{{ 'bad' }}",
     }
     rec = records(renderer, item)["aaaaa1"]
-    assert (rec["state"], rec["color"], rec["mark"]) == ("zamknuté", "bad", "lock")
+    assert (rec["color"], rec["mark"]) == ("bad", "lock")
     # A color result that is not one of the 4 colors is ignored.
     item["color"] = "{{ 'pink' }}"
     rec = records(renderer, item)["aaaaa1"]
     assert rec["color"] == "ok"
 
 
-async def test_emoji_rule_only_with_emoji_marks(renderer: Renderer) -> None:
+async def test_emoji_in_state_is_plain_text(renderer: Renderer) -> None:
+    """The emoji rule is removed: an emoji gives no mark and no color."""
     item = {"id": "aaaaa1", "type": "info", "name": "I", "state": "\U0001f513 otvorená"}
     rec = records(renderer, item)["aaaaa1"]
-    assert rec["state"] == "\U0001f513 otvorená" and rec["color"] == "muted"
-    item["emoji_marks"] = True
-    rec = records(renderer, item)["aaaaa1"]
-    assert (rec["state"], rec["color"], rec["mark"]) == ("otvorená", "bad", "lock-open")
+    assert (rec["state"], rec["color"], rec["mark"]) == ("\U0001f513 otvorená", "muted", "")
 
 
 async def test_domain_defaults(renderer: Renderer, hass: HomeAssistant) -> None:

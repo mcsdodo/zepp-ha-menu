@@ -27,7 +27,6 @@ from .domains import (
     select_options,
     whole,
 )
-from .emoji import split_emoji
 from .schema import is_hidden, item_arev, walk
 
 _LOGGER = logging.getLogger(__name__)
@@ -251,10 +250,7 @@ class Renderer:
         color = ""
         mark = ""
 
-        # Step 4: the emoji rule.
-        if item.get("emoji_marks") is True:
-            split = split_emoji(text)
-            text, mark, color = split.state, split.mark, split.color
+        # Step 4 (the emoji rule) is removed. The state text stays as it is.
 
         # Step 5: the states map.
         states = item.get("states")

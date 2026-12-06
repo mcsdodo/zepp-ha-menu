@@ -235,8 +235,18 @@
    "name": "Car",
    "icon": "mdi:car",
    "entity": "lock.poorly_installed_door",
-   "state": "{% if is_state('lock.poorly_installed_door', 'locked') %}🔒 locked{% else %}🔓 unlocked{% endif %}",
-   "emoji_marks": true,
+   "states": {
+    "locked": {
+     "text": "locked",
+     "color": "ok",
+     "mark": "lock"
+    },
+    "unlocked": {
+     "text": "unlocked",
+     "color": "bad",
+     "mark": "lock-open"
+    }
+   },
    "tap": {
     "action": "lock.lock",
     "target": {

@@ -37,7 +37,7 @@ async def test_save_and_load(hass: HomeAssistant, hass_storage: dict[str, Any], 
     result = await runtime.async_save_menu(copy.deepcopy(example_menu), runtime.menu_store.rev, "user1")
     assert result["ok"] is True
     stored = hass_storage["ha_menu.menu"]
-    assert stored["version"] == 1 and stored["minor_version"] == 1
+    assert stored["version"] == 1 and stored["minor_version"] == 2
     assert stored["data"]["menu"] == example_menu
     assert stored["data"]["rev"] == menu_rev(example_menu) == result["rev"]
     assert stored["data"]["saved_by"] == "user1"

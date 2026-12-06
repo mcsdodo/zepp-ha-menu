@@ -19,24 +19,28 @@ from .const import (
     STORE_VERSION,
     STORE_WATCHES,
 )
-from .schema import Issue, menu_rev, validate
+from .schema import Issue, drop_removed_fields, menu_rev, validate
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class HaMenuStore(Store[dict[str, Any]]):
-    """A Store with the migration hook of HA Menu (version 1, minor 1)."""
+    """A Store with the migration hook of HA Menu (version 1, minor 2)."""
 
     async def _async_migrate_func(
         self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
     ) -> dict[str, Any]:
-        """Migrate stored data. Version 1.1 is the first: nothing to change yet.
+        """Migrate stored data (DESIGN.md 6.1, 14.1).
 
-        A new field with a default is a minor version (DESIGN.md 14.1). Add the
-        steps here, for example: if old_minor_version < 2: old_data["x"] = ...
+        1.1 -> 1.2: the menu store drops the removed field emoji_marks of each
+        item (the emoji rule is removed). The other stores do not change.
         """
         if old_major_version > STORE_VERSION:
             raise NotImplementedError(f"{self.key}: store version {old_major_version} is newer")
+        if old_minor_version < 2 and self.key == STORE_MENU and isinstance(old_data, dict):
+            menu = old_data.get("menu")
+            if isinstance(menu, dict) and drop_removed_fields(menu):
+                old_data["rev"] = menu_rev(menu)
         return old_data
 
 
@@ -77,6 +81,9 @@ class MenuStore:
         if not data:
             return
         menu = data.get("menu") if isinstance(data, dict) else None
+        # The migration drops removed fields. This is a second guard, for a
+        # file that has the new minor version and still holds one.
+        drop_removed_fields(menu)
         errors, _warnings = validate(menu, self.hass)
         if errors:
             # Template syntax counts too: a template that core does not parse now.

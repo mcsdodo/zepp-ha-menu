@@ -303,6 +303,10 @@ with sync_playwright() as p:
         imp_menu["items"][0]["name"] = "Restored item"
         gone = [i for i in imp_menu["items"] if i["type"] != "group" and i["id"] not in imp_menu["card"]["tiles"] and i is not imp_menu["items"][0]][-1]
         imp_menu["items"].remove(gone)
+        # an older export file: e1m2jj still has the removed field emoji_marks
+        car = next(i for i in imp_menu["items"] if i["id"] == "e1m2jj")
+        car_path = f"items[{imp_menu['items'].index(car)}].emoji_marks"
+        car["emoji_marks"] = True
         with open(IMPORT_FILE, "w", encoding="utf-8") as f:
             json.dump(imp, f, ensure_ascii=False)
         n_imp = count_items(imp_menu["items"])
@@ -313,6 +317,7 @@ with sync_playwright() as p:
         dtext = ev("(() => { const t = []; const walk = (r) => { for (const el of r.querySelectorAll('*')) { if (el.shadowRoot) walk(el.shadowRoot) } t.push(r.textContent || '') }; walk(window.__p.shadowRoot); return t.join(' ') })()")
         check("import", "dialog: own format and the diff line (0 added, 1 changed, 1 removed)", "HA Menu export file" in dtext and "0 items added, 1 changed, 1 removed" in dtext, dtext[-400:])
         check("import", f"dialog: {n_imp} items", f"has {n_imp} items" in dtext, dtext[-200:])
+        check("import", "dialog: the note that emoji_marks is dropped", "The emoji rule is removed: the field emoji_marks is dropped" in dtext and car_path in dtext, dtext[-400:])
         shot("08-import")
         pg.locator(f'{P} .dlg-actions >> text="Cancel"').last.click()
         sleep(1)
@@ -483,7 +488,7 @@ with sync_playwright() as p:
         sleep(1.5)
         recs = ev("window.__p.store.preview && window.__p.store.preview.records") or {}
         check("import", "preview records of the imported menu", all(i in recs for i in ids), [i for i in ids if i not in recs])
-        check("import", "the imported menu has an emoji_marks item (legacy item shape)", any(i.get("emoji_marks") for i in got["menu"]["items"]), names)
+        check("import", "the saved menu has no emoji_marks (the import dropped it)", not any("emoji_marks" in i for i in got["menu"]["items"]), names)
         for n, iid in enumerate(ids):
             if not pg.locator(f"{P} .irow[data-id=\"{iid}\"]").count():
                 check("import", f"imported row {n} in the list", False, iid)
@@ -492,12 +497,21 @@ with sync_playwright() as p:
             sleep(1.2)
             head = ev("window.__p.shadowRoot.querySelector('ha-menu-item-editor .ed-head h2').textContent")
             check("import", f"editor opens imported item {n}: {head}", head == names[n], head)
-            if got["menu"]["items"][n].get("emoji_marks"):
+            if iid == "e1m2jj":
                 etext = ev("window.__p.shadowRoot.querySelector('ha-menu-item-editor').textContent")
-                check("import", f"emoji_marks item {head}: the switch 'Lock and pause emoji give a color'", "Lock and pause emoji give a color" in etext, etext[-300:])
+                check("import", f"item {head}: no emoji switch in the editor", "emoji" not in etext.lower(), etext[-300:])
             if n == 0:
                 shot("14-imported-0")
         check("import", "opening the editors did not change the draft", not ev("window.__p.store.dirty"), ev("JSON.stringify(window.__p.store.draft).slice(0, 300)"))
+
+        # the emoji warning (DESIGN.md 6.4): the save goes through, the banner shows it
+        ev("(() => { window.__p.shadowRoot.querySelector('ha-menu-item-editor').patch({name: 'Car \\u{1F697}'}) })()")
+        sleep(0.4)
+        focus_text(".top-actions > *", "Save")
+        pg.keyboard.press("Enter")
+        sleep(2.0)
+        btext = ev("window.__p.shadowRoot.querySelector('.banners, header + div').textContent")
+        check("save", "emoji in a name: saved, the banner 'Saved, with warnings' shows 'The watch cannot draw emoji'", "Saved, with warnings" in btext and "The watch cannot draw emoji" in btext and not ev("window.__p.store.dirty"), btext[-300:])
 
         # narrow width and dark
         pg.click(f"{P} .tab >> text=Menu")

@@ -214,7 +214,6 @@
   "state.colorEmpty": "Empty: from the table, else the default",
   "state.default.group": "The watch counts the toggles of the group: \"N of M on\".",
   "state.default.level": "The value and its unit, for example \"60 %\".",
-  "state.emoji": "Lock and pause emoji give a color",
   "state.fromState": "From the state",
   "state.live": "Live preview",
   "state.mapColor": "Color",

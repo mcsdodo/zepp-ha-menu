@@ -71,6 +71,15 @@ const saved = await saveMenu(MENU)
 check('menu', 'save e2e menu ok', saved.ok === true, saved)
 const warnCodes = (saved.warnings || []).map((w) => w.code)
 check('menu', 'save warns pin_not_set on the 2 check items', warnCodes.filter((c) => c === 'pin_not_set').length === 2, saved.warnings)
+check('menu', 'the e2e menu has no emoji warning', !warnCodes.includes('emoji'), saved.warnings)
+{
+  // The emoji warning (DESIGN.md 6.4): a warning, not an error.
+  const m = JSON.parse(JSON.stringify(MENU))
+  m.items[0].name = 'Go \u{1F680}'
+  const v = await a.call('ha_menu/menu/validate', { menu: m })
+  const ew = (v.warnings || []).filter((w) => w.code === 'emoji')
+  check('menu', 'validate: an emoji in a name gives the warning emoji, no error', (v.errors || []).length === 0 && ew.length === 1 && ew[0].path === 'items[0].name' && ew[0].message === 'The watch cannot draw emoji', v)
+}
 await a.call('ha_menu/pin/set', { item_id: 'p1n2oo', pin: PIN })
 await a.call('ha_menu/pin/unlock', { item_id: 'p1n2oo' })
 await a.call('ha_menu/pin/unlock', { item_id: 'a9l1gg' })
@@ -167,7 +176,7 @@ check('menu', 'level climate: attrs min 7 max 35 step 0.5 unit °C', byId.c1l2mt
 check('menu', 'select options and option', byId.x7y8ff.option === 'ridiculous_speed' && byId.x7y8ff.options.length === 3 && byId.x7y8ff.state === 'ridiculous_speed', byId.x7y8ff)
 check('menu', 'group count, color on, children', byId.g5h7hh.count === true && byId.g5h7hh.color === 'on' && byId.g5h7hh.items.length === 4, byId.g5h7hh)
 check('menu', 'visible:false record only visible+icon (+static)', byId.a4z9ll.visible === false && byId.a4z9ll.icon === 'window-shutter' && byId.a4z9ll.glyph === glyphOf('window-shutter'), byId.a4z9ll)
-check('menu', 'emoji_marks item Car (7.5): unlocked, lock-open mark, color bad', byId.e1m2jj.state === 'unlocked' && byId.e1m2jj.mark === 'lock-open' && byId.e1m2jj.color === 'bad' && byId.e1m2jj.icon === 'car', byId.e1m2jj)
+check('menu', 'states table item Car: unlocked, lock-open mark, color bad', byId.e1m2jj.state === 'unlocked' && byId.e1m2jj.mark === 'lock-open' && byId.e1m2jj.color === 'bad' && byId.e1m2jj.icon === 'car', byId.e1m2jj)
 check('menu', 'app music static app', JSON.stringify(byId.m5u5mm.app) === '{"target":"music"}', byId.m5u5mm)
 check('menu', 'glyph matches icon on every item', Object.values(byId).every((it) => it.glyph === glyphOf(it.icon)), null)
 const REV = menu.rev
