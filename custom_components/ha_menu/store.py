@@ -19,7 +19,7 @@ from .const import (
     STORE_VERSION,
     STORE_WATCHES,
 )
-from .schema import Issue, drop_removed_fields, menu_rev, validate
+from .schema import Issue, drop_removed_fields, fix_icons, menu_rev, validate
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -68,6 +68,9 @@ class MenuStore:
         self.saved_at: int | None = None
         self.saved_by: str | None = None
         self.load_errors: list[Issue] = []
+        # The icons that the load changed (fix_icons). The panel shows them
+        # until the next save.
+        self.load_warnings: list[Issue] = []
         # True after the unload: a save that was in flight writes nothing.
         self.closed = False
         # One save at a time: the write yields to the executor, and a second
@@ -78,12 +81,16 @@ class MenuStore:
         """Load and validate. A menu that fails: keep the file, serve an empty menu."""
         data = await self.store.async_load()
         self.load_errors = []
+        self.load_warnings = []
         if not data:
             return
         menu = data.get("menu") if isinstance(data, dict) else None
         # The migration drops removed fields. This is a second guard, for a
         # file that has the new minor version and still holds one.
         drop_removed_fields(menu)
+        # An icon that the font does not have now: a new name or the default
+        # icon, not an empty menu. The file does not change until a save.
+        icon_issues = fix_icons(menu)
         errors, _warnings = validate(menu, self.hass)
         if errors:
             # Template syntax counts too: a template that core does not parse now.
@@ -96,6 +103,14 @@ class MenuStore:
                 errors[0]["code"],
             )
             return
+        if icon_issues:
+            self.load_warnings = icon_issues
+            _LOGGER.warning(
+                "The stored HA Menu menu has %s icons that the watch font does not have "
+                "(first: %s). HA Menu uses other icons. Save the menu on the HA Menu page",
+                len(icon_issues),
+                icon_issues[0]["path"],
+            )
         self.menu = menu
         self.rev = menu_rev(menu)
         self.saved_at = data.get("saved_at")
@@ -127,6 +142,7 @@ class MenuStore:
             self.saved_at = saved_at
             self.saved_by = user_id
             self.load_errors = []
+            self.load_warnings = []
             return rev
 
 

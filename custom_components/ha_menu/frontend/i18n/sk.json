@@ -138,6 +138,7 @@
   "msg.keptDraftDropped": "Tvoje neuložené zmeny sa stratili: HA má teraz novšie menu.",
   "msg.loadAgain": "Načítať znova",
   "msg.loadErrors": "Uložené menu má chyby. HA posiela prázdne menu, kým neuložíš dobré.",
+  "msg.loadWarnings": "Uložené menu má ikony, ktoré písmo hodiniek už nemá. HA Menu použije iné ikony. Ulož menu, aby ostali.",
   "msg.draftErrors": "Koncept má chyby. Náhľad hodiniek sa neaktualizuje, kým ich neopravíš:",
   "msg.loadFailed": "HA Menu neodpovedalo: {error}",
   "msg.loseDraft": "Tvoje neuložené zmeny sa stratia.",

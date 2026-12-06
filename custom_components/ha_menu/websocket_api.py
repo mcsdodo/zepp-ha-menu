@@ -141,6 +141,7 @@ async def ws_menu_get(hass: HomeAssistant, connection: ActiveConnection, msg: Ms
             "saved_at": store.saved_at,
             "saved_by": saved_by,
             "load_errors": store.load_errors,
+            "load_warnings": store.load_warnings,
         },
     )
 

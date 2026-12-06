@@ -271,6 +271,11 @@ class HaMenuPanel extends HTMLElement {
       out.push(h('div', { class: 'banner err', role: 'alert' }, h('div', null, h('strong', null, t('msg.loadErrors')),
         h('ul', { class: 'err-list' }, le.map((e) => h('li', null, typeof e === 'string' ? e : (e.message || e.code) + (e.path ? ' (' + e.path + ')' : '')))))))
     }
+    const lw = (s.saved && s.saved.load_warnings) || []
+    if (lw.length) {
+      out.push(h('div', { class: 'banner warn', role: 'status' }, h('div', null, h('strong', null, t('msg.loadWarnings')),
+        h('ul', null, lw.map((e) => h('li', null, (e.message || e.code) + (e.path ? ' (' + e.path + ')' : '')))))))
+    }
     if (s.saveErrors.length) {
       out.push(h('div', { class: 'banner err', role: 'alert' }, h('div', null, h('strong', null, t('msg.saveErrors', { n: s.saveErrors.length })),
         h('ul', { class: 'err-list' }, s.saveErrors.map((e) => h('li', null,

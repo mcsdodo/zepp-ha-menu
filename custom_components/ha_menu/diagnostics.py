@@ -89,6 +89,7 @@ def _menu_stats(runtime: HaMenuRuntime) -> dict[str, Any]:
         "template_fields": sum(1 for _ in template_fields(menu)),
         "rev": runtime.menu_store.rev,
         "load_errors": [e["code"] for e in runtime.menu_store.load_errors],
+        "load_warnings": [e["code"] for e in runtime.menu_store.load_warnings],
     }
 
 

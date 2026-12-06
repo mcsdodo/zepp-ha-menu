@@ -65,6 +65,7 @@ export class Store {
       saved_at: res.saved_at,
       saved_by: res.saved_by,
       load_errors: res.load_errors || [],
+      load_warnings: res.load_warnings || [],
     }
     if (!keepDraft || !this.draft) this.draft = clone(this.saved.menu)
     if (this.selectedId && !find(this.draft, this.selectedId)) this.selectedId = null

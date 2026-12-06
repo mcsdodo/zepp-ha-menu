@@ -40,6 +40,16 @@ TYPE_ICONS: dict[str, str] = {
 
 GROUP_FALLBACK = "folder-home"
 
+# Glyphs that the watch font had before and has no more (DESIGN.md 7.4): the
+# brand glyphs. A stored menu or an export file can still name them. The load
+# and the import use the new name in place of the old one.
+REMOVED_ICONS: dict[str, str] = {
+    "home-assistant": "home-automation",
+    "z-wave": "home-automation",
+    "zigbee": "home-automation",
+    "dolby": "speaker",
+}
+
 _names: frozenset[str] | None = None
 
 

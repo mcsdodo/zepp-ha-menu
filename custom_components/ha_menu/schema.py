@@ -101,6 +101,54 @@ def drop_removed_fields(menu: Any) -> list[str]:
     return dropped
 
 
+def fix_icons(menu: Any) -> list[Issue]:
+    """Change the static icons that the font does not have, in place (DESIGN.md 6.1, 6.9).
+
+    A removed name of icons.REMOVED_ICONS gets its new name (code
+    `icon_replaced`). Another name that is not in the font gets "" (automatic,
+    7.4; code `icon_unknown`). A template, "" and a value that is not a string
+    do not change. Returns one warning for each change. The load and the import
+    use it, so an old icon name never makes the whole menu fail. A save still
+    refuses a static icon that is not in the font (`bad_icon`).
+    """
+    issues: list[Issue] = []
+    if not isinstance(menu, dict):
+        return issues
+    objs: list[tuple[dict[str, Any], str]] = []
+    chips = menu.get("chips")
+    for i, chip in enumerate(chips if isinstance(chips, list) else []):
+        if isinstance(chip, dict):
+            objs.append((chip, f"chips[{i}]"))
+    objs.extend((item, path) for item, path, _level, _parents in walk(menu.get("items")))
+    for obj, path in objs:
+        value = obj.get("icon")
+        if not isinstance(value, str) or value == "" or is_template_string(value):
+            continue
+        if icons.font_name(value) is not None:
+            continue
+        name = value.strip()
+        new = icons.REMOVED_ICONS.get(name[4:]) if name.startswith("mdi:") else None
+        if new is not None:
+            obj["icon"] = f"mdi:{new}"
+            issues.append(
+                {
+                    "path": f"{path}.icon",
+                    "code": "icon_replaced",
+                    "message": f"The watch font has no icon {name} now. HA Menu uses mdi:{new}",
+                }
+            )
+        else:
+            obj["icon"] = ""
+            issues.append(
+                {
+                    "path": f"{path}.icon",
+                    "code": "icon_unknown",
+                    "message": f"The watch font has no icon {name[:60]}. The watch shows the default icon",
+                }
+            )
+    return issues
+
+
 # The emoji check (DESIGN.md 6.4): the watch font has no emoji. A simple check
 # of the emoji and pictograph blocks, plus the variation selector U+FE0F.
 _EMOJI = re.compile(

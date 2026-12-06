@@ -470,7 +470,7 @@ Answer 200:
 | Type | Params | Result |
 |---|---|---|
 | `ha_menu/info` | none | `{integration, api, api_min, rev, saved_at, entry_id, toggle_domains, level_domains, select_domains, cover_domains, system_apps, limits}` (sections 6.6, 6.7; the shape is below the table) |
-| `ha_menu/menu/get` | none | `{menu, rev, saved_at, saved_by}`. `saved_by` is a user name or `null`. |
+| `ha_menu/menu/get` | none | `{menu, rev, saved_at, saved_by, load_errors, load_warnings}`. `saved_by` is a user name or `null`. `load_errors` and `load_warnings`: 6.1. |
 | `ha_menu/menu/validate` | `menu` | `{ok, errors, warnings}`. Includes the template time check (7.5). |
 | `ha_menu/menu/save` | `menu`, `base_rev` | `{ok: true, rev, warnings}` or `{ok: false, errors, warnings}`. If `base_rev` is not the current `rev`: error `conflict`. |
 | `ha_menu/subscribe` | none | A subscription. Sends events `{"event": "saved", "rev": "..."}` after a save, and `{"event": "watch", "key": "<user id>:<watch key>"}` after a watch row changes. |
@@ -556,6 +556,7 @@ The template field preview uses the core command `render_template` with `report_
 - Use a `helpers.storage.Store` subclass, version 1, minor version 2, with `_async_migrate_func` (summary, `ha-integration.md` 4.1, read there: `Store(hass, version, key, private=False, *, atomic_writes=False, encoder=None, max_readable_version=None, minor_version=1, ...)`).
 - Migration 1.1 to 1.2: the menu store removes the field `emoji_marks` of each item (the emoji rule is removed) and sets `rev` again. The other 2 stores do not change. `MenuStore.async_load` also removes the field before it validates, so a load never fails for it.
 - Validate on load and on save (summary, `ha-integration.md` 4.1: since 2026.9 integrations that validated only on write broke). A menu that fails on load: keep the file, log an error, serve an empty menu, and show the errors in the panel (`ha_menu/menu/get` adds `load_errors`).
+- A static icon that the font does not have never makes the load fail. Before it validates, `MenuStore.async_load` changes it in memory (`fix_icons` of `schema.py`): a removed brand glyph gets its new name (7.4), and any other unknown name gets `""` (automatic). Each change is a warning `icon_replaced` or `icon_unknown`. The panel shows them in a warning banner until the next save (`ha_menu/menu/get` adds `load_warnings`), and the log has one warning line. The file does not change until a save. `rev` is computed over the changed menu.
 - Import `probatio` directly for the schema (summary, `ha-integration.md` 4.2: HA 2026.11.2 pins `probatio==0.13.0`). Rules that a schema cannot say (unique ids, tile ids, depth, row counts, template syntax) are a second pass in `schema.py`.
 - A new install starts with an empty menu: `{"version": 1, "title": "Home", "chips": [], "card": {"tiles": [], "title": ""}, "items": []}`.
 
@@ -597,7 +598,7 @@ The template field preview uses the core command `render_template` with `report_
 | `id` | all | string | no | required, `^[a-z0-9]{6}$`, unique in the menu (items and chips) |
 | `type` | all | string | no | required, one of the 8 types |
 | `name` | all | string | no | required, 1 to 32 characters |
-| `icon` | all | string | yes | `""` = automatic (7.4). A static value is `mdi:<name>` of the font list, else error `bad_icon`. |
+| `icon` | all | string | yes | `""` = automatic (7.4). A static value is `mdi:<name>` of the font list, else error `bad_icon` on save. The load and the import change an unknown static icon instead (6.1, 6.9). |
 | `hidden` | all | boolean | no | default `false`. The integration never sends a hidden item or the children of a hidden group. |
 | `visible` | all | string | yes | `""` = always. A result that is false by the truth rule of 7.2 step 2 hides the row on the watch. |
 | `entity` | toggle, cover, level, select: required; action, info: optional | string | no | an entity id `^[a-z0-9_]+\.[a-z0-9_]+$`. It need not exist now (warning `entity_missing`). Its domain must fit the type (6.6). |
@@ -718,7 +719,7 @@ Export file `ha-menu.json`:
 Import (`ha_menu/import`):
 
 - `format` `auto` or `ha_menu`: the file must be an object with `"format": "ha_menu"` and a `menu` object. Any other file gets the error `invalid`. There is no Garmin import (section 10). The value `garmin` gets `invalid_format` from the command schema.
-- Own format: validate the menu. Duplicate ids in the file: the second one gets a new id (a note). An item with the removed field `emoji_marks` (a file of an older version): the import removes the field and adds the note "The emoji rule is removed: the field emoji_marks is dropped". The import never fails for it.
+- Own format: validate the menu. Duplicate ids in the file: the second one gets a new id (a note). An item with the removed field `emoji_marks` (a file of an older version): the import removes the field and adds the note "The emoji rule is removed: the field emoji_marks is dropped". The import never fails for it. A static icon that the font does not have gets the same change as on load (6.1), with the warning text as a note, for example "The watch font has no icon mdi:zigbee now. HA Menu uses mdi:home-automation".
 - The import replaces the whole menu after the panel shows the diff and the user clicks Save. An item whose id is in the saved menu keeps its id, so the card and the watch caches keep it.
 
 ### 6.10 Full example
@@ -939,6 +940,8 @@ The record field `icon` is a font name without `mdi:`. The first of these that i
 4. The type default: `action` `play`, `toggle` `power`, `info` `gauge`, `group` `folder-home`, `cover` `garage`, `level` `gauge`, `select` `home-switch`, `app` `home-automation`.
 
 All names above are in the font (read: [mdi-glyphs.js](watch-app/app/shared/mdi-glyphs.js)). The font list is the 657 names of `mdi-glyphs.js` (summary, `current.md` 2.6). The tool `tools/make_icons_json.py` writes them to `custom_components/ha_menu/frontend/icons.json` (a JSON list of names). The backend and the panel read that file. Builder 1 owns the tool and the file: it makes and commits `icons.json` as its first task, before builder 2 needs it. Builder 2 only reads it. A group with no icon of its own and no entity uses the icon of its first child whose icon is not a type default, else `folder-home` (the group rule of [icons.js](watch-app/app/shared/icons.js), read).
+
+**Removed glyphs.** The font has no brand glyphs. 4 names left it: `home-assistant`, `z-wave`, `zigbee` and `dolby`. `REMOVED_ICONS` of `icons.py` gives the new name of each: `home-automation` for the first 3, `speaker` for `dolby`. The load and the import use the new name (6.1, 6.9). A test checks that each new name is in the font.
 
 ### 7.5 Time limits and the cache
 
