@@ -20,7 +20,7 @@ Basics:
 - **App ID:** `1139344`, registered by the maintainer on the Zepp Open Platform.
 - **Watch:** only the T-Rex 3 Pro 48mm. Milestone 3 limits [app.json](../app/app.json) to its 3 `deviceSource` values.
 - **Watch text language:** English and Slovak. The language of the watch decides; other languages get English. The pictures show the Slovak watch texts.
-- **App icon:** the Home Assistant logo (the `home-assistant` glyph of Material Design Icons), white on a circle of `#18bcf2`, the Home Assistant blue, as AmazHA has it. [tools/make_app_icon.py](../tools/make_app_icon.py) makes it.
+- **App icon:** a list of 3 rows (a dot and a bar each), black on a circle in the orange accent of the app (`#ff9933`). It is not the Home Assistant logo. [tools/make_app_icon.py](../tools/make_app_icon.py) draws it, and also the brand images of the integration.
 
 Platform facts: [platform.md](../platform.md).
 

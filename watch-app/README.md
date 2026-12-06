@@ -15,7 +15,7 @@ A Zepp OS mini app (`appType: app`). It shows a Home Assistant menu and sends it
 | [tools/spec_page.py](./tools/spec_page.py) | Makes the specification page (the artefact) from the spec files. Draws each screen as a round 480 x 480 SVG. Needs the Python package `markdown`. |
 | [tools/make_icons.py](./tools/make_icons.py) | Makes the icon PNGs of the app (rows, cover buttons, level keys, PIN delete key, select check) from the shapes of the spec page. |
 | [tools/make_icon_font.py](./tools/make_icon_font.py) | Makes the row icon font of the app ([mdi.ttf](./app/assets/default.r/fonts/mdi.ttf)) from Material Design Icons (MDI), and [app/shared/mdi-glyphs.js](./app/shared/mdi-glyphs.js). Run it with `--pua`. License: [tools/MDI-LICENSE.txt](./tools/MDI-LICENSE.txt). |
-| [tools/make_app_icon.py](./tools/make_app_icon.py) | Makes the app icon: the Home Assistant logo (MDI) on the HA blue. |
+| [tools/make_app_icon.py](./tools/make_app_icon.py) | Draws the app icon and the brand images of the integration: a list glyph on the orange accent. |
 
 ## Common jobs
 

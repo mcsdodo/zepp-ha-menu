@@ -1,139 +1,100 @@
-"""HA Menu: make the app icon, the Home Assistant logo, white on the HA blue.
+"""HA Menu: make the app icon and the brand images of the integration.
 
-    python3 -I watch-app/tools/make_app_icon.py [OUT_FILE]
+    python3 -I watch-app/tools/make_app_icon.py
+    python3 -I watch-app/tools/make_app_icon.py --store OUT_FILE
 
-Default OUT_FILE: watch-app/app/assets/default.r/icon.png (248 x 248, RGBA).
+With no argument, the script writes:
+  - watch-app/app/assets/default.r/icon.png          248 x 248: the app icon, a round
+                                                     icon with a transparent background.
+  - custom_components/ha_menu/brand/icon.png         256 x 256: the brand images of the
+  - custom_components/ha_menu/brand/icon@2x.png      512 x 512  integration, a square with
+                                                     round corners.
 
-The operator chose the icon ("use the Home Assistant icon, as AmazHA
-uses"; SPEC.md, "Goal"). AmazHA (https://amazha.app/favicon.svg) shows a white glyph on
-a circle of #18bcf2, the Home Assistant brand blue. Its file shows no license,
-so this script does not copy it. The glyph is "home-assistant" of Material
-Design Icons:
-https://raw.githubusercontent.com/Templarian/MaterialDesign/master/svg/home-assistant.svg
-(Pictogrammers Free License).
+--store writes the icon of the Zepp store to OUT_FILE: the app icon at 240 x 240 (the store
+asks for "Icon size: 240 * 240px, image format: PNG", round, with a transparent background).
 
-Only Pillow is needed. The script draws the path at 8 times the size with the
-even-odd rule, then scales down. The arc helper comes from make_icons.py.
+The art: a list of 3 rows (a dot and a bar each), black on the orange accent of the watch
+app (0xff9933, page/common/list-view.js). It is drawn here from code. It uses no glyph of
+a font and no logo: not the Home Assistant logo, and not its blue.
+
+Only Pillow is needed. The script draws at 8 times the size, then scales down.
 """
-import importlib.util
 import os
-import re
 import sys
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(APP, 'app', 'assets', 'default.r', 'icon.png')
+ROOT = os.path.dirname(APP)
+APP_ICON = os.path.join(APP, 'app', 'assets', 'default.r', 'icon.png')
+BRAND = os.path.join(ROOT, 'custom_components', 'ha_menu', 'brand')
 
-SIZE = 248        # the size of the old icon.png; zeus resizes it for the device
-BLUE = '#18bcf2'  # the Home Assistant blue (AmazHA favicon)
-GLYPH = '#ffffff'
-GLYPH_PX = 160    # the 24 x 24 grid of the glyph, in px of the icon
-SS = 8            # supersampling
+APP_SIZE = 248     # zeus resizes it for the device
+STORE_SIZE = 240   # the icon of the Zepp store
+BRAND_SIZES = {'icon.png': 256, 'icon@2x.png': 512}
+ACCENT = (0xff, 0x99, 0x33)  # the accent of the watch app
+INK = (0x00, 0x00, 0x00)
+SS = 8             # supersampling
 
-# mdi-home-assistant, viewBox 0 0 24 24.
-MDI_HOME_ASSISTANT = (
-    'M21.8,13H20V21H13V17.67L15.79,14.88L16.5,15C17.66,15 18.6,14.06 18.6,12.9C18.6,11.74 17.66,10.8 '
-    '16.5,10.8A2.1,2.1 0 0,0 14.4,12.9L14.5,13.61L13,15.13V9.65C13.66,9.29 14.1,8.6 14.1,7.8A2.1,2.1 0 '
-    '0,0 12,5.7A2.1,2.1 0 0,0 9.9,7.8C9.9,8.6 10.34,9.29 11,9.65V15.13L9.5,13.61L9.6,12.9A2.1,2.1 0 0,0 '
-    '7.5,10.8A2.1,2.1 0 0,0 5.4,12.9A2.1,2.1 0 0,0 7.5,15L8.21,14.88L11,17.67V21H4V13H2.25C1.83,13 '
-    '1.42,13 1.42,12.79C1.43,12.57 1.85,12.15 2.28,11.72L11,3C11.33,2.67 11.67,2.33 12,2.33C12.33,2.33 '
-    '12.67,2.67 13,3L17,7V6H19V9L21.78,11.78C22.18,12.18 22.59,12.59 22.6,12.8C22.6,13 22.2,13 21.8,13'
-    'M7.5,12A0.9,0.9 0 0,1 8.4,12.9A0.9,0.9 0 0,1 7.5,13.8A0.9,0.9 0 0,1 6.6,12.9A0.9,0.9 0 0,1 7.5,12'
-    'M16.5,12C17,12 17.4,12.4 17.4,12.9C17.4,13.4 17,13.8 16.5,13.8A0.9,0.9 0 0,1 15.6,12.9A0.9,0.9 0 '
-    '0,1 16.5,12M12,6.9C12.5,6.9 12.9,7.3 12.9,7.8C12.9,8.3 12.5,8.7 12,8.7C11.5,8.7 11.1,8.3 11.1,7.8'
-    'C11.1,7.3 11.5,6.9 12,6.9Z'
-)
-
-_spec = importlib.util.spec_from_file_location('make_icons', os.path.join(HERE, 'make_icons.py'))
-assert _spec is not None and _spec.loader is not None
-_mi = importlib.util.module_from_spec(_spec)
-_argv, sys.argv = sys.argv, sys.argv[:1]  # make_icons reads OUT_DIR from sys.argv when it loads
-try:
-    _spec.loader.exec_module(_mi)
-finally:
-    sys.argv = _argv
-arc_points = _mi.arc_points
-
-NUM = r'-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?'
+# The list, in units of the icon size (0 to 1): 3 rows, each a dot and a bar.
+ROWS = (0.30, 0.50, 0.70)   # the y of the center of each row
+DOT_X = 0.32                # the x of the center of the dot
+DOT_R = 0.055
+BAR_X = (0.44, 0.73)        # the x of the left and the right end of the bar
+BAR_H = 0.095
+CORNER = 0.22               # the corner radius of the brand square
 
 
-def subpaths(d, steps=24):
-    """Absolute SVG path (M L H V C A Z) to a list of closed point lists."""
-    tokens = re.findall(r'[MLHVCAZ]|' + NUM, d)
-    out, pts = [], []
-    x = y = 0.0
-    cmd, i = None, 0
-
-    def take(n):
-        nonlocal i
-        vals = [float(t) for t in tokens[i:i + n]]
-        i += n
-        return vals
-
-    while i < len(tokens):
-        if re.fullmatch(r'[A-Z]', tokens[i]):
-            cmd = tokens[i]
-            i += 1
-            if cmd == 'Z':
-                if len(pts) > 2:
-                    out.append(pts)
-                pts = []
-                continue
-        if cmd == 'M':
-            if len(pts) > 2:
-                out.append(pts)
-            x, y = take(2)
-            pts = [(x, y)]
-            cmd = 'L'
-        elif cmd == 'L':
-            x, y = take(2)
-            pts.append((x, y))
-        elif cmd == 'H':
-            (x,) = take(1)
-            pts.append((x, y))
-        elif cmd == 'V':
-            (y,) = take(1)
-            pts.append((x, y))
-        elif cmd == 'C':
-            x1, y1, x2, y2, ex, ey = take(6)
-            for k in range(1, steps + 1):
-                t = k / steps
-                u = 1 - t
-                pts.append((u * u * u * x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * ex,
-                            u * u * u * y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * ey))
-            x, y = ex, ey
-        elif cmd == 'A':
-            rx, ry, phi, fa, fs, ex, ey = take(7)
-            pts.extend(arc_points(x, y, rx, ry, phi, int(fa), int(fs), ex, ey, steps_per_rad=24))
-            x, y = ex, ey
-        else:
-            raise ValueError('path command not supported: %r' % cmd)
-    if len(pts) > 2:
-        out.append(pts)
-    return out
+def draw_list(draw, size, scale=1.0):
+    """Draw the 3 rows in INK, centered, at `scale` of the size of the icon."""
+    def u(v):  # a unit of the icon to px, around the center
+        return size / 2 + (v - 0.5) * scale * size
+    r = DOT_R * scale * size
+    h = BAR_H * scale * size
+    for y in ROWS:
+        cy = u(y)
+        draw.ellipse((u(DOT_X) - r, cy - r, u(DOT_X) + r, cy + r), fill=INK + (255,))
+        draw.rounded_rectangle((u(BAR_X[0]), cy - h / 2, u(BAR_X[1]), cy + h / 2),
+                               radius=h / 2, fill=INK + (255,))
 
 
-def make(out):
-    big = SIZE * SS
-    c = _mi.rgb(BLUE)
-    img = Image.new('RGBA', (big, big), c + (0,))
-    ImageDraw.Draw(img).ellipse((0, 0, big - 1, big - 1), fill=c + (255,))
-    # The glyph: each subpath XOR the mask (even-odd), centered on the 24 grid.
-    scale = GLYPH_PX / 24.0 * SS
-    off = (big - 24 * scale) / 2
-    mask = Image.new('1', (big, big), 0)
-    for pts in subpaths(MDI_HOME_ASSISTANT):
-        one = Image.new('1', (big, big), 0)
-        ImageDraw.Draw(one).polygon([(off + px * scale, off + py * scale) for px, py in pts], fill=1)
-        mask = ImageChops.logical_xor(mask, one)
-    glyph = Image.new('RGBA', (big, big), _mi.rgb(GLYPH) + (255,))
-    img.paste(glyph, (0, 0), mask.convert('L'))
-    img = img.resize((SIZE, SIZE), Image.LANCZOS)
+def round_icon(size):
+    big = size * SS
+    img = Image.new('RGBA', (big, big), ACCENT + (0,))
+    draw = ImageDraw.Draw(img)
+    draw.ellipse((0, 0, big - 1, big - 1), fill=ACCENT + (255,))
+    draw_list(draw, big)
+    return img.resize((size, size), Image.LANCZOS)
+
+
+def brand_icon(size):
+    big = size * SS
+    img = Image.new('RGBA', (big, big), ACCENT + (0,))
+    draw = ImageDraw.Draw(img)
+    draw.rounded_rectangle((0, 0, big - 1, big - 1), radius=CORNER * big, fill=ACCENT + (255,))
+    draw_list(draw, big, scale=1.1)
+    return img.resize((size, size), Image.LANCZOS)
+
+
+def save(img, out):
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     img.save(out, optimize=True)
-    return out
+    print('wrote %s (%d x %d)' % (out, img.width, img.height))
+
+
+def main(argv):
+    if argv[:1] == ['--store']:
+        if len(argv) != 2:
+            sys.exit(__doc__)
+        save(round_icon(STORE_SIZE), argv[1])
+        return
+    if argv:
+        sys.exit(__doc__)
+    save(round_icon(APP_SIZE), APP_ICON)
+    for name, size in BRAND_SIZES.items():
+        save(brand_icon(size), os.path.join(BRAND, name))
 
 
 if __name__ == '__main__':
-    print('wrote %s' % make(OUT))
+    main(sys.argv[1:])
