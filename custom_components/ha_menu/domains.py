@@ -123,13 +123,32 @@ def _num(value: Any) -> float | None:
     return None
 
 
+# The largest whole number that is exact in JavaScript. A larger int is also
+# a risk for the JSON writer, which takes no int above 64 bits.
+SAFE_INT = 2**53
+
+
 def tidy(value: float | None) -> int | float | None:
-    """Return an int when the value is whole, so 60.0 shows as 60."""
+    """Return an int when the value is whole, so 60.0 shows as 60.
+
+    Only below SAFE_INT: a larger whole number stays a float, so one item
+    with a very large `max` cannot break the full answer (DESIGN.md 7.2).
+    """
     if value is None:
         return None
-    if float(value).is_integer():
-        return int(value)
-    return round(float(value), 6)
+    number = float(value)
+    if number.is_integer() and abs(number) < SAFE_INT:
+        return int(number)
+    return round(number, 6)
+
+
+def whole(value: Any) -> int | None:
+    """An int of a finite number below SAFE_INT, else None (cover `position`)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or abs(value) >= SAFE_INT:
+        return None
+    return int(value)
 
 
 def level_spec(hass: HomeAssistant, item: dict[str, Any], state: State | None) -> dict[str, Any]:

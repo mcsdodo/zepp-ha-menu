@@ -192,3 +192,31 @@ async def test_unknown_device_model(phone: Any, runtime: HaMenuRuntime, phone_us
 async def test_menu_answer_has_no_template_text(phone: Any) -> None:
     text = await (await phone.get("/api/ha_menu/menu")).text()
     assert "{{" not in text and "{%" not in text
+
+
+async def test_very_large_numbers_break_no_answer(hass: HomeAssistant, phone: Any, runtime: HaMenuRuntime) -> None:
+    """A whole number above 2**53 stays a float: the JSON writer takes no int above 64 bits (7.2 Errors)."""
+    from .conftest import save_menu
+
+    menu = dict(runtime.menu_store.menu)
+    menu["items"] = [
+        *menu["items"],
+        {"id": "big001", "type": "level", "name": "Big", "entity": "number.big"},
+        {"id": "big002", "type": "level", "name": "Over", "entity": "input_number.n", "level": {"max": 1e30}},
+        {"id": "big003", "type": "cover", "name": "Pos", "entity": "cover.big"},
+        {"id": "big004", "type": "cover", "name": "Nan", "entity": "cover.nan"},
+    ]
+    hass.states.async_set("number.big", "1e25", {"min": 0, "max": 1e30, "step": 1})
+    hass.states.async_set("input_number.n", "60", {"min": 0, "max": 100, "step": 10})
+    hass.states.async_set("cover.big", "open", {"current_position": 1e30})
+    hass.states.async_set("cover.nan", "open", {"current_position": float("nan")})
+    await save_menu(runtime, menu)
+    resp = await phone.get("/api/ha_menu/menu", headers=HEADERS)
+    assert resp.status == 200
+    recs = {r["id"]: r for r in (await resp.json())["items"]}
+    assert recs["big001"]["level"]["value"] == 1e25 and recs["big001"]["level"]["max"] == 1e30
+    assert recs["big002"]["level"]["max"] == 1e30 and recs["big002"]["level"]["value"] == 60
+    assert recs["big003"]["position"] is None and recs["big004"]["position"] is None
+    assert "error" not in recs["big003"] and "error" not in recs["big004"]
+    resp = await phone.get(f"/api/ha_menu/states?rev={runtime.menu_store.rev}", headers=HEADERS)
+    assert resp.status == 200

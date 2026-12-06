@@ -25,6 +25,7 @@ from .domains import (
     is_on,
     level_spec,
     select_options,
+    whole,
 )
 from .emoji import split_emoji
 from .schema import is_hidden, item_arev, walk
@@ -329,7 +330,7 @@ class Renderer:
             record["option"] = "" if state is None or state.state in UNAVAILABLE else state.state
         if itype == "cover":
             position = state.attributes.get("current_position") if state is not None else None
-            record["position"] = int(position) if isinstance(position, (int, float)) and not isinstance(position, bool) else None
+            record["position"] = whole(position)
         if count:
             record["count"] = True
         if ctx.errors:
