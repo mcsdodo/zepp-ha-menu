@@ -187,6 +187,41 @@ test('428 with no body: the confirm text of the row, else "<name>?"', async () =
   assert.equal(s.actions.view(CEIL).text, 'Ceiling?')
 })
 
+test('a confirm sends the on of the first tap, also when a read changed the row in between', async () => {
+  const s = setup()
+  // The row shows off. A background read sets on: true between the taps;
+  // the confirm row hides the pill (DESIGN.md 4.6, "Toggle service"; 8.4).
+  assert.equal(s.actions.tap(row(DOOR, { on: false }), 'touch'), 'armed')
+  s.timers.advance(CONFIRM_GAP_MS)
+  assert.equal(s.actions.tap(row(DOOR, { on: true }), 'touch'), 'sent')
+  assert.equal(s.sent[0].params.on, false)
+  assert.equal(s.sent[0].params.confirmed, true)
+  assert.equal(s.actions.view(DOOR).wantOn, true, 'the pill moves to on')
+  // Retry sends the same call: the same request_id and the same on.
+  s.sent[0].d.reject({ code: 'NETWORK' })
+  await flush()
+  assert.equal(s.actions.retry(DOOR), true)
+  assert.equal(s.sent[1].params.request_id, s.sent[0].params.request_id)
+  assert.equal(s.sent[1].params.on, false)
+  // HA turned it on: done, not unchanged.
+  s.sent[1].d.resolve({ ok: true, item: { on: true } })
+  await flush()
+  assert.equal(s.actions.view(DOOR).phase, 'done')
+})
+
+test('428: the confirmed tap sends the on of the first call, also when a read changed the row', async () => {
+  const s = setup()
+  assert.equal(s.actions.tap(row(CEIL, { on: false }), 'touch'), 'sent')
+  assert.equal(s.sent[0].params.on, false)
+  s.sent[0].d.reject({ code: 'CONFIRM', status: 428 })
+  await flush()
+  assert.equal(s.actions.view(CEIL).phase, 'confirm')
+  s.timers.advance(CONFIRM_GAP_MS)
+  assert.equal(s.actions.tap(row(CEIL, { on: true }), 'touch'), 'sent')
+  assert.equal(s.sent[1].params.on, false)
+  assert.equal(s.sent[1].params.confirmed, true)
+})
+
 test('429 BUSY: "still running", no hold, retry possible', async () => {
   const s = setup()
   s.actions.tap(row(CEIL), 'touch')

@@ -127,7 +127,7 @@ export function createRowActions(opts) {
   const timers = opts.timers
   let dead = false
   let seq = 0
-  let confirm = null // { id, at, timer, scrollY, text }
+  let confirm = null // { id, at, timer, scrollY, text, on }
   const calls = new Map() // id -> entry
   // The ids of the calls that were still sending at destroy().
   const orphans = new Set()
@@ -178,8 +178,16 @@ export function createRowActions(opts) {
     return true
   }
 
-  // Arms the confirm of a row. text: the confirm text to show.
-  function arm(row, now, text) {
+  // The on that a toggle row shows, or null.
+  function onOf(row) {
+    return row.toggle && typeof row.on === 'boolean' ? row.on : null
+  }
+
+  // Arms the confirm of a row. text: the confirm text to show. on: the on
+  // that the row showed at the first tap. The confirmed tap sends this on,
+  // also when a background read changed the row in between: the confirm row
+  // hides the pill (DESIGN.md 4.6, "Toggle service"; 8.4).
+  function arm(row, now, text, on) {
     clearEntry(row.id)
     if (confirm) cancelConfirm()
     const id = row.id
@@ -188,6 +196,7 @@ export function createRowActions(opts) {
       at: now,
       scrollY: scroll.y,
       text: text,
+      on: on === undefined ? onOf(row) : on,
       timer: timers.setTimeout(() => {
         if (dead || !confirm || confirm.id !== id) return
         confirm = null
@@ -214,7 +223,7 @@ export function createRowActions(opts) {
       // HA asks for a confirm that the row did not show (DESIGN.md 8.5).
       calls.delete(id)
       const text = typeof error.confirm === 'string' && error.confirm ? error.confirm : e.row.confirm || e.row.name + '?'
-      arm(e.row, timers.now(), text)
+      arm(e.row, timers.now(), text, e.wasOn)
       return
     }
     e.phase = PHASES.error
@@ -358,13 +367,15 @@ export function createRowActions(opts) {
     changed(id)
   }
 
-  // Sends the call of row. requestId: a new id, or the id of a retry.
-  function fire(row, confirmed, requestId) {
+  // Sends the call of row. requestId: a new id, or the id of a retry. on:
+  // the on to send (the on of the confirm, or of the call that a retry sends
+  // again); undefined: the on that the row shows now.
+  function fire(row, confirmed, requestId, on) {
     const id = row.id
     clearEntry(id)
     seq += 1
     const s = seq
-    const wasOn = row.toggle && typeof row.on === 'boolean' ? row.on : null
+    const wasOn = !row.toggle ? null : on === undefined ? onOf(row) : on
     const e = {
       phase: PHASES.sending,
       seq: s,
@@ -426,9 +437,11 @@ export function createRowActions(opts) {
     if (e && e.phase === PHASES.sending) return 'busy'
     if (e && e.waitState) return 'waiting'
     let confirmed = false
+    let on
     if (confirm && confirm.id === row.id) {
       if (now - confirm.at < CONFIRM_GAP_MS) return 'early'
       timers.clearTimeout(confirm.timer)
+      on = confirm.on
       confirm = null
       confirmed = true
     } else if (row.confirm) {
@@ -439,7 +452,7 @@ export function createRowActions(opts) {
       if (confirmed) changed(row.id)
       return 'pin'
     }
-    fire(row, confirmed)
+    fire(row, confirmed, undefined, on)
     return 'sent'
   }
 
@@ -450,7 +463,7 @@ export function createRowActions(opts) {
     const e = calls.get(id)
     // A hold of an earlier page has no row: nothing to send again.
     if (!e || !e.row || e.phase !== PHASES.error || !canRetry(e.error)) return false
-    fire(e.row, e.confirmed, e.requestId)
+    fire(e.row, e.confirmed, e.requestId, e.wasOn)
     return true
   }
 
