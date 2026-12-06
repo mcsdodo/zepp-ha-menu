@@ -1725,7 +1725,7 @@ Run: `cd ha-integration && ~/.cache/ha-integration/venv/bin/python -m pytest tes
 
 ### 15.3 Panel and watch tests
 
-- Panel: `node --test ha-integration/tests_js/` for `model.js`. The panel itself: by hand on the test HA, with and without `ha-menu-simple`, at desktop width and at 400 px width.
+- Panel: `node --test ha-integration/tests_js/*.test.mjs` for `model.js` (Node 24 does not take a folder name, 11.9). The panel itself: by hand on the test HA, with and without `ha-menu-simple`, at desktop width and at 400 px width.
 - Watch and Side Service: `npm test` in [ha-app/app/](../ha-app/app/) (the existing `node --test` suite). New tests: `ha-client` (headers, status mapping of 8.6, one address for `call`), `side-handler` (each method of 8.2, demo, `phone` block, glyph map), `settings-test` (both addresses, the 3 lines), `list-model` (the 8 types, records, `visible`; a new record without `visible` shows a row that was hidden; the group `count` rule and its update after a CALL answer of a child), `row-actions` (428, 429, `pending`, "unchanged" only when not `pending`, hold from `opts`, `request_id` kept for a retry), the demo switch and `NOT_SET_UP` with and without a cache (8.7, 8.10), the level screen with a `null` value and an off-grid `max`, the no-body mapping of 4.6, `card-model` and `card-action` (tiles from `card.tiles`, title, build check, retry), the background read rules of 8.4, `cache` v2, the i18n table complete in both languages. Mock HA answers come from the JSON examples of this file.
 - Simulator checks (builder 3): a list of 40 rows (6.7), and a menu of 200 items: the MENU time, the cache write and the memory (6.7). Each `app.target` (8.5). The `app.json` check of 8.11.
 
