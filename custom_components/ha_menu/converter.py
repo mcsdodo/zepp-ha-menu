@@ -45,12 +45,18 @@ def new_id(taken: set[str]) -> str:
             return value
 
 
+def _chips(menu: dict[str, Any]) -> list[Any]:
+    """The chips list, or [] for a value of another type (validate() reports it)."""
+    chips = menu.get("chips")
+    return chips if isinstance(chips, list) else []
+
+
 def menu_ids(menu: dict[str, Any] | None) -> set[str]:
     """All item and chip ids of a menu."""
     if not isinstance(menu, dict):
         return set()
     ids = {item["id"] for item, *_ in walk(menu.get("items") or []) if isinstance(item.get("id"), str)}
-    for chip in menu.get("chips") or []:
+    for chip in _chips(menu):
         if isinstance(chip, dict) and isinstance(chip.get("id"), str):
             ids.add(chip["id"])
     return ids
@@ -377,7 +383,7 @@ def _own_menu(data: dict[str, Any], taken: set[str], notes: list[Note]) -> dict[
         else:
             seen.add(value)
 
-    for i, chip in enumerate(menu.get("chips") or []):
+    for i, chip in enumerate(_chips(menu)):
         if isinstance(chip, dict):
             fix(chip, f"chips[{i}]")
     for item, path, _level, _parents in walk(menu.get("items") or []):

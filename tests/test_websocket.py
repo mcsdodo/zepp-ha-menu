@@ -259,6 +259,12 @@ async def test_import_and_export(ws: Any, runtime: HaMenuRuntime, example_menu: 
     msg = await call(ws, "ha_menu/import", data=bad, format="ha_menu")
     assert msg["error"]["code"] == "invalid"
     assert json.loads(msg["error"]["message"])[0]["path"] == "items[0].type"
+    # chips of another type: invalid with the list, not unknown_error (6.9).
+    for fmt in ("ha_menu", "auto"):
+        data = {"format": "ha_menu", "menu": {"version": 1, "items": [], "chips": 1}}
+        msg = await call(ws, "ha_menu/import", data=data, format=fmt)
+        assert msg["error"]["code"] == "invalid", msg
+        assert "chips" in [issue["path"] for issue in json.loads(msg["error"]["message"])]
 
 
 async def test_area_suggest(hass: HomeAssistant, ws: Any, runtime: HaMenuRuntime) -> None:
