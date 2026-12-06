@@ -17,9 +17,9 @@ HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows a Hom
 Basics:
 
 - **App name:** "HA Menu".
-- **App ID:** `1139344`, registered by the operator on the Zepp Open Platform.
+- **App ID:** `1139344`, registered by the maintainer on the Zepp Open Platform.
 - **Watch:** only the T-Rex 3 Pro 48mm. Milestone 3 limits [app.json](../app/app.json) to its 3 `deviceSource` values.
-- **Watch text language:** English and Slovak. The language of the watch decides; other languages get English. The operator's watch is Slovak, so the pictures show Slovak texts.
+- **Watch text language:** English and Slovak. The language of the watch decides; other languages get English. The pictures show the Slovak watch texts.
 - **App icon:** the Home Assistant logo (the `home-assistant` glyph of Material Design Icons), white on a circle of `#18bcf2`, the Home Assistant blue, as AmazHA has it. [tools/make_app_icon.py](../tools/make_app_icon.py) makes it.
 
 Platform facts: [platform.md](../platform.md).
@@ -30,15 +30,15 @@ Each feature that the operator sees has one row here.
 
 | Id | The operator wants to | Menu item | Described in | Status |
 |---|---|---|---|---|
-| UC1 | See if the garage door is open, closed or stopped | Garáž (`action`, a state table on the raw state) | "Menu file", screen "Home" | built |
-| UC2 | Stop the garage door while it moves | Garáž, tap: `cover.stop_cover` | "Menu file", screen "Result" | built |
-| UC3 | See if the car is locked, and lock or unlock it | Auto (`action`): `script.car_lock_toggle` with `lock_entity_id` | "Menu file", screen "Result" | built |
-| UC4 | Open the front door, with a confirm step, and see if the door is open or closed | Front door (`action`, state template of the entrance magnet `binary_sensor.front_door_contact`, `confirm`): `script.open_front_door` with `door_id: 1` | "Menu file", screen "Confirm" | built |
-| UC5 | Turn off the TV | TV (`action`): `script.tv_mode` with `mode: Off` | "Menu file", screen "Result" | built |
-| UC6 | See and switch the 5 lights in the kids' room | Kids room (`group` of `toggle`): `light.turn_on`, `light.turn_off` | "Menu file", screen "Group" | built |
+| UC1 | See if the garage door is open, closed or stopped | Garage (`cover`, the state of `cover.garage_door`) | "Menu file", screen "Home" | built |
+| UC2 | Stop the garage door while it moves | Garage, on the cover screen: `cover.stop_cover` | "Menu file", screen "Cover screen" | built |
+| UC3 | See if the front door is locked, and lock or unlock it | Front door (`toggle` on `lock.front_door`): `lock.lock`, `lock.unlock` | "Menu file", screen "Result" | built |
+| UC4 | Run a script with a confirm step | Goodnight (`action`, `confirm`): `script.goodnight` | "Menu file", screen "Confirm" | built |
+| UC5 | Turn a switch on or off with one tap | Coffee maker (`toggle` on `switch.coffee_maker`): `switch.turn_on`, `switch.turn_off` | "Menu file", screen "Result" | built |
+| UC6 | See and switch the lights and switches of a room | Kitchen (`group` of `toggle`): `turn_on`, `turn_off` of each entity | "Menu file", screen "Group" | built |
 | UC7 | Change the menu on the HA page, with pickers and a live preview, and import or export it as a file | the HA page "HA Menu" | "Menu file" | built |
 | UC8 | Use the app when the phone has no connection to HA: the cached states with their age, and a red strip with the reason | all: no call | "States and errors", screen "Offline" | built |
-| UC9 | See if the PC runs, and put it to sleep, with a confirm step | PC (`action`, `confirm`): `button.press` on `button.pc_sleep` | "Menu file", screen "Confirm" | built |
+| UC9 | Unlock the front door, with a confirm step | Front door (`toggle`, `confirm` "Unlock?" only while it is locked): `lock.unlock` on `lock.front_door` | "Menu file", screen "Confirm" | built |
 | UC10 | See the result of a tap in its row: "hotovo", or the error | all | "States and errors", screens "Result", "Error in a row" | built |
 | UC11 | Know each row by its icon | all | "Row icons", screen "Row icons" | built |
 | UC12 | Act on an item from the card list of the watch | the 3 card tiles | "Shortcut card", screens "Shortcut card", "Card action, confirm", "Card action, result" | built |
@@ -74,7 +74,7 @@ Each feature that the operator sees has one row here.
 
 - UC14: UP, DOWN, SELECT and SELECT held, on the home screen and the group screen, with the menu from the integration.
 - UC15: the first start with no cache, with the menu from the integration.
-- UC39: open HA Menu once, so the app reads the menu with "SELECT on the card". First, after the HA Menu card was in view: SELECT on the card above it and on the card below it does their own action, and SELECT on the watch face does its normal action; none of them opens the Garáž screen. Then move the focus to the HA Menu card and press SELECT: the Garáž action screen opens with "Ťukni ešte 1x". The 2nd press, 0.6 s or more later, sends the Garáž tap (`cover.stop_cover`: it stops the door while it moves). Press SELECT 1 time only: after 3 s the screen goes back to the card with no call.
+- UC39: open HA Menu once, so the app reads the menu with "SELECT on the card". First, after the HA Menu card was in view: SELECT on the card above it and on the card below it does their own action, and SELECT on the watch face does its normal action; none of them opens a screen of HA Menu. Set an `action` item with no confirm as "SELECT on the card". Then move the focus to the HA Menu card and press SELECT: the action screen of that item opens with "Ťukni ešte 1x". The 2nd press, 0.6 s or more later, sends its tap. Press SELECT 1 time only: after 3 s the screen goes back to the card with no call.
 - "Keys and gestures", the shortcut button: is HA Menu in Settings > Preferences > Shortcut Buttons? (open question 2)
 - UC1, UC3, UC4 and UC9: the state lines show no emoji and no empty box. The state texts come from the state table or a plain template ("Menu file").
 - UC2 to UC6 and UC9: the time from a tap to "hotovo" in the row. On the card, the same check for the 3 tiles.
@@ -83,7 +83,7 @@ Each feature that the operator sees has one row here.
 
 The integration keeps the menu in HA (`.storage/ha_menu.menu`). The operator edits it on the HA page "HA Menu": a list of the items, an editor with pickers and a live preview of each template, and a preview of the watch. The HA page exports the menu as the file `ha-menu.json` and imports it again. The watch and the phone never parse a menu file.
 
-**No import of other formats.** The HA page imports only its own file `ha-menu.json`. It does not import a GarminHomeAssistant `menu.json`. The operator's menu is in the integration. The Garmin watch is not a goal: the app does not use `menu.json` or the public address `/local/garmin/menu.json`.
+**No import of other formats.** The HA page imports only its own file `ha-menu.json`. It does not import a GarminHomeAssistant `menu.json`. The menu is in the integration. The Garmin watch is not a goal: the app does not use `menu.json` or the public address `/local/garmin/menu.json`.
 
 Item types:
 
@@ -117,7 +117,7 @@ Each row has an icon from Material Design Icons (MDI), the icon set of HA. The w
 4. **The type.** The icon of the item type, for example `action` gives `play`, `group` gives `folder-home`.
 
 - A group with no icon of its own and no entity uses the icon of its first child whose icon is not a type icon.
-- The app and the integration have no house rules: an item gets the icon from the HA page, else the `icon` attribute of its entity, else the default of its type. The operator's items have their icons set on the HA page (`car` for Auto, `door`, `television`, `desktop-tower`, `lightbulb`), and Garáž takes the `icon` attribute of its entity (`garage`).
+- The app and the integration have no house rules: an item gets the icon from the HA page, else the `icon` attribute of its entity, else the default of its type. For example, the item Goodnight has the icon `bed` set on the HA page, and the item Garage takes the `icon` attribute of its entity (`garage`).
 - **The font.** MDI 7.4.47 (Apache-2.0), only the icons with the MDI tag "Home Automation" (659 icons), and `car` and `circle-small`: 661 icons, 97 KiB. [tools/make_icon_font.py](../tools/make_icon_font.py) makes it from the MDI packages, with `--pua`. An icon outside the font needs a new build. The HA page offers only the names of the font.
 - **Code points U+E000 and up, not the MDI code points.** MDI puts its icons at U+F0001 and up. Why: on the watch, the system emoji font has its own glyphs there, and it wins over the font of the app. At the MDI code points the garage showed as a handshake emoji and the car as a wine glass (seen on the watch). So the font tool moves the glyphs to U+E000 and up, with a format 4 table. The watch draws them right (seen on the watch).
 - **The look.** A 60 px grey circle with a 34 px MDI glyph. Colors: grey, green (ok), red (bad), the accent (on), black on a confirm row.
@@ -125,7 +125,7 @@ Each row has an icon from Material Design Icons (MDI), the icon set of HA. The w
 
 ### Home chips
 
-Up to 3 chips on the home screen, above the list. Each chip is an icon and a short text in its color, from templates on the HA page, for example the count of the lights that are on. The watch shows up to 12 characters of a chip text. A chip has no tap. A chip whose template fails is not drawn. The operator's menu has no chips. The watch draws the chips in order and stops at the first chip that does not fit whole on the line. The HA page shows the same cut in its preview, with a warning.
+Up to 3 chips on the home screen, above the list. Each chip is an icon and a short text in its color, from templates on the HA page, for example the count of the lights that are on. The watch shows up to 12 characters of a chip text. A chip has no tap. A chip whose template fails is not drawn. The watch draws the chips in order and stops at the first chip that does not fit whole on the line. The HA page shows the same cut in its preview, with a warning.
 
 ## Item screens
 
@@ -139,7 +139,7 @@ Up to 3 chips on the home screen, above the list. Each chip is an icon and a sho
 
 ## Screens
 
-The watch screen is round, 480 x 480 px. The pictures use the items of the operator's menu, and sample states. Screens of new item types use sample items. Watch text is Slovak.
+The watch screen is round, 480 x 480 px. The pictures use the items of the sample home of the demo, and sample states. Watch text is Slovak.
 
 - **Row size.** A row is 94 px high and 400 px wide, and a new row starts each 106 px. About 3 rows show at a time. Rows, icons, texts, pills, checks and the countdown ring are 1.2 times the size of the first design. The row is 400 px wide, not 1.2 times: the round screen has no room for a wider row.
 
@@ -149,14 +149,14 @@ The watch screen is round, 480 x 480 px. The pictures use the items of the opera
 
 A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a fast way into one item, with the last known state. The card of HA Menu shows on the T-Rex 3 Pro, and its taps work (seen on the watch).
 
-- **Content.** 4 tiles: the 3 item tiles that the operator picks on the HA page (from all levels of the menu), and a 4th tile "Ďalšie" (more), with "HA Menu" in its top line, that opens the home screen of the app. With no tiles picked: the first 3 items of the menu. The operator's tiles are Garáž, Auto and Front door. An item with no state shows only its icon and its name. A group shows "2 z 5". A tile whose row is not shown now is grey, and its tap opens the app on the item.
-- **Title.** The card title comes from a template on the HA page, for example "Garáž zatvorená". An empty title, or a template that fails, shows "HA Menu".
+- **Content.** 4 tiles: the 3 item tiles that the operator picks on the HA page (from all levels of the menu), and a 4th tile "Ďalšie" (more), with "HA Menu" in its top line, that opens the home screen of the app. With no tiles picked: the first 3 items of the menu. The tiles of the sample home are Garage, Front door and Goodnight. An item with no state shows only its icon and its name. A group shows "2 z 5". A tile whose row is not shown now is grey, and its tap opens the app on the item.
+- **Title.** The card title comes from a template on the HA page, for example "Garage closed". An empty title, or a template that fails, shows "HA Menu".
 - **Data.** The card draws only from the `localStorage` cache of the app. The card itself sends no message to the phone: the action screen sends the call ("Tap"). The Zepp docs say that cards "cannot display some real-time data through Bluetooth connection". AmazHA says that its card switches a light "without opening the app". Not verified on this watch.
 - **Age.** The age of the states is always in the title line. The title is as old as the states. At 10 min or more, the states are grey.
 - **Restart.** The cache holds the build of the app that wrote it. If it is not the build of the card, the title line shows "Reštartuj hodinky" in red.
 - **Demo.** In demo mode the title line shows "Demo".
 - **Tap.** A tap on a tile does the action of the item. The card cannot use Bluetooth, so the tap opens the action screen of the app (screens "Card action, confirm" and "Card action, result"). The action screen sends `CALL` with the item `id` and its `arev` from the cache, shows the result, and goes back to the card. ZeppOS-zhue does its card tap the same way (a "quick-toggle" page).
-  - **Taps.** From the card, an `action` or `toggle` item needs one tap more than in the app: 2 taps with no confirm (Garáž, Auto, TV, a toggle), 3 taps with a confirm (Front door, PC). So a single tap on a tile never sends a call. In the app: 1 tap, 2 with a confirm.
+  - **Taps.** From the card, an `action` or `toggle` item needs one tap more than in the app: 2 taps with no confirm (Coffee maker, a toggle), 3 taps with a confirm (Goodnight). So a single tap on a tile never sends a call. In the app: 1 tap, 2 with a confirm.
   - **How.** The tile tap is tap 1. The action screen opens in the confirm state, "Ťukni ešte 1x" (no confirm) or "Ťukni ešte 2x" (confirm), with the `confirm` text or the item name, and a ring that counts down 3 s. Each tap on the screen (or SELECT) counts down by one and starts the 3 s again. The last tap sends the call. Each tap counts only 0.6 s or more after the tap before. At the end of the 3 s, the screen goes back to the card with no call. If HA asks for a confirm that the card did not show, the screen goes into the confirm state and needs one more tap.
   - **Other types.** A `group` tile opens the group screen. A `cover`, `level`, `select` or `app` tile, and an `info` tile with history, open the screen of the item. A tile of an item with a PIN opens the PIN pad. An `info` tile with no history opens the app on the item.
   - **Tile "Ďalšie" and title:** one tap opens the home screen. It sends no call, so it needs no second tap.
@@ -164,7 +164,6 @@ A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a f
     - "Open the app" (the default, an empty `card.select`): SELECT opens the home screen, the same as a tap on the title.
     - An item (any item of the menu, from all levels, not hidden): SELECT does the same as a tap on the tile of that item, and the press is tap 1. So an `action` or `toggle` needs 2 presses with no confirm, 3 with a confirm. The next presses are SELECT presses or taps on the action screen ("How"), each 0.6 s or more after the one before, in the 3 s of the ring. A PIN item opens the PIN pad, and the other types open their screen ("Other types"). The item does not have to be a tile.
     - An item that is not in the cache opens the home screen.
-    - The operator's SELECT item is Garáž: 2 presses, because Garáž has no confirm.
   - **Result.** "posielam..." with a spinner, then a check and "hotovo" with the new state for 1.5 s, then back to the card. An error shows a red x and the text of "States and errors" for 3 s, then back to the card. BACK goes back at once. The answer goes into the cache, so the tile shows the new state.
   - **Retry.** After "Bez odpovede", "HA nedostupný", "Telefón nedostupný" or "ešte beží", the screen shows the button "Skúsiť znova" for 5 s. It sends the call again with the same request id. If HA already did the first call, HA does not do it again and answers with its result.
 - **Size.** The docs allow a height of 20% to 60% of the screen (96 to 288 px). The card uses 264 px.
@@ -280,7 +279,7 @@ The texts of the Settings App follow the language of the phone. The table shows 
 | 4 | The new watch screens: home chips, cover screen, level screen, select list, PIN pad, history screen, app rows, "Not set up", the demo line. | built |
 | 5 | The card: tiles and title from HA, Retry, the build check, the demo line. | built |
 | 6 | All of steps 2 to 5 in the simulator, against the test HA. | planned |
-| 7 | With a yes from the operator: the integration on the live HA, the operator's menu in the integration, the token of the user "Watch" in the Zepp app, then the app on the watch. | built |
+| 7 | The integration on a real HA, a menu in the integration, the token of the user "Watch" in the Zepp app, then the app on the watch. | built |
 
 ## Not in scope
 
@@ -291,5 +290,5 @@ The texts of the Settings App follow the language of the phone. The table shows 
 
 ## Open questions
 
-1. **Away from home.** `homeassistant.example.com` resolves only on the LAN. Is the app for home use only, or do we add a public name (Cloudflare Tunnel) or a phone VPN? Test: a Side Service fetch to the HA address on mobile data, and on the home Wi-Fi. Expected: it works only on the home Wi-Fi.
+1. **Away from home.** An HA address that resolves only on the home LAN works only there. Is the app for home use only, or do we add a public name (Cloudflare Tunnel) or a phone VPN? Test: a Side Service fetch to the HA address on mobile data, and on the home Wi-Fi. Expected: it works only on the home Wi-Fi.
 2. **Shortcut button.** Does the watch list a third-party app in Shortcut Buttons? Test: on the watch, open Settings > Preferences > Shortcut Buttons, and look for HA Menu in the list.

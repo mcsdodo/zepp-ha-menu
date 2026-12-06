@@ -83,8 +83,8 @@ input,select,textarea,button{font:inherit}
 
 <section aria-label="Item editor" style="flex: 2 1 420px; min-width: 0; background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 20px 24px; display: flex; flex-direction: column; gap: 20px">
 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
-<span style="width: 44px; height: 44px; border-radius: 22px; background: #13301f; color: #3ddc84; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16l1.5-5h11L19 16M4 16h16v3H4zM7 19v2M17 19v2"></path></svg></span>
-<h2 style="margin: 0; font-size: 20px; font-weight: 500">Auto</h2>
+<span style="width: 44px; height: 44px; border-radius: 22px; background: #13301f; color: #3ddc84; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V3h12v18M4 21h16M14 12h.01"></path></svg></span>
+<h2 style="margin: 0; font-size: 20px; font-weight: 500">Front door</h2>
 <div role="radiogroup" aria-label="Item type" style="margin-left: auto; display: flex; border: 1px solid #3a3f48; border-radius: 18px; overflow: hidden; flex-wrap: wrap">
 <sc-for list="{{types}}" as="ty" hint-placeholder-count="6">
 <button role="radio" aria-checked="{{ty.on}}" style="height: 34px; padding: 0 12px; border: 0; background: {{ty.bg}}; color: {{ty.color}}; font-weight: 500">{{ty.label}}</button>
@@ -93,14 +93,14 @@ input,select,textarea,button{font:inherit}
 </div>
 
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
-<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Name on the watch (4 of 32)
-<input value="Auto" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Name on the watch (10 of 32)
+<input value="Front door" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
 </label>
 <label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Icon (names in the watch font)
-<input value="mdi:car" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
+<input value="mdi:door" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
 </label>
 <label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px; grid-column: 1 / -1">Entity for the state
-<input value="lock.car_lock  (Auto zámok, Garáž)" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
+<input value="lock.front_door  (Front door lock)" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
 </label>
 </div>
 
@@ -130,10 +130,10 @@ input,select,textarea,button{font:inherit}
 <h3 style="margin: 0; font-size: 15px; font-weight: 500">Tap</h3>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
 <label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Action
-<input value="script.car_lock_toggle" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
+<input value="script.front_door_toggle" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px">
 </label>
 <label style="display: flex; flex-direction: column; gap: 6px; color: #9aa0a6; font-size: 13px">Data (values take templates)
-<input value="lock_entity_id: lock.car_lock" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px; font-family: 'Roboto Mono', monospace">
+<input value="lock_entity_id: lock.front_door" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px; font-family: 'Roboto Mono', monospace">
 </label>
 </div>
 </div>
@@ -195,8 +195,8 @@ class Component extends DCLogic {
       garage: 'M3 21V9l9-6 9 6v12M7 21v-8h10v8M7 16h10',
       car: 'M5 16l1.5-5h11L19 16M4 16h16v3H4zM7 19v2M17 19v2',
       door: 'M6 21V3h12v18M4 21h16M14 12h.01',
-      tv: 'M3 6h18v11H3zM8 21h8M12 17v4',
-      pc: 'M7 3h10v18H7zM10 7h4M10 11h4',
+      night: 'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',
+      fan: 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 10c0-4 1-7 4-7 2 0 2 3 0 5M14 12c4 0 7 1 7 4 0 2-3 2-5 0M12 14c0 4-1 7-4 7-2 0-2-3 0-5M10 12c-4 0-7-1-7-4 0-2 3-2 5 0',
       bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.5 1 2.5h6c0-1 .4-1.9 1-2.5A6 6 0 0 0 12 3z',
       thermo: 'M10 13V5a2 2 0 1 1 4 0v8a4 4 0 1 1-4 0z',
       shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
@@ -214,13 +214,13 @@ class Component extends DCLogic {
     const tabs = [['Menu', 'Main.dc.html'], ['Shortcut card', 'Card.dc.html'], ['Watches', 'Watches.dc.html'], ['Settings', 'Settings.dc.html']]
       .map(([label, href], i) => ({ label, href, on: i === 0 ? 'true' : 'false', bg: i === 0 ? '#0b3a52' : 'transparent', color: i === 0 ? '#4fc3f7' : '#c4c7cc' }));
     const items = [
-      { name: 'Garáž', sub: 'zatvorená', tone: ok, d: P.garage, kind: 'Cover', card: true },
-      { name: 'Auto', sub: 'zamknuté', tone: ok, d: P.car, kind: 'Action', card: true, sel: true },
-      { name: 'Front door', sub: 'zatvorené, confirm', tone: mute, d: P.door, kind: 'Action', card: true },
-      { name: 'PC', sub: 'beží, confirm', tone: mute, d: P.pc, kind: 'Action' },
-      { name: 'TV', sub: 'tap to turn off', tone: mute, d: P.tv, kind: 'Action' },
-      { name: 'Kids room', sub: '2 of 5 on', tone: on, d: P.bulb, kind: 'Group' },
-      { name: 'Kúrenie', sub: 'hidden until winter', tone: mute, d: P.thermo, kind: 'Toggle', hidden: true }
+      { name: 'Garage', sub: 'closed', tone: ok, d: P.garage, kind: 'Cover', card: true },
+      { name: 'Front door', sub: 'locked, confirm', tone: ok, d: P.door, kind: 'Action', card: true, sel: true },
+      { name: 'Goodnight', sub: 'confirm', tone: mute, d: P.night, kind: 'Action', card: true },
+      { name: 'Outside', sub: '15.6 °C', tone: mute, d: P.thermo, kind: 'Info' },
+      { name: 'Disarm alarm', sub: 'PIN', tone: ok, d: P.shield, kind: 'Action' },
+      { name: 'Kitchen', sub: '1 of 2 on', tone: on, d: P.bulb, kind: 'Group' },
+      { name: 'Fan speed', sub: 'hidden from the watch', tone: mute, d: P.fan, kind: 'Select', hidden: true }
     ].map((it) => Object.assign({}, it, {
       bg: it.sel ? '#0b2a3a' : 'transparent',
       border: it.sel ? '#03a9f4' : 'transparent',
@@ -243,11 +243,11 @@ class Component extends DCLogic {
     const safety = ['None', 'Confirm with 2 taps', 'Confirm only when...', 'PIN (later)'].map((label, i) => ({
       label, on: i === 2 ? 'true' : 'false', bg: i === 2 ? '#0b3a52' : 'transparent', color: i === 2 ? '#4fc3f7' : (i === 3 ? '#6b717b' : '#c4c7cc'), border: i === 2 ? '#03a9f4' : '#3a3f48'
     }));
-    const confirmTpl = "{{ is_state('lock.car_lock', 'locked') }}";
+    const confirmTpl = "{{ is_state('lock.front_door', 'locked') }}";
     const watch = [
-      { name: 'Garáž', sub: 'zatvorená', tone: ok, d: P.garage, ring: 'transparent' },
-      { name: 'Auto', sub: 'zamknuté', tone: ok, d: P.car, ring: on },
-      { name: 'Front door', sub: 'zatvorené', tone: mute, d: P.door, ring: 'transparent' }
+      { name: 'Garage', sub: 'zatvorené', tone: ok, d: P.garage, ring: 'transparent' },
+      { name: 'Front door', sub: 'zamknuté', tone: ok, d: P.door, ring: on },
+      { name: 'Goodnight', sub: 'ťukni 2x', tone: mute, d: P.night, ring: 'transparent' }
     ];
     return { nav, tabs, items, chips, types, smap, safety, confirmTpl, watch };
   }

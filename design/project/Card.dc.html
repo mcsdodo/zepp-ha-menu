@@ -65,7 +65,7 @@ input,select,button{font:inherit}
 
 <div style="background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
 <h2 style="margin: 0; font-size: 16px; font-weight: 500">SELECT on the card</h2>
-<select aria-label="SELECT on the card" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px"><option>Garáž</option><option>Open the app</option></select>
+<select aria-label="SELECT on the card" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px"><option>Goodnight</option><option>Open the app</option></select>
 <span style="color: #9aa0a6; font-size: 13px; line-height: 1.5">SELECT acts as a tap on the tile of the item: 2 presses, 3 with a confirm. The item does not have to be a tile. Default: "Open the app".</span>
 </div>
 
@@ -83,24 +83,24 @@ class Component extends DCLogic {
   renderVals() {
     const P = {
       garage: 'M3 21V9l9-6 9 6v12M7 21v-8h10v8M7 16h10',
-      car: 'M5 16l1.5-5h11L19 16M4 16h16v3H4zM7 19v2M17 19v2',
+      night: 'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',
       door: 'M6 21V3h12v18M4 21h16M14 12h.01',
       home: 'M3 11l9-8 9 8M5 10v10h14V10'
     };
     const tiles = [
-      { name: 'Garáž', sub: 'zatvorená', tone: '#3ddc84', d: P.garage, bg: '#24272b', dash: 'transparent' },
-      { name: 'Auto', sub: 'odomknuté', tone: '#ff5a52', d: P.car, bg: '#3d1a18', dash: 'transparent' },
-      { name: 'Front door', sub: 'zatvorené', tone: '#9aa0a6', d: P.door, bg: '#24272b', dash: '#03a9f4' },
+      { name: 'Garage', sub: 'zatvorené', tone: '#3ddc84', d: P.garage, bg: '#24272b', dash: 'transparent' },
+      { name: 'Front door', sub: 'odomknuté', tone: '#ff5a52', d: P.door, bg: '#3d1a18', dash: 'transparent' },
+      { name: 'Goodnight', sub: '', tone: '#9aa0a6', d: P.night, bg: '#24272b', dash: '#03a9f4' },
       { name: 'Ďalšie', sub: 'HA Menu', tone: '#d6d9dc', d: P.home, bg: '#24272b', dash: 'transparent' }
     ];
     const slots = [
-      { label: 'Tile 1', value: 'Garáž', color: '#e3e5e8' },
-      { label: 'Tile 2', value: 'Auto', color: '#e3e5e8' },
-      { label: 'Tile 3', value: 'Front door', color: '#e3e5e8' },
+      { label: 'Tile 1', value: 'Garage', color: '#e3e5e8' },
+      { label: 'Tile 2', value: 'Front door', color: '#e3e5e8' },
+      { label: 'Tile 3', value: 'Goodnight', color: '#e3e5e8' },
       { label: 'Tile 4', value: 'Ďalšie: opens the app (fixed)', color: '#9aa0a6' }
     ];
-    const titleTpl = "Vonku {{ states('sensor.outside_temperature') | round(0) }} °C";
-    return { tiles, slots, titleTpl, title: 'Vonku -4 °C' };
+    const titleTpl = "Outside {{ states('sensor.outside_temperature') | round(0) }} °C";
+    return { tiles, slots, titleTpl, title: 'Outside 16 °C' };
   }
 }
 </script>
