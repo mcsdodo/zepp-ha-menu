@@ -49,6 +49,10 @@ class ConflictError(Exception):
     """base_rev is not the current rev (ha_menu/menu/save gives `conflict`)."""
 
 
+class StoreClosedError(Exception):
+    """The entry was unloaded while the save waited (ha_menu/menu/save gives `not_found`)."""
+
+
 class MenuStore:
     """The stored menu: {"menu", "rev", "saved_at", "saved_by"} (DESIGN.md 6.1)."""
 
@@ -60,6 +64,8 @@ class MenuStore:
         self.saved_at: int | None = None
         self.saved_by: str | None = None
         self.load_errors: list[Issue] = []
+        # True after the unload: a save that was in flight writes nothing.
+        self.closed = False
         # One save at a time: the write yields to the executor, and a second
         # save with the same base_rev must then get ConflictError.
         self._save_lock = asyncio.Lock()
@@ -97,9 +103,12 @@ class MenuStore:
         """Save a menu that validate() accepted. Return the new rev.
 
         The caller (ha_menu/menu/save, step 2) validates first. Raises
-        ConflictError when base_rev is not the current rev.
+        ConflictError when base_rev is not the current rev, StoreClosedError
+        after the unload.
         """
         async with self._save_lock:
+            if self.closed:
+                raise StoreClosedError
             if base_rev != self.rev:
                 raise ConflictError(self.rev)
             menu = copy.deepcopy(menu)
@@ -124,6 +133,8 @@ class SecretsStore:
     def __init__(self, hass: HomeAssistant) -> None:
         self.store = make_store(hass, STORE_SECRETS, private=True)
         self.data: dict[str, Any] = {"pins": {}, "locks": {}}
+        # True after the unload: a call that was in flight writes nothing.
+        self.closed = False
 
     async def async_load(self) -> None:
         data = await self.store.async_load()
@@ -131,7 +142,9 @@ class SecretsStore:
             self.data = {"pins": dict(data.get("pins") or {}), "locks": dict(data.get("locks") or {})}
 
     async def async_save(self) -> None:
-        """Save at once: a restart must keep the lockout."""
+        """Save at once: a restart must keep the lockout. Nothing after the unload."""
+        if self.closed:
+            return
         await self.store.async_save(self.data)
 
 

@@ -52,8 +52,16 @@ class HaMenuRuntime:
         self.ready = True
 
     async def async_unload(self) -> None:
-        """Write the Watches records now: a reload must not lose them."""
-        await self.watches.async_flush()
+        """Close the stores and write the Watches records now.
+
+        A call or a save that is in flight keeps this runtime. After the unload
+        it must not write: a removal (DESIGN.md 9.4) removed the files, and
+        after a reload the files belong to the new runtime. The flags are set
+        before the first await.
+        """
+        self.menu_store.closed = True
+        self.secrets.closed = True
+        await self.watches.async_close()
 
     def snapshot(self) -> Snapshot:
         """The phone records of the saved menu, from the 2 s cache."""

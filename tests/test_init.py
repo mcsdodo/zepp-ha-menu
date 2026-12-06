@@ -294,3 +294,35 @@ async def test_remove_entry_goes_on_after_a_store_error(
     assert "ha_menu.secrets" not in hass_storage and "ha_menu.watches" not in hass_storage
     assert "ha_menu.menu" in hass_storage
     assert "cannot remove the store ha_menu.menu" in caplog.text
+
+
+async def test_remove_entry_with_a_save_in_flight(
+    hass: HomeAssistant, entry: MockConfigEntry, hass_ws_client: Any, hass_storage: dict[str, Any]
+) -> None:
+    """A menu save that waits on the template time check writes no store after the removal."""
+    import asyncio
+
+    from custom_components.ha_menu import runtime as runtime_module
+
+    runtime = get_runtime(hass)
+    gate = asyncio.Event()
+    validate = runtime_module.async_validate
+
+    async def slow_validate(*args: Any, **kwargs: Any) -> Any:
+        await gate.wait()
+        return await validate(*args, **kwargs)
+
+    ws = await hass_ws_client(hass)
+    with patch.object(runtime_module, "async_validate", slow_validate):
+        await ws.send_json_auto_id(
+            {"type": "ha_menu/menu/save", "menu": runtime.menu_store.menu, "base_rev": runtime.menu_store.rev}
+        )
+        await asyncio.sleep(0.05)
+        assert await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done()
+        assert "ha_menu.menu" not in hass_storage
+        gate.set()
+        msg = await ws.receive_json()
+    assert msg["success"] is False and msg["error"]["message"] == "not_installed"
+    await hass.async_block_till_done()
+    assert "ha_menu.menu" not in hass_storage

@@ -46,7 +46,7 @@ from .domains import COVER_DOMAINS, LEVEL_DOMAINS, SELECT_DOMAINS, SYSTEM_APPS, 
 from .render import Renderer, card_tiles
 from .runtime import HaMenuRuntime, get_runtime
 from .schema import find_item, menu_rev, validate, walk
-from .store import ConflictError
+from .store import ConflictError, StoreClosedError
 
 ERR_INVALID = "invalid"
 ERR_CONFLICT = "conflict"
@@ -174,6 +174,9 @@ async def ws_menu_save(hass: HomeAssistant, connection: ActiveConnection, msg: M
         result = await runtime.async_save_menu(msg["menu"], msg["base_rev"], connection.user.id)
     except ConflictError:
         connection.send_error(msg["id"], ERR_CONFLICT, "The menu was saved in another window")
+        return
+    except StoreClosedError:
+        connection.send_error(msg["id"], ERR_NOT_FOUND, "not_installed")
         return
     connection.send_result(msg["id"], result)
 

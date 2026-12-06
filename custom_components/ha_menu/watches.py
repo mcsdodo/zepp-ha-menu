@@ -84,6 +84,8 @@ class Watches:
         self.store = store
         self.records: dict[str, dict[str, Any]] = {}
         self._last_event: dict[str, float] = {}
+        # True after the unload: a request that was in flight records nothing.
+        self.closed = False
 
     async def async_load(self) -> None:
         self.records = await self.store.async_load()
@@ -93,6 +95,8 @@ class Watches:
         return {"watches": self.records}
 
     def _save(self) -> None:
+        if self.closed:
+            return
         self.store.store.async_delay_save(self._data, WATCHES_SAVE_DELAY_S)
 
     def _prune(self) -> None:
@@ -117,6 +121,8 @@ class Watches:
     ) -> str:
         """Update the record of one request. Return its key."""
         key = f"{user_id}:{headers.watch}"
+        if self.closed:
+            return key
         now = int(clock.wall())
         record = self.records.get(key)
         if record is None:
@@ -152,8 +158,9 @@ class Watches:
             async_dispatcher_send(self.hass, SIGNAL_WATCH, key)
         return key
 
-    async def async_flush(self) -> None:
-        """Write the records now (unload)."""
+    async def async_close(self) -> None:
+        """Unload: stop the records, then write them now (a reload keeps them)."""
+        self.closed = True
         await self.store.store.async_save(self._data())
 
     @callback

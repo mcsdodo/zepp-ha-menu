@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 import logging
+from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -13,7 +14,8 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant.common import MockConfigEntry, MockUser, async_capture_events
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry, MockUser, async_capture_events, async_fire_time_changed
 
 from custom_components.ha_menu.const import EVENT_ACTION
 from custom_components.ha_menu.runtime import HaMenuRuntime
@@ -644,3 +646,38 @@ async def test_426_on_call(phone: Any, calls: HaMenuRuntime) -> None:
     resp = await phone.post("/api/ha_menu/call", json=body("bed001"), headers={"X-HA-Menu-Api": "0"})
     assert resp.status == 426
     assert await resp.json() == {"message": "Update the HA Menu app", "code": "app_too_old", "api": 1, "api_min": 1}
+
+
+# ---------------------------------------------------------------- removal (DESIGN.md 9.4)
+
+
+async def test_remove_entry_with_a_call_in_flight(
+    hass: HomeAssistant,
+    phone: Any,
+    calls: HaMenuRuntime,
+    services: ServiceLog,
+    entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+) -> None:
+    """A call that ends after the removal writes no store again (9.4 step 3).
+
+    The old runtime records the watch (a delayed write) and, with a fail count,
+    a good code saves ha_menu.secrets at once.
+    """
+    calls.pins._locks["pcd001"] = {"fails": 1, "locked_until": None}
+    await calls.secrets.async_save()
+    services.gate = asyncio.Event()
+    task = asyncio.ensure_future(post(phone, body("pcd001", pin="1234", budget_ms=6000)))
+    await asyncio.sleep(0.1)
+    assert len(services.calls) == 1
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    stores = ("ha_menu.menu", "ha_menu.secrets", "ha_menu.watches")
+    assert not [key for key in stores if key in hass_storage]
+    services.gate.set()
+    await task
+    await hass.async_block_till_done()
+    assert not [key for key in stores if key in hass_storage]
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=120))
+    await hass.async_block_till_done()
+    assert not [key for key in stores if key in hass_storage]

@@ -1383,7 +1383,7 @@ Notes:
 
 1. The user of `entry.data["watch_user_id"]`, if HA still has it: remove each refresh token with `token_type == TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN` and `client_name == "HA Menu"` (`hass.auth.async_remove_refresh_token`). The phone then gets 401. Other tokens of that user stay.
 2. The user stays. Reason: the admin can have given it other uses, and `created_user` is not stored. The README tells the admin to delete it in HA, Settings, People, Users.
-3. Remove the 3 stores (6.1) with `Store.async_remove()`: `ha_menu.menu`, `ha_menu.secrets`, `ha_menu.watches`. This also stops a delayed write. An error on one store goes to the log, and the other stores are still removed. A new entry starts with an empty menu. The README tells the admin to export the menu first.
+3. Remove the 3 stores (6.1) with `Store.async_remove()`: `ha_menu.menu`, `ha_menu.secrets`, `ha_menu.watches`. This also stops a delayed write. The unload before it closes the 3 stores of the old runtime, before its first `await`. A call or a save that is still in flight keeps the old runtime, but it writes no store after that: no Watches record, no fail count, no menu (`ha_menu/menu/save` then gives `not_found` `not_installed`). This also protects the files of a new runtime after a reload. An error on one store goes to the log, and the other stores are still removed. A new entry starts with an empty menu. The README tells the admin to export the menu first.
 
 ---
 
