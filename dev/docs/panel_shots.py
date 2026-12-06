@@ -18,6 +18,11 @@ What it does:
 
 The test HA needs an owner: "Make a watch token" refuses to run on an HA with
 no owner (DESIGN.md 9.3). The admin user of dev/setup.sh is not the owner.
+To make it the owner: dev/hass.sh stop, set "is_owner": true of the user
+"admin" in $HA_MENU_DEV/hass-config/.storage/auth, dev/hass.sh start.
+
+A run replaces the saved menu of that test HA with menu_docs.json, and makes a
+new HA Menu token for its user "Watch" (the old token of that test HA stops).
 
 No shot of the options form: the panel registers with config_panel_domain, so
 the cog of the HA Menu entry opens the panel, and the Settings tab of the

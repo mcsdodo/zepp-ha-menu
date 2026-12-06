@@ -27,7 +27,7 @@ For an update by hand, delete the old folder first, so that no removed file stay
 
 1. In HA, open Settings, Devices and services, Add integration.
 2. Search for "HA Menu" and select it.
-3. HA asks "Do you want to set up HA Menu?". Select OK.
+3. If HA asks "Do you want to set up HA Menu?", select OK.
 4. The dialog "HA Menu" shows the text "Add HA Menu. Then open HA Menu in the sidebar.". Select Submit.
 
 ![The HA dialog "HA Menu" with the text "Add HA Menu. Then open HA Menu in the sidebar." and the button Submit.](./images/ha-add-integration.png)
