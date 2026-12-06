@@ -307,6 +307,28 @@ test('the card: tiles, the demo pill, a tile tap opens the action screen; 3 taps
   assert.ok(c && page)
 })
 
+test('the card: SELECT opens the home screen while the card has the focus, the other keys keep the system action (UC38)', async () => {
+  await open('page/home/index.page.js')
+  leave()
+  newSession()
+  z().keys = null
+  const c = await card()
+  c.onResume()
+  assert.equal(typeof z().keys, 'function', 'the card registers a key callback when it has the focus')
+  assert.equal(key('UP'), false)
+  assert.equal(key('DOWN'), false)
+  assert.equal(key('BACK'), false)
+  assert.equal(key('SELECT', 'long'), false)
+  const before = z().routes.length
+  assert.equal(key('SELECT'), true)
+  assert.deepEqual(z().routes.slice(before), [['push', { url: 'page/home/index.page' }]])
+  c.onPause()
+  assert.equal(z().keys, null, 'no key callback after the focus leaves the card')
+  c.onResume()
+  c.onDestroy()
+  assert.equal(z().keys, null, 'no key callback after the card goes')
+})
+
 test('the card texts come from the table of getLanguage() when getText gives nothing', async () => {
   await open('page/home/index.page.js')
   leave()

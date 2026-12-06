@@ -102,6 +102,9 @@ export const KEY_EVENT_DOUBLE_CLICK = 'double'
 export function onKey(o) {
   z().keys = o.callback
 }
+export function offKey() {
+  z().keys = null
+}
 
 export function getText(key) {
   const tbl = z().texts
