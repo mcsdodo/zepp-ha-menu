@@ -18,7 +18,7 @@ from .const import DATA_ENTRY, DEFAULT_OPTIONS, DOMAIN, SIGNAL_SAVED
 from .history import HistoryCache
 from .pin import PinManager
 from .render import Renderer, Snapshot
-from .schema import async_validate, walk
+from .schema import async_validate, slow_texts, walk
 from .store import MenuStore, SecretsStore, WatchesStore
 from .watches import Watches
 
@@ -34,7 +34,10 @@ class HaMenuRuntime:
         self.secrets = SecretsStore(hass)
         self.pins = PinManager(hass, self.secrets)
         self.watches = Watches(hass, WatchesStore(hass))
-        self.renderer = Renderer(hass, self.pins.locked_left)
+        self.renderer = Renderer(hass, self.pins.locked_left, lambda: self.menu_store.slow)
+        # The slow templates of the last import (DESIGN.md 7.5): the preview
+        # of a draft does not render them. Memory only.
+        self.import_slow: frozenset[str] = frozenset()
         self.calls = CallManager(hass, self)
         self.history = HistoryCache(hass)
         # Answer codes since the start of HA, for the diagnostics (step 2).
@@ -76,6 +79,10 @@ class HaMenuRuntime:
                 out.add(item["id"])
         return out
 
+    def preview_slow(self) -> frozenset[str]:
+        """The templates that the preview does not render: the last save and import (7.5)."""
+        return self.menu_store.slow | self.import_slow
+
     async def async_validate(self, menu: Any) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
         """Validation with the template time check (ha_menu/menu/validate, step 2)."""
         return await async_validate(
@@ -91,7 +98,7 @@ class HaMenuRuntime:
         errors, warnings = await self.async_validate(menu)
         if errors:
             return {"ok": False, "errors": errors, "warnings": warnings}
-        rev = await self.menu_store.async_save(menu, base_rev, user_id)
+        rev = await self.menu_store.async_save(menu, base_rev, user_id, slow_texts(menu, warnings))
         self.async_saved()
         # The PIN data that the menu does not need now goes away: the hash of
         # an item with no `pin.mode: check`, the lockout of an item with no `pin`.

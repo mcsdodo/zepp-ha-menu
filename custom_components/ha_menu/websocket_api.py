@@ -45,7 +45,7 @@ from .const import (
 from .domains import COVER_DOMAINS, LEVEL_DOMAINS, SELECT_DOMAINS, SYSTEM_APPS, TOGGLE_DOMAINS
 from .render import Renderer, card_tiles
 from .runtime import HaMenuRuntime, get_runtime
-from .schema import find_item, menu_rev, validate, walk
+from .schema import async_template_time_check, find_item, menu_rev, slow_texts, validate, walk
 from .store import ConflictError, StoreClosedError
 
 ERR_INVALID = "invalid"
@@ -218,7 +218,8 @@ def ws_subscribe(hass: HomeAssistant, connection: ActiveConnection, msg: Msg) ->
 def ws_preview(hass: HomeAssistant, connection: ActiveConnection, msg: Msg) -> None:
     """Render a draft. Its own Renderer: no shared cache, no stats.
 
-    No template time check here (the panel calls it every 10 s).
+    No template time check here (the panel calls it every 10 s). The
+    renderer skips the slow templates of the last save and import (7.5).
     """
     if (runtime := _runtime(hass, connection, msg)) is None:
         return
@@ -227,7 +228,7 @@ def ws_preview(hass: HomeAssistant, connection: ActiveConnection, msg: Msg) -> N
     if errors:
         connection.send_result(msg["id"], {"ok": False, "errors": errors, "warnings": warnings})
         return
-    renderer = Renderer(hass, runtime.pins.locked_left)
+    renderer = Renderer(hass, runtime.pins.locked_left, runtime.preview_slow)
     snap = renderer.render_menu(menu, menu_rev(menu), include_hidden=True)
     connection.send_result(
         msg["id"],
@@ -295,8 +296,14 @@ async def ws_test_call(hass: HomeAssistant, connection: ActiveConnection, msg: M
     }
 )
 @websocket_api.require_admin
-@callback
-def ws_import(hass: HomeAssistant, connection: ActiveConnection, msg: Msg) -> None:
+@websocket_api.async_response
+async def ws_import(hass: HomeAssistant, connection: ActiveConnection, msg: Msg) -> None:
+    """The import of 6.9, with the template time check of 7.5.
+
+    The check renders each template in a thread, and HA stops the thread at
+    the limit, so a slow template does not block the event loop. The slow
+    texts stay in the runtime: the preview does not render them (7.5).
+    """
     if (runtime := _runtime(hass, connection, msg)) is None:
         return
     try:
@@ -304,6 +311,9 @@ def ws_import(hass: HomeAssistant, connection: ActiveConnection, msg: Msg) -> No
     except backup.ImportFailed as err:
         _send_invalid(connection, msg, err.errors, str(err))
         return
+    slow = await async_template_time_check(hass, result["menu"], float(runtime.options["template_limit_s"]))
+    result["warnings"] += slow
+    runtime.import_slow = slow_texts(result["menu"], slow)
     connection.send_result(msg["id"], result)
 
 

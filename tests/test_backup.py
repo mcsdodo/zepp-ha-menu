@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import copy
+import time
 from typing import Any
 
 import pytest
 
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_menu.backup import ImportFailed, export_file, import_file, menu_diff
 from custom_components.ha_menu.runtime import HaMenuRuntime
@@ -53,5 +55,40 @@ async def test_export_then_import(hass: HomeAssistant, runtime: HaMenuRuntime, e
     assert exported["file_name"] == "ha-menu.json"
     assert exported["data"]["format"] == "ha_menu" and exported["data"]["menu"] == example_menu
     result = import_file(hass, copy.deepcopy(exported["data"]), "auto", example_menu)
-    assert result["menu"] == example_menu and result["notes"] == []
+    assert result["menu"] == example_menu and result["notes"] == [] and result["warnings"] == []
     assert result["diff"] == {"added": [], "changed": [], "removed": []}
+
+
+# ---------------------------------------------------------------- the import warnings (6.9, 7.5)
+
+SLOW = "{% for i in range(12000) %}{% for j in range(12000) %}{% endfor %}{% endfor %}x"
+
+
+def _file(*items: dict[str, Any]) -> dict[str, Any]:
+    menu = {"version": 1, "title": "Home", "chips": [], "card": {"tiles": [], "title": ""}, "items": list(items)}
+    return {"format": "ha_menu", "version": 1, "integration": "1.0.0", "menu": menu}
+
+
+async def test_import_runs_the_time_check_in_a_thread(
+    hass: HomeAssistant, hass_ws_client: Any, runtime: HaMenuRuntime, entry: MockConfigEntry
+) -> None:
+    """A slow template gives the warning slow_template, and the import does not block HA."""
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "template_limit_s": 0.1})
+    ws = await hass_ws_client(hass)
+    data = _file({"id": "slow01", "type": "info", "name": "Slow", "state": SLOW})
+    start = time.monotonic()
+    await ws.send_json_auto_id({"type": "ha_menu/import", "data": data, "format": "auto"})
+    msg = await ws.receive_json()
+    took = time.monotonic() - start
+    assert msg["success"], msg
+    assert [(w["path"], w["code"]) for w in msg["result"]["warnings"]] == [("items[0].state", "slow_template")]
+    assert took < 2, took
+    # The import does not save, and it keeps the slow template for the preview (7.5).
+    assert runtime.menu_store.slow == frozenset()
+    assert runtime.import_slow == frozenset({SLOW})
+
+
+async def test_import_gives_the_validate_warnings(hass: HomeAssistant, runtime: HaMenuRuntime) -> None:
+    data = _file({"id": "miss01", "type": "toggle", "name": "Gone", "entity": "light.not_here"})
+    result = import_file(hass, data, "auto", runtime.menu_store.menu)
+    assert [(w["path"], w["code"]) for w in result["warnings"]] == [("items[0].entity", "entity_missing")]

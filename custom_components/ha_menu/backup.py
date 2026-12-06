@@ -1,7 +1,9 @@
 """The export and the import of the own file format (DESIGN.md 6.9).
 
-The import never saves. It gives {menu, format, notes, diff}: the panel
-shows the diff and the notes, then saves with ha_menu/menu/save.
+The import never saves. It gives {menu, format, notes, diff, warnings}: the
+panel shows the diff, the notes and the warnings, then saves with
+ha_menu/menu/save. ha_menu/import adds the slow_template warnings of the
+template time check (7.5).
 The import accepts only the own format ("format": "ha_menu").
 """
 
@@ -121,7 +123,10 @@ def menu_diff(saved: dict[str, Any] | None, new: dict[str, Any]) -> dict[str, li
 def import_file(
     hass: HomeAssistant | None, data: Any, fmt: str, saved: dict[str, Any] | None
 ) -> dict[str, Any]:
-    """ha_menu/import: {menu, format, notes, diff}. Raises ImportFailed.
+    """ha_menu/import: {menu, format, notes, diff, warnings}. Raises ImportFailed.
+
+    `warnings` are the warnings of validate(). The command adds the
+    slow_template warnings (DESIGN.md 6.9, 7.5).
 
     `fmt` is "auto" or "ha_menu". Both accept only the own format.
     """
@@ -129,10 +134,10 @@ def import_file(
         raise ImportFailed("The file is not an HA Menu export file")
     notes: list[Note] = []
     menu = _own_menu(data, menu_ids(saved), notes)
-    errors, _warnings = validate(menu, hass)
+    errors, warnings = validate(menu, hass)
     if errors:
         raise ImportFailed("The menu of the file is not valid", errors)
-    return {"menu": menu, "format": "ha_menu", "notes": notes, "diff": menu_diff(saved, menu)}
+    return {"menu": menu, "format": "ha_menu", "notes": notes, "diff": menu_diff(saved, menu), "warnings": warnings}
 
 
 def export_file(menu: dict[str, Any], version: str) -> dict[str, Any]:

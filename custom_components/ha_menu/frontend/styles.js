@@ -253,4 +253,9 @@ td { padding: 12px; border-top: 1px solid var(--hm-border); vertical-align: midd
 .sug-row .sug-name, .sug-row .sug-entity { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 details summary { cursor: pointer; color: var(--hm-muted); }
 .diff-list { margin: 0; padding-left: 18px; font-size: 13px; }
+.diff-list li { margin: 2px 0; }
+.imp-mark { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid currentColor; border-radius: 8px; font-size: 12px; white-space: nowrap; }
+.imp-warn { border: 1px solid var(--hm-warn); border-radius: 10px; padding: 10px 14px; }
+.imp-warn h3, .imp-warn p { margin: 0; }
+.imp-accept { font-weight: 500; }
 `

@@ -8,12 +8,19 @@ from unittest.mock import patch
 import pytest
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import TemplateError
 
 from custom_components.ha_menu import icons
 from custom_components.ha_menu.render import Renderer, card_select, truth
-from custom_components.ha_menu.runtime import HaMenuRuntime
+from custom_components.ha_menu.runtime import HaMenuRuntime, get_runtime
 
 from .conftest import load_fixture, save_menu
+
+
+@pytest.fixture
+async def ws_admin(hass: HomeAssistant, hass_ws_client: Any, entry: Any) -> Any:
+    """A websocket client of an admin."""
+    return await hass_ws_client(hass)
 
 
 @pytest.fixture
@@ -312,3 +319,85 @@ def test_card_select_only_an_id_that_the_answer_has() -> None:
     assert card_select(menu, {}) == ""
     assert card_select({"card": {"tiles": [], "title": ""}}, {"aaaaa1": {}}) == ""
     assert card_select({}, {}) == ""
+
+
+# ---------------------------------------------------------------- slow templates (7.5)
+
+FAST = "{{ 'fast' }}"
+SLOW_STATE = "{{ 'slow state' }}"
+SLOW_WHEN = "{{ 'slow when' }}"
+
+
+def _only_slow(texts: set[str]) -> Any:
+    """A time check that finds the texts of `texts` slow (no real slow render in a test)."""
+
+    async def will_timeout(self: Any, timeout: float, variables: Any = None, *args: Any, **kwargs: Any) -> bool:
+        return self.template in texts
+
+    return patch("homeassistant.helpers.template.Template.async_render_will_timeout", will_timeout)
+
+
+async def test_renderer_skips_a_slow_template(hass: HomeAssistant, states: None) -> None:
+    await icons.async_load_names(hass)
+    renderer = Renderer(hass, slow=lambda: {SLOW_STATE, SLOW_WHEN})
+    item = {"id": "aaaaa1", "type": "toggle", "name": "Door", "entity": "lock.front_door", "state": SLOW_STATE,
+            "confirm": {"when": SLOW_WHEN}}
+    other = {"id": "aaaaa2", "type": "info", "name": "Fast", "state": FAST}
+    snap = renderer.render_menu(menu_of(item, other), "r")
+    rec = snap.records["aaaaa1"]
+    # The state line gets its default, the confirm is asked (a failed when counts as true).
+    assert rec["error"] == "template" and rec["state"] != "slow state" and rec["confirm"] == "Door?"
+    assert "time check" in snap.errors["aaaaa1"]
+    assert snap.records["aaaaa2"]["state"] == "fast" and "error" not in snap.records["aaaaa2"]
+    # A tap value at call time: a template error.
+    with pytest.raises(TemplateError):
+        renderer.render_value({"x": SLOW_STATE}, {})
+
+
+async def test_save_keeps_the_slow_templates(
+    hass: HomeAssistant, runtime: HaMenuRuntime, hass_storage: dict[str, Any]
+) -> None:
+    """A save stores the texts of its slow templates; the phone records do not render them (7.5)."""
+    menu = menu_of(
+        {"id": "aaaaa1", "type": "info", "name": "Slow", "state": SLOW_STATE},
+        {"id": "aaaaa2", "type": "info", "name": "Fast", "state": FAST},
+    )
+    with _only_slow({SLOW_STATE}):
+        result = await save_menu(runtime, menu)
+    assert [w["code"] for w in result["warnings"]] == ["slow_template"]
+    assert runtime.menu_store.slow == frozenset({SLOW_STATE})
+    assert hass_storage["ha_menu.menu"]["data"]["slow_templates"] == [SLOW_STATE]
+    snap = runtime.snapshot()
+    assert snap.records["aaaaa1"]["error"] == "template" and snap.records["aaaaa2"]["state"] == "fast"
+
+    # A restart keeps the list.
+    await hass.config_entries.async_reload(runtime.entry.entry_id)
+    await hass.async_block_till_done()
+    new = get_runtime(hass)
+    assert new is not None and new.menu_store.slow == frozenset({SLOW_STATE})
+    assert new.snapshot().records["aaaaa1"]["error"] == "template"
+
+    # A save with no slow template clears the list.
+    with _only_slow(set()):
+        await save_menu(new, menu)
+    assert new.menu_store.slow == frozenset()
+    assert hass_storage["ha_menu.menu"]["data"]["slow_templates"] == []
+    assert new.snapshot().records["aaaaa1"]["state"] == "slow state"
+
+
+async def test_preview_skips_the_slow_templates_of_the_import(runtime: HaMenuRuntime, ws_admin: Any) -> None:
+    """The preview of a draft does not render a template that the last import found slow (7.5)."""
+    data = {"format": "ha_menu", "version": 1, "integration": "1.0.0", "menu": menu_of(
+        {"id": "aaaaa1", "type": "info", "name": "Slow", "state": SLOW_STATE},
+        {"id": "aaaaa2", "type": "info", "name": "Fast", "state": FAST},
+    )}
+    with _only_slow({SLOW_STATE}):
+        await ws_admin.send_json_auto_id({"type": "ha_menu/import", "data": data})
+        imp = (await ws_admin.receive_json())["result"]
+    assert [w["code"] for w in imp["warnings"]] == ["slow_template"]
+    await ws_admin.send_json_auto_id({"type": "ha_menu/preview", "menu": imp["menu"]})
+    res = (await ws_admin.receive_json())["result"]
+    assert res["records"]["aaaaa1"]["error"] == "template" and "aaaaa1" in res["errors"]
+    assert res["records"]["aaaaa2"]["state"] == "fast"
+    # The saved menu does not change, and its records do not skip the import set.
+    assert runtime.menu_store.slow == frozenset()

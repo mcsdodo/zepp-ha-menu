@@ -2,6 +2,7 @@
 // Run: node --test tests_js/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import * as M from '../custom_components/ha_menu/frontend/model.js'
 
 // A part of the example menu of DESIGN.md 6.10.
@@ -300,4 +301,50 @@ test('removeItem and setHidden: the select item leaves card.select', () => {
   m = M.setSelect(example(), 'm2x1bb')
   m = M.updateItem(m, 'm2x1bb', { name: 'Y' })
   assert.equal(M.selectOf(m), 'm2x1bb')
+})
+
+// ---- the import dialog (DESIGN.md 11.8) ----
+
+const INFO = {
+  toggle_domains: { lock: { on_states: ['locked'], turn_on: 'lock.lock', turn_off: 'lock.unlock' } },
+  level_domains: { light: { min: 0, max: 100, step: 10, unit: '%', service: 'light.turn_on' } },
+  select_domains: { select: { service: 'select.select_option' } },
+  cover_domains: { cover: { open: 'cover.open_cover', stop: 'cover.stop_cover', close: 'cover.close_cover' } },
+}
+const EN = JSON.parse(readFileSync(new URL('../custom_components/ha_menu/frontend/i18n/en.json', import.meta.url), 'utf8'))
+const fmt = (d) => (d.key ? EN[d.key].replace(/\{(\w+)\}/g, (m, k) => (d.vars && d.vars[k] !== undefined ? String(d.vars[k]) : m)) : d.text)
+
+test('importTap: what a tap does, for each of the 8 types', () => {
+  const tap = (item) => fmt(M.importTap(item, INFO))
+  assert.equal(tap({ type: 'action', tap: { action: 'lock.unlock', target: { entity_id: 'all' } } }), 'lock.unlock on all')
+  assert.equal(tap({ type: 'action', tap: { action: 'light.turn_on', target: { entity_id: ['light.a', 'light.b'] } } }), 'light.turn_on on light.a, light.b')
+  assert.equal(tap({ type: 'action', tap: { action: 'light.turn_off', target: { area_id: 'kitchen' } } }), 'light.turn_off on kitchen')
+  assert.equal(tap({ type: 'action', tap: { action: 'script.goodnight' } }), 'script.goodnight')
+  assert.equal(tap({ type: 'toggle', entity: 'lock.front_door' }), 'Turns lock.front_door on or off: lock.lock, lock.unlock.')
+  assert.equal(tap({ type: 'cover', entity: 'cover.garage', buttons: ['open', 'close'] }), 'cover.open_cover, cover.close_cover on cover.garage')
+  assert.equal(tap({ type: 'cover', entity: 'cover.garage' }), 'cover.open_cover, cover.stop_cover, cover.close_cover on cover.garage')
+  assert.equal(tap({ type: 'level', entity: 'light.lamp' }), 'light.turn_on on light.lamp')
+  assert.equal(tap({ type: 'select', entity: 'select.fan' }), 'select.select_option on select.fan')
+  const app = M.importTap({ type: 'app', app: { target: 'music' } }, INFO)
+  assert.deepEqual(app, { key: 'import.tapApp', vars: { app: 'music' } })
+  assert.equal(tap({ type: 'info', entity: 'sensor.x' }), 'no action')
+  assert.equal(tap({ type: 'group', items: [] }), 'no action')
+})
+
+test('importMarks: the safety changes of a changed item, and the safety of an added item', () => {
+  const keys = (saved, item) => M.importMarks(saved, item).map((m) => m.key + (m.warn ? '!' : ''))
+  const saved = { id: 'a', type: 'action', name: 'Door', tap: { action: 'lock.unlock', target: { entity_id: 'lock.x' } }, pin: { mode: 'check' }, confirm: { text: 'Open?' } }
+  assert.deepEqual(keys(saved, M.clone(saved)), [])
+  assert.deepEqual(keys(saved, Object.assign(M.clone(saved), { pin: undefined })), ['import.markPinRemoved!'])
+  assert.deepEqual(keys(saved, Object.assign(M.clone(saved), { pin: { mode: 'code', field: 'code' } })), ['import.markPinMode'])
+  assert.deepEqual(keys(saved, Object.assign(M.clone(saved), { confirm: undefined })), ['import.markConfirmRemoved!'])
+  assert.deepEqual(keys(saved, Object.assign(M.clone(saved), { confirm: { text: 'Go?' } })), ['import.markConfirmChanged'])
+  assert.deepEqual(keys(saved, Object.assign(M.clone(saved), { tap: { action: 'lock.open', target: { entity_id: 'lock.x' } } })), ['import.markAction!'])
+  assert.deepEqual(keys(saved, Object.assign(M.clone(saved), { name: 'Kitchen light' })), [])
+  const toggle = { id: 'b', type: 'toggle', name: 'L', entity: 'lock.a' }
+  assert.deepEqual(keys(toggle, Object.assign(M.clone(toggle), { entity: 'lock.b' })), ['import.markEntity!'])
+  // Added items: PIN, Confirm, or "no PIN, no confirm" for an action item.
+  assert.deepEqual(keys(null, saved), ['import.markPin', 'import.markConfirm'])
+  assert.deepEqual(keys(null, { type: 'action', tap: { action: 'script.x' } }), ['import.markNoSafety!'])
+  assert.deepEqual(keys(null, toggle), [])
 })

@@ -244,7 +244,8 @@ async def test_import_and_export(ws: Any, runtime: HaMenuRuntime, example_menu: 
         "data": {"format": "ha_menu", "version": 1, "integration": "1.0.0", "menu": example_menu},
     }
     res = await result(ws, "ha_menu/import", data=exported["data"])
-    assert res["format"] == "ha_menu" and res["menu"] == example_menu and res["notes"] == []
+    assert set(res) == {"menu", "format", "notes", "diff", "warnings"}
+    assert res["format"] == "ha_menu" and res["menu"] == example_menu and res["notes"] == [] and res["warnings"] == []
     assert res["diff"] == {"added": [], "changed": [], "removed": []}
 
     # No Garmin import: "auto" refuses a GarminHomeAssistant menu.json, and
@@ -428,3 +429,4 @@ async def test_watches(hass: HomeAssistant, ws: Any, runtime: HaMenuRuntime, pho
 async def test_diagnostics_command(ws: Any, runtime: HaMenuRuntime) -> None:
     res = await result(ws, "ha_menu/diagnostics")
     assert set(res) == {"versions", "options", "menu", "render", "pin", "calls", "watches"}
+

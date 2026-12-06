@@ -5,7 +5,7 @@ Each item renders alone: one bad template breaks only its own record.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 import logging
 import math
@@ -32,6 +32,9 @@ from .schema import is_hidden, item_arev, walk
 _LOGGER = logging.getLogger(__name__)
 
 FALSE_RESULTS = ("false", "0", "no", "off", "none", "")
+
+# The error text of a template that failed the time check (DESIGN.md 7.5).
+SLOW_TEXT = "The template failed the time check of the save or the import: HA Menu does not render it"
 
 # Default colors and marks of 2 domains (DESIGN.md 7.2, the table after step 10).
 DOMAIN_DEFAULTS: dict[str, dict[str, tuple[str, str]]] = {
@@ -110,9 +113,12 @@ class Renderer:
         self,
         hass: HomeAssistant,
         pin_locked_left: Callable[[str], int] | None = None,
+        slow: Callable[[], Collection[str]] | None = None,
     ) -> None:
         self.hass = hass
         self.pin_locked_left = pin_locked_left or (lambda _id: 0)
+        # The template texts that failed the time check (DESIGN.md 7.5).
+        self.slow = slow or (lambda: ())
         self._templates: dict[str, Template] = {}
         self._cache: Snapshot | None = None
         self.stats: dict[str, ItemStats] = {}
@@ -125,7 +131,14 @@ class Renderer:
         self._cache = None
 
     def template(self, text: str) -> Template:
-        """One Template object for each template text (compile once)."""
+        """One Template object for each template text (compile once).
+
+        A text that failed the time check is not rendered (DESIGN.md 7.5):
+        TemplateError, as for a template that fails. So a state line gets its
+        default, a confirm.when counts as true, and a call gets template_error.
+        """
+        if text in self.slow():
+            raise TemplateError(SLOW_TEXT)
         tpl = self._templates.get(text)
         if tpl is None:
             tpl = self._templates[text] = Template(text, self.hass)

@@ -11,7 +11,7 @@ Open the page "HA Menu" in the HA sidebar, tab **Menu**. The tab has 3 columns:
 ## Save, discard and the other window
 
 - **Save** and **Discard** show in the header when your changes differ from the saved menu. Nothing goes to the watch before **Save**.
-- On save, HA checks the menu. An error stops the save. A warning does not stop it, for example a slow template or an emoji ("The watch cannot draw emoji").
+- On save, HA checks the menu. An error stops the save. A warning does not stop it, for example a slow template or an emoji ("The watch cannot draw emoji"). HA Menu saves a slow template, but it does not render it: the row shows a template error. Make the template faster, then save again.
 - If somebody saves the menu in another window, the page shows a banner. **Load again** reads the saved menu. Your changes in this window are then lost.
 
 ![The banner "The menu was saved in another window. Load it again?" with the buttons Load again and Close.](./images/panel-conflict.png)
@@ -191,11 +191,12 @@ How the card works on the watch: [Use it on the watch](./06-use-on-the-watch.md#
 - **Export file** (header) saves the menu as `ha-menu.json`. The file has no PIN.
 - **Import file** (header), or **Choose ha-menu.json...** on the Settings tab, reads an export file.
 - **Import from a URL** (Settings tab): your browser reads the URL, not HA. A server can block it (CORS).
-- The import shows the changes before the save: the format, "N items added, N changed, N removed", and notes. **Save** replaces the whole menu. **Cancel** changes nothing.
+- The import shows the changes before the save: the format, "N items added, N changed, N removed", one line for each added or changed item with what a tap does, the safety changes (for example "PIN removed"), and notes. **Review and save**, then **Replace the menu**, replaces the whole menu. A menu file can call any HA action: import only a file that you trust. **Cancel** changes nothing.
+- The import shows a warning for a slow template before the save. To save a slow template, tick "I checked the templates. Save them anyway."
 - An item keeps its id when the same id is in the saved menu. So the card and the watch keep it.
 - HA Menu imports only its own export file. It does not import a menu of another app.
 
-![The import dialog: "Format: HA Menu export file. 0 items added, 1 changed, 0 removed".](./images/panel-import-dialog.png)
+![The import dialog: "Format: HA Menu export file. 0 items added, 1 changed, 0 removed", the line "A menu file can call any Home Assistant action", the changed item "Garage door (Cover)" with the services of its buttons, and the buttons Cancel and "Review and save".](./images/panel-import-dialog.png)
 
 ## Limits
 

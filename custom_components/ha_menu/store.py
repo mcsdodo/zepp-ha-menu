@@ -59,7 +59,7 @@ class StoreClosedError(Exception):
 
 
 class MenuStore:
-    """The stored menu: {"menu", "rev", "saved_at", "saved_by"} (DESIGN.md 6.1)."""
+    """The stored menu: {"menu", "rev", "saved_at", "saved_by", "slow_templates"} (DESIGN.md 6.1)."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
@@ -68,6 +68,9 @@ class MenuStore:
         self.rev: str = menu_rev(self.menu)
         self.saved_at: int | None = None
         self.saved_by: str | None = None
+        # The template texts that failed the time check of the last save
+        # (DESIGN.md 7.5). The renderer does not render them.
+        self.slow: frozenset[str] = frozenset()
         self.load_errors: list[Issue] = []
         # The icons that the load changed (fix_icons). The panel shows them
         # until the next save.
@@ -116,14 +119,19 @@ class MenuStore:
         self.rev = menu_rev(menu)
         self.saved_at = data.get("saved_at")
         self.saved_by = data.get("saved_by")
+        slow = data.get("slow_templates")
+        self.slow = frozenset(t for t in slow if isinstance(t, str)) if isinstance(slow, list) else frozenset()
 
     async def async_save(
         self,
         menu: dict[str, Any],
         base_rev: str | None,
         user_id: str | None,
+        slow: frozenset[str] = frozenset(),
     ) -> str:
         """Save a menu that validate() accepted. Return the new rev.
+
+        `slow`: the template texts that failed the time check of this save (7.5).
 
         The caller (ha_menu/menu/save, step 2) validates first. Raises
         ConflictError when base_rev is not the current rev, StoreClosedError
@@ -137,8 +145,11 @@ class MenuStore:
             menu = copy.deepcopy(menu)
             rev = menu_rev(menu)
             saved_at = int(clock.wall())
-            await self.store.async_save({"menu": menu, "rev": rev, "saved_at": saved_at, "saved_by": user_id})
+            await self.store.async_save(
+                {"menu": menu, "rev": rev, "saved_at": saved_at, "saved_by": user_id, "slow_templates": sorted(slow)}
+            )
             self.menu = menu
+            self.slow = frozenset(slow)
             self.rev = rev
             self.saved_at = saved_at
             self.saved_by = user_id

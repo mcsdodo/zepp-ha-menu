@@ -324,6 +324,43 @@ with sync_playwright() as p:
         sleep(1)
         check("import", "Cancel: nothing saved", ev("window.__p.hass.callWS({type: 'ha_menu/menu/get'})")["menu"]["title"] == "Other window")
 
+        # The lines, the marks and the confirm view (DESIGN.md 11.8), and the
+        # warning box of a slow template (6.9): a second file, then Cancel.
+        imp2 = json.loads(json.dumps(imp))
+        act2 = next(i for i in imp2["menu"]["items"] if i["type"] == "action" and i["id"] in [x["id"] for x in imp_menu["items"]])
+        act2["tap"] = {"action": "lock.unlock", "target": {"entity_id": "all"}}
+        info2 = next(i for i in imp2["menu"]["items"] if i["type"] == "info")
+        info2["state"] = "{% for i in range(12000) %}{% for j in range(12000) %}{% endfor %}{% endfor %}x"
+        imp2_file = IMPORT_FILE.replace(".json", "_2.json")
+        with open(imp2_file, "w", encoding="utf-8") as f:
+            json.dump(imp2, f, ensure_ascii=False)
+        with pg.expect_file_chooser() as fc:
+            pg.locator(f"{P} header >> text=Import file").first.click()
+        fc.value.set_files(imp2_file)
+        sleep(4)
+        dtext = ev("(() => { const t = []; const walk = (r) => { for (const el of r.querySelectorAll('*')) { if (el.shadowRoot) walk(el.shadowRoot) } t.push(r.textContent || '') }; walk(window.__p.shadowRoot); return t.join(' ') })()")
+        check("import", "dialog: the line of the changed action and the mark 'Action changed'", f"{act2['name']} (Action): lock.unlock on all" in dtext and "Action changed" in dtext, dtext[-600:])
+        check("import", "dialog: the trust line", "Check each line before you save." in dtext, dtext[-400:])
+        check("import", "dialog: the slow template box and its check box", "This file has slow templates." in dtext and "I checked the templates. Save them anyway." in dtext, dtext[-600:])
+        review = pg.locator(f'{P} .dlg-actions >> text="Review and save"').last
+        check("import", "slow template: Review and save disabled before the tick", review.is_disabled())
+        shot("08b-import-slow")
+        pg.locator(f'{P} label.imp-accept input').last.click()
+        sleep(0.3)
+        check("import", "slow template: Review and save enabled after the tick", not review.is_disabled())
+        review.click()
+        sleep(0.5)
+        dtext = ev("(() => { const t = []; const walk = (r) => { for (const el of r.querySelectorAll('*')) { if (el.shadowRoot) walk(el.shadowRoot) } t.push(r.textContent || '') }; walk(window.__p.shadowRoot); return t.join(' ') })()")
+        check("import", "Review and save: the confirm view", "Replace the whole menu?" in dtext and "The watch gets the new menu at its next refresh." in dtext, dtext[-400:])
+        shot("08c-import-confirm")
+        pg.locator(f'{P} .dlg-actions >> text="Back"').last.click()
+        sleep(0.3)
+        check("import", "Back: the lists again", pg.locator(f'{P} .dlg-actions >> text="Review and save"').last.is_visible())
+        pg.locator(f'{P} .dlg-actions >> text="Cancel"').last.click()
+        sleep(1)
+        check("import", "Cancel after the confirm view: nothing saved", ev("window.__p.hass.callWS({type: 'ha_menu/menu/get'})")["menu"]["title"] == "Other window")
+        os.remove(imp2_file)
+
         # Settings tab: Import from a URL. The browser fetches the URL; page.route
         # gives the answers (route.fulfill does not check CORS, so the CORS text
         # import.fetchBlocked is not tested here).
@@ -351,7 +388,7 @@ with sync_playwright() as p:
         utext = url_import("missing.json")
         check("import url", "URL: HTTP 404 gives 'The URL gave HTTP 404.'", "The URL gave HTTP 404." in utext, utext[-300:])
         utext = url_import("menu.json")
-        check("import url", "URL: a menu.json of another app gives the panel text, Save stays disabled", "The file is not an HA Menu export file (ha-menu.json)." in utext and pg.locator(f'{P} .dlg-actions >> text="Save"').last.is_disabled(), utext[-300:])
+        check("import url", "URL: a menu.json of another app gives the panel text, Review and save stays disabled", "The file is not an HA Menu export file (ha-menu.json)." in utext and pg.locator(f'{P} .dlg-actions >> text="Review and save"').last.is_disabled(), utext[-300:])
         check("import url", "URL: the refusal makes no ha_menu/import call", not [e for e in ws_err[nerr:] if e[0] == "ha_menu/import"], ws_err[nerr:])
         pg.locator(f'{P} .dlg-actions >> text="Cancel"').last.click()
         sleep(1)
@@ -484,14 +521,16 @@ with sync_playwright() as p:
             pg.locator(f"{P} header >> text=Import file").first.click()
         fc.value.set_files(IMPORT_FILE)
         sleep(2.5)
-        pg.locator(f'{P} .dlg-actions >> text="Save"').last.click()
+        pg.locator(f'{P} .dlg-actions >> text="Review and save"').last.click()
+        sleep(0.5)
+        pg.locator(f'{P} .dlg-actions >> text="Replace the menu"').last.click()
         sleep(2.5)
         got = ev("window.__p.hass.callWS({type: 'ha_menu/menu/get'})")
         ids = [i["id"] for i in got["menu"]["items"]]
         names = [i["name"] for i in got["menu"]["items"]]
-        check("import", "Save: the file menu is saved (title, ids, renamed item, removed item)",
+        check("import", "Replace the menu: the file menu is saved (title, ids, renamed item, removed item)",
               got["menu"]["title"] == "Restored" and ids == [i["id"] for i in imp_menu["items"]] and names[0] == "Restored item" and gone["id"] not in ids, [got["menu"]["title"], names])
-        check("import", "Save: draft clean, no error message", not ev("window.__p.store.dirty") and (ev("window.__p.store.message") or {}).get("kind") != "error", ev("window.__p.store.message"))
+        check("import", "Replace the menu: draft clean, no error message", not ev("window.__p.store.dirty") and (ev("window.__p.store.message") or {}).get("kind") != "error", ev("window.__p.store.message"))
         sleep(1.5)
         recs = ev("window.__p.store.preview && window.__p.store.preview.records") or {}
         check("import", "preview records of the imported menu", all(i in recs for i in ids), [i for i in ids if i not in recs])

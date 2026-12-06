@@ -742,6 +742,14 @@ async def async_template_time_check(
     return warnings
 
 
+def slow_texts(menu: Any, warnings: list[Issue]) -> frozenset[str]:
+    """The template texts at the paths of the slow_template warnings (DESIGN.md 7.5)."""
+    paths = {w["path"] for w in warnings if w.get("code") == "slow_template"}
+    if not paths or not isinstance(menu, dict):
+        return frozenset()
+    return frozenset(text for path, text in template_fields(menu) if path in paths)
+
+
 async def async_validate(
     hass: HomeAssistant,
     menu: Any,

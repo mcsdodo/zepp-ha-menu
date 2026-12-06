@@ -1,7 +1,9 @@
 // The import (DESIGN.md 6.9, 11.8): an HA Menu export file (ha-menu.json)
 // goes to ha_menu/import. The dialog shows the format, the diff ("6 items
-// added, 0 changed, 0 removed") and the notes.
-// Save replaces the whole menu and saves it; Cancel changes nothing.
+// added, 0 changed, 0 removed"), one line for each added or changed item with
+// its marks, the notes and the warnings.
+// "Review and save", then "Replace the menu", replaces the whole menu and
+// saves it; Cancel and Back change nothing.
 
 import { h, fill, add } from '../dom.js'
 import { t } from '../i18n.js'
@@ -41,8 +43,15 @@ export async function fetchJsonUrl(url) {
 export async function openImportDialog(store, data) {
   const d = F.dialog(t('import.title'), { wide: true })
   const out = h('div', { class: 'stack' }, h('p', { class: 'muted' }, t('common.loading')))
-  const saveBtn = F.button(t('import.save'), () => save(), { variant: 'primary', plain: true, disabled: true })
-  add(d.body, out, h('div', { class: 'dlg-actions' }, F.button(t('common.cancel'), () => d.close(), { plain: true }), saveBtn))
+  // The first view: the changes, the warnings, "Review and save". The second
+  // view: "Replace the whole menu?" with Back and "Replace the menu". Only
+  // "Replace the menu" puts the menu into the draft and saves it, so no
+  // preview of the imported menu runs before it (DESIGN.md 11.8).
+  const reviewBtn = F.button(t('import.review'), () => showConfirm(), { variant: 'primary', plain: true, disabled: true })
+  const listView = h('div', { class: 'stack' }, out,
+    h('div', { class: 'dlg-actions' }, F.button(t('common.cancel'), () => d.close(), { plain: true }), reviewBtn))
+  const confirmView = h('div', { class: 'stack imp-confirm hidden' })
+  add(d.body, listView, confirmView)
   d.open()
   // Another file (for example a menu.json of another app): a panel text in
   // the language of the user, and no call to HA.
@@ -59,26 +68,69 @@ export async function openImportDialog(store, data) {
   }
   const menu = M.normalize(res.menu)
   const diff = res.diff || { added: [], changed: [], removed: [] }
-  const nameOf = (id, m) => { const f = M.find(m, id); return f ? f.item.name || id : id }
   const savedMenu = (store.saved && store.saved.menu) || M.emptyMenu()
-  const list = (ids, m) => (ids.length ? h('ul', { class: 'diff-list' }, ids.map((id) => h('li', null, nameOf(id, m)))) : null)
+  const counts = { added: diff.added.length, changed: diff.changed.length, removed: diff.removed.length }
+  const itemOf = (id, m) => { const f = M.find(m, id); return f ? f.item : null }
+  // One line for each added or changed item: the name, the type, what a tap
+  // does, and the marks of the safety changes.
+  const line = (id) => {
+    const it = itemOf(id, menu)
+    if (!it) return h('li', null, id)
+    const tap = M.importTap(it, store.info || {})
+    if (tap.key === 'import.tapApp') tap.vars = { app: tap.vars.app ? t('app.' + tap.vars.app) : '' }
+    const marks = M.importMarks(diff.changed.includes(id) ? itemOf(id, savedMenu) : null, it)
+    return h('li', null, h('strong', null, it.name || id), ' (' + t('type.' + it.type) + '): ', tap.key ? t(tap.key, tap.vars) : tap.text,
+      marks.map((m) => h('span', { class: 'imp-mark ' + (m.warn ? 'warn-text' : 'muted') }, t(m.key))))
+  }
+  const list = (ids, fn) => (ids.length ? h('ul', { class: 'diff-list' }, ids.map(fn)) : null)
   const parts = [
     h('p', null, t('import.format.own')),
-    h('p', null, h('strong', null, t('import.diff', { added: diff.added.length, changed: diff.changed.length, removed: diff.removed.length }))),
+    h('p', null, h('strong', null, t('import.diff', counts))),
+    h('p', { class: 'warn-text' }, t('import.trust')),
   ]
-  if (diff.added.length) parts.push(h('details', null, h('summary', null, t('import.added')), list(diff.added, menu)))
-  if (diff.changed.length) parts.push(h('details', null, h('summary', null, t('import.changed')), list(diff.changed, menu)))
-  if (diff.removed.length) parts.push(h('details', { open: true }, h('summary', null, t('import.removed')), list(diff.removed, savedMenu)))
+  if (diff.added.length) parts.push(h('details', { open: true }, h('summary', null, t('import.added')), list(diff.added, line)))
+  if (diff.changed.length) parts.push(h('details', { open: true }, h('summary', null, t('import.changed')), list(diff.changed, line)))
+  if (diff.removed.length) {
+    const removedLine = (id) => { const it = itemOf(id, savedMenu); return h('li', null, it ? it.name || id : id) }
+    parts.push(h('details', { open: true }, h('summary', null, t('import.removed')), list(diff.removed, removedLine)))
+  }
   const notes = res.notes || []
   if (notes.length) {
     parts.push(h('h3', null, t('import.notes')), h('ul', { class: 'diff-list' }, notes.map((n) => h('li', null, n.text, ' ', h('span', { class: 'muted mono small' }, n.path || '')))))
   }
   parts.push(h('p', { class: 'muted small' }, t('import.items', { n: M.countItems(menu) })))
   if (store.dirty) parts.push(h('p', { class: 'warn-text' }, t('import.dirty')))
+  // The warnings of the import (DESIGN.md 6.9), above the buttons. A slow
+  // template needs the tick before "Review and save".
+  const warnings = res.warnings || []
+  const slow = warnings.some((w) => w.code === 'slow_template')
+  if (warnings.length) {
+    const box = h('div', { class: 'imp-warn stack' }, h('h3', null, t('import.warnings')))
+    if (slow) add(box, h('p', null, h('strong', null, t('import.slowTitle'))), h('p', null, t('import.slowText')))
+    add(box, h('ul', { class: 'diff-list' }, warnings.map((w) => h('li', null, w.message || w.code, ' ', h('span', { class: 'muted mono small' }, '(' + (w.path || '') + ')')))))
+    if (slow) {
+      const tick = h('input', { type: 'checkbox', onchange: () => { reviewBtn.disabled = !tick.checked } })
+      add(box, h('label', { class: 'switch-row imp-accept' }, tick, h('span', null, t('import.slowAccept'))))
+    }
+    parts.push(box)
+  }
   fill(out, ...parts)
-  saveBtn.disabled = false
-  const save = async () => {
-    saveBtn.disabled = true
+  reviewBtn.disabled = slow
+  const showConfirm = () => {
+    if (reviewBtn.disabled) return
+    const replaceBtn = F.button(t('import.replace'), () => save(replaceBtn), { variant: 'primary', plain: true })
+    fill(confirmView,
+      h('h3', null, t('import.confirmTitle')),
+      h('p', null, t('import.confirmText', counts)),
+      h('div', { class: 'dlg-actions' }, F.button(t('import.back'), () => show(listView), { plain: true }), replaceBtn))
+    show(confirmView)
+  }
+  const show = (view) => {
+    listView.classList.toggle('hidden', view !== listView)
+    confirmView.classList.toggle('hidden', view !== confirmView)
+  }
+  const save = async (btn) => {
+    btn.disabled = true
     store.setDraft(menu, 'import')
     store.select(null)
     const ok = await store.save()
