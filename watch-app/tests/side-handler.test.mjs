@@ -389,3 +389,12 @@ test('Test in demo mode: the answer comes from the demo menu, no request leaves 
   assert.equal(calls.length, 0)
   assert.equal(st.data.supportText, before, 'the support text does not change')
 })
+
+test('a method name of Object.prototype is UNKNOWN_METHOD and sends nothing', async () => {
+  for (const method of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) {
+    const calls = []
+    const h = make(storage(), fakeFetch({}, { calls }))
+    await assert.rejects(h.handle({ method, params: { ctx: CTX } }), { code: 'UNKNOWN_METHOD', demo: false })
+    assert.equal(calls.length, 0, method)
+  }
+})

@@ -35,6 +35,10 @@ import { createDemo, DEMO_CALL_MS } from './demo.js'
 import { runSettingsTest, testSummary } from './settings-test.js'
 import { supportText } from './support.js'
 
+// The method names of messages.js. A Set, so that a name of
+// Object.prototype (toString, constructor, __proto__) is not a method.
+const KNOWN_METHODS = new Set(Object.values(METHODS))
+
 // getItem, setItem: settingsStorage.
 // fetch: the Zepp Side Service fetch shape (see ha-client.js).
 // timers ({ setTimeout, clearTimeout }), now: optional, for the tests.
@@ -232,7 +236,7 @@ export function createRequestHandler({ getItem, setItem, fetch, timers, now }) {
         write(SETTINGS_KEYS.demo, params.on === true ? '1' : '0')
         return { ok: true }
       }
-      if (!METHODS[method]) {
+      if (!KNOWN_METHODS.has(method)) {
         throw haError(ERROR_CODES.UNKNOWN_METHOD, { message: 'unknown method ' + String(method) })
       }
       settings = settingsNow()
