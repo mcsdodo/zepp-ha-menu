@@ -86,7 +86,7 @@ class CardTab extends HTMLElement {
     })
     while (tiles.length < 3) tiles.push(h('div', { class: 'wtile' }))
     tiles.push(h('div', { class: 'wtile' },
-      h('span', { class: 'tl', style: { color: '#d6d9dc' } }, F.iconView('home-assistant', 30), 'HA Menu'),
+      h('span', { class: 'tl', style: { color: '#d6d9dc' } }, F.iconView('home-automation', 30), 'HA Menu'),
       h('span', { class: 'nm' }, t('w.more'))))
     const title = (pv.card && pv.card.title) || 'HA Menu'
     const card = h('div', { class: 'wcard', role: 'img', 'aria-label': t('card.aria') },

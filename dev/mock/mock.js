@@ -100,7 +100,7 @@ export function render(text) {
 
 const TRUTH = (r) => ['false', '0', 'no', 'off', 'none', ''].indexOf(String(r).trim().toLowerCase()) === -1
 const DOMAIN_ICON = { light: 'lightbulb', switch: 'power-socket-eu', fan: 'fan', lock: 'lock', cover: 'garage', valve: 'valve', climate: 'thermostat', media_player: 'television', alarm_control_panel: 'shield-home', sensor: 'gauge', input_number: 'gauge', number: 'gauge', input_boolean: 'toggle-switch-variant', script: 'play', button: 'power' }
-const TYPE_ICON = { action: 'play', toggle: 'power', info: 'gauge', group: 'folder-home', cover: 'garage', level: 'gauge', select: 'home-switch', app: 'home-assistant' }
+const TYPE_ICON = { action: 'play', toggle: 'power', info: 'gauge', group: 'folder-home', cover: 'garage', level: 'gauge', select: 'home-switch', app: 'home-automation' }
 
 function recordOf(it, errors, hidden) {
   const ent = it.entity && STATES[it.entity]

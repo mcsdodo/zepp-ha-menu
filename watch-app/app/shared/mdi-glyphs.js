@@ -151,7 +151,6 @@ export const MDI_GLYPHS = {
   'dishwasher': 0xe08f,
   'dishwasher-alert': 0xe090,
   'dishwasher-off': 0xe091,
-  'dolby': 0xe092,
   'door': 0xe093,
   'door-closed': 0xe094,
   'door-closed-cancel': 0xe095,
@@ -258,7 +257,6 @@ export const MDI_GLYPHS = {
   'home-alert': 0xe0fa,
   'home-alert-outline': 0xe0fb,
   'home-analytics': 0xe0fc,
-  'home-assistant': 0xe0fd,
   'home-automation': 0xe0fe,
   'home-battery': 0xe0ff,
   'home-battery-outline': 0xe100,
@@ -663,9 +661,7 @@ export const MDI_GLYPHS = {
   'window-shutter-auto': 0xe28f,
   'window-shutter-cog': 0xe290,
   'window-shutter-open': 0xe291,
-  'window-shutter-settings': 0xe292,
-  'z-wave': 0xe293,
-  'zigbee': 0xe294
+  'window-shutter-settings': 0xe292
 }
 
 // The code points of the icons of the rules, for the watch (shared/assets.js). A

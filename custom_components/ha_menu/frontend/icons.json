@@ -145,7 +145,6 @@
 "dishwasher",
 "dishwasher-alert",
 "dishwasher-off",
-"dolby",
 "door",
 "door-closed",
 "door-closed-cancel",
@@ -252,7 +251,6 @@
 "home-alert",
 "home-alert-outline",
 "home-analytics",
-"home-assistant",
 "home-automation",
 "home-battery",
 "home-battery-outline",
@@ -657,7 +655,5 @@
 "window-shutter-auto",
 "window-shutter-cog",
 "window-shutter-open",
-"window-shutter-settings",
-"z-wave",
-"zigbee"
+"window-shutter-settings"
 ]

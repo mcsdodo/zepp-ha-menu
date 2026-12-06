@@ -49,9 +49,10 @@ export function rightSrc(right) {
   return RIGHTS.indexOf(right) !== -1 ? 'icons/' + right + '.png' : ''
 }
 
-// The glyph 'home-assistant' of the card with no data. A literal, so that the
-// card does not load all of MDI_GLYPHS (tests/card-model.test.mjs checks it).
-export const LOGO_GLYPH = 0xe0fd
+// The glyph 'home-automation': the logo of the setup page, of the card with no
+// data and of the tile "More". A literal, so that the card does not load all of
+// MDI_GLYPHS (tests/assets.test.mjs checks it).
+export const LOGO_GLYPH = 0xe0fe
 
 export const BACK_SRC = 'icons/back.png'
 

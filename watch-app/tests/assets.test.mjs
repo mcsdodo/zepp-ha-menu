@@ -14,6 +14,7 @@ import {
   LEADS,
   RIGHTS,
   DEFAULT_GLYPH,
+  LOGO_GLYPH,
   glyphFor,
   glyphText,
   COVER_SRCS,
@@ -113,7 +114,7 @@ test('the font has a glyph for each code point of mdi-glyphs.js (tools/make_icon
   const names = Object.keys(MDI_GLYPHS)
   assert.ok(names.length > 600, 'the "Home Automation" icons')
   for (const name of names) assert.ok(cps.has(MDI_GLYPHS[name]), name)
-  for (const name of ['circle-small', 'home-assistant', 'car']) assert.ok(cps.has(MDI_GLYPHS[name]), name)
+  for (const name of ['circle-small', 'home-automation', 'car']) assert.ok(cps.has(MDI_GLYPHS[name]), name)
 })
 
 // The offset of each table of a TrueType font, by tag.
@@ -156,6 +157,7 @@ test('each icon glyph has no left bearing and an advance of its ink width (tools
 
 test('the code points of assets.js are the ones of mdi-glyphs.js', () => {
   assert.equal(DEFAULT_GLYPH, MDI_GLYPHS['circle-small'])
+  assert.equal(LOGO_GLYPH, MDI_GLYPHS['home-automation'])
 })
 
 test('glyphFor: the glyph of the item, else circle-small', () => {

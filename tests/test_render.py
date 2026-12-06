@@ -182,7 +182,7 @@ async def test_icon_order(renderer: Renderer, hass: HomeAssistant) -> None:
     ]
     recs = records(renderer, *items)
     assert [recs[i["id"]]["icon"] for i in items] == [
-        "bed", "ceiling-light", "lightbulb", "play", "ceiling-light", "door", "gauge", "home-assistant",
+        "bed", "ceiling-light", "lightbulb", "play", "ceiling-light", "door", "gauge", "home-automation",
     ]
 
 

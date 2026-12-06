@@ -35,7 +35,7 @@ TYPE_ICONS: dict[str, str] = {
     "cover": "garage",
     "level": "gauge",
     "select": "home-switch",
-    "app": "home-assistant",
+    "app": "home-automation",
 }
 
 GROUP_FALLBACK = "folder-home"

@@ -104,7 +104,10 @@ def row_icon(name, x, y, size, color, center=True):
     """A row icon: the MDI glyph of the app font, as the watch draws it, in a box of
     size x size at x, y. center: in the middle of the box, as a TEXT widget with
     CENTER_H; else at the left edge of the box. A name that is not in the font: the old
-    stroke icon (ICON)."""
+    stroke icon (ICON). A name in neither (for example 'home-assistant' in an old spec that
+    --compare reads): 'circle-small', as the watch draws it (assets.js DEFAULT_GLYPH)."""
+    if name not in MDI and name not in ICON and 'circle-small' in MDI:
+        name = 'circle-small'
     if name not in MDI:
         return icon(name, x, y, size, color, 2.0 * ROW_K)
     path, advance = MDI[name]
@@ -308,7 +311,7 @@ def shortcut_body(s):
            for y in (y0 - h - 12, y0 + h + 12)]  # the next cards of the list
     out.append('<rect x="%.1f" y="%.1f" width="%d" height="%d" rx="40" fill="#16181b"/>' % (x0, y0, w, h))
     if not s.get('tiles'):
-        out.append(row_icon('home-assistant' if 'home-assistant' in MDI else 'lightbulb', CX - 32, y0 + 44, 64, '#d6d9dc'))
+        out.append(row_icon('home-automation', CX - 32, y0 + 44, 64, '#d6d9dc'))
         out.append(text(CX, y0 + 158, s['empty'][0], 26, '#fff', 600, 'middle'))
         out.append(text(CX, y0 + 194, s['empty'][1], 21, '#9aa0a6', 500, 'middle'))
         return ''.join(out)
@@ -527,7 +530,7 @@ def history_body(s):
 def setup_body(s):
     """The "Not set up" screen (SPEC.md, "Setup and demo"): the title, the hint, and one row
     "Try the demo"."""
-    out = [row_icon('home-assistant', CX - 28, 70, 56, '#d6d9dc'),
+    out = [row_icon('home-automation', CX - 28, 70, 56, '#d6d9dc'),
            text(CX, 178, s['title'], 30, '#fff', 700, 'middle')]
     y = 216
     for line in s['hint']:

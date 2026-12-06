@@ -936,9 +936,9 @@ The record field `icon` is a font name without `mdi:`. The first of these that i
 1. The `icon` field: the static value, or the result of its template (`mdi:<name>`).
 2. The `icon` attribute of the entity (`mdi:<name>`).
 3. The domain default of the entity: `light` `lightbulb`, `switch` `power-socket-eu`, `fan` `fan`, `lock` `lock`, `cover` `garage`, `valve` `valve`, `climate` `thermostat`, `media_player` `television`, `alarm_control_panel` `shield-home`, `sensor` `gauge`, `input_number` `gauge`, `number` `gauge`, `input_boolean` `toggle-switch-variant`, `script` `play`, `button` `power`.
-4. The type default: `action` `play`, `toggle` `power`, `info` `gauge`, `group` `folder-home`, `cover` `garage`, `level` `gauge`, `select` `home-switch`, `app` `home-assistant`.
+4. The type default: `action` `play`, `toggle` `power`, `info` `gauge`, `group` `folder-home`, `cover` `garage`, `level` `gauge`, `select` `home-switch`, `app` `home-automation`.
 
-All names above are in the font (read: [mdi-glyphs.js](watch-app/app/shared/mdi-glyphs.js)). The font list is the 661 names of `mdi-glyphs.js` (summary, `current.md` 2.6). The tool `tools/make_icons_json.py` writes them to `custom_components/ha_menu/frontend/icons.json` (a JSON list of names). The backend and the panel read that file. Builder 1 owns the tool and the file: it makes and commits `icons.json` as its first task, before builder 2 needs it. Builder 2 only reads it. A group with no icon of its own and no entity uses the icon of its first child whose icon is not a type default, else `folder-home` (the group rule of [icons.js](watch-app/app/shared/icons.js), read).
+All names above are in the font (read: [mdi-glyphs.js](watch-app/app/shared/mdi-glyphs.js)). The font list is the 657 names of `mdi-glyphs.js` (summary, `current.md` 2.6). The tool `tools/make_icons_json.py` writes them to `custom_components/ha_menu/frontend/icons.json` (a JSON list of names). The backend and the panel read that file. Builder 1 owns the tool and the file: it makes and commits `icons.json` as its first task, before builder 2 needs it. Builder 2 only reads it. A group with no icon of its own and no entity uses the icon of its first child whose icon is not a type default, else `folder-home` (the group rule of [icons.js](watch-app/app/shared/icons.js), read).
 
 ### 7.5 Time limits and the cache
 

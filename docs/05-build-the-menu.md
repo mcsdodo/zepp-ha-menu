@@ -147,7 +147,7 @@ After 5 wrong PINs in a row, HA locks the item for 5 min. Only a wrong PIN or a 
 
 ## Icons
 
-Each row has an icon from Material Design Icons (MDI), the icon set of HA. The watch has a font with 661 of these icons: the MDI icons of home automation, and `car` and `circle-small`. The page offers only the names of the font.
+Each row has an icon from Material Design Icons (MDI), the icon set of HA. The watch has a font with 657 of these icons: the MDI icons of home automation, and `car` and `circle-small`. The font has no brand or logo icons. The page offers only the names of the font.
 
 The first source that gives an icon of the font wins:
 

@@ -11,7 +11,7 @@ The code of HA Menu is under the MIT licence ([LICENSE](./LICENSE)). These parts
   - [watch-app/app/shared/mdi-glyphs.js](./watch-app/app/shared/mdi-glyphs.js) and [custom_components/ha_menu/frontend/icons.json](./custom_components/ha_menu/frontend/icons.json): the MDI icon names and their code points in the subset font.
   - [watch-app/app/assets/default.r/icon.png](./watch-app/app/assets/default.r/icon.png): the app icon, made from the MDI glyph `home-assistant` by [watch-app/tools/make_app_icon.py](./watch-app/tools/make_app_icon.py).
 
-Pictogrammers states that icons in the "Brand / Logos" category are not covered by its licence. The subset font has 4 such glyphs: `home-assistant`, `z-wave`, `zigbee` and `dolby`.
+Pictogrammers states that icons in the "Brand / Logos" category are not covered by its licence. The subset font has no glyph of this category: `make_icon_font.py` leaves out each icon with the MDI tag "Brand / Logo".
 
 ## @zeppos/zml
 

@@ -372,7 +372,7 @@
         {"icon": "garage", "name": "Garage", "sub": "zatvorené", "tone": "ok"},
         {"icon": "door", "name": "Front door", "sub": "odomknuté", "tone": "bad"},
         {"icon": "bed", "name": "Goodnight", "sub": "", "tone": "muted"},
-        {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
+        {"icon": "home-automation", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
       ],
       "text": [
         "Swipe up on the face to see it. The card shows the 3 tiles that the user chose on the HA page (in the sample home: Garage, Front door, Goodnight): icon, state and name. An open or unlocked item has a red tile. The 4th tile, \"Ďalšie\", opens the app.",
@@ -391,7 +391,7 @@
         {"icon": "garage", "name": "Garage", "sub": "zatvorené", "tone": "ok"},
         {"icon": "door", "name": "Front door", "sub": "zamknuté", "tone": "ok"},
         {"icon": "lightbulb", "name": "Lamp", "sub": "60 %", "tone": "on"},
-        {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
+        {"icon": "home-automation", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
       ],
       "text": [
         "On the HA page the user picks the 3 item tiles (from all levels of the menu) and a card title from a template. The 4th tile \"Ďalšie\" stays.",
@@ -410,7 +410,7 @@
         {"icon": "garage", "name": "Garage", "sub": "zatvorené", "tone": "ok"},
         {"icon": "door", "name": "Front door", "sub": "odomknuté", "tone": "bad"},
         {"icon": "bed", "name": "Goodnight", "sub": "", "tone": "muted"},
-        {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
+        {"icon": "home-automation", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
       ],
       "text": [
         "You will see this one most often. The card shows the states of the last time the app was open. It does not read HA.",
@@ -438,7 +438,7 @@
         {"icon": "garage", "name": "Garage", "sub": "zatvorené", "tone": "ok"},
         {"icon": "door", "name": "Front door", "sub": "odomknuté", "tone": "bad"},
         {"icon": "bed", "name": "Goodnight", "sub": "", "tone": "muted"},
-        {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
+        {"icon": "home-automation", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
       ],
       "text": [
         "The card compares the build of the app that wrote the cache with its own build. If they differ (a new install while the card ran), the title line shows \"Reštartuj hodinky\" in red, with the age."
@@ -455,7 +455,7 @@
         {"icon": "garage", "name": "Garage", "sub": "zatvorené", "tone": "ok"},
         {"icon": "door", "name": "Front door", "sub": "zamknuté", "tone": "ok"},
         {"icon": "bed", "name": "Goodnight", "sub": "", "tone": "muted"},
-        {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
+        {"icon": "home-automation", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
       ],
       "text": [
         "In demo mode the card shows \"Demo\" next to the title. Its taps go to the demo, as in the app."

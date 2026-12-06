@@ -11,7 +11,8 @@ MDI_DIR holds the two MDI npm packages, unpacked (outside the repository):
 
 The script writes (SPEC.md, "Row icons"):
   - watch-app/app/assets/default.r/fonts/mdi.ttf  the subset font: the icons with the MDI tag
-                                                  "Home Automation", and EXTRA.
+                                                  "Home Automation", and EXTRA, but not the
+                                                  icons with the tag "Brand / Logo".
   - watch-app/app/shared/mdi-glyphs.js            the MDI name of each icon and its code point
                                                   in that font.
   - watch-app/tools/MDI-LICENSE.txt               the license of the MDI package.
@@ -20,6 +21,11 @@ MDI puts its icons at U+F0001 and up, above U+FFFF. --pua moves them to U+E000 a
 the order of the names. The app needs --pua: on the watch, the system emoji font has its own
 glyphs at the MDI code points, and it wins over the font of the app (seen on the watch: the
 garage row showed a handshake emoji, the car row a wine glass).
+
+The font has no icon with the MDI tag "Brand / Logo" (in TAG: dolby, home-assistant,
+z-wave, zigbee). Pictogrammers: "Icons in the "Brand / Logos" category are not covered by
+this license." Their code points stay free, so each other icon keeps its code point (a menu
+of an older app version in the cache of the watch keeps its glyphs).
 
 Each icon glyph starts at x = 0, and its advance width is its ink width (set_ink_metrics).
 The watch draws a glyph with its left ink edge at the pen position: it ignores the left
@@ -39,6 +45,8 @@ from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
 
 VERSION = '7.4.47'
 TAG = 'Home Automation'
+# Icons with this tag are not in the font (see the top).
+BRAND = 'Brand / Logo'
 # Icons that the rules of shared/icons.js give and that are not in TAG.
 EXTRA = ['car', 'circle-small']
 # The icons of the rules (shared/icons.js ROW_ICONS). The watch keeps their code points
@@ -81,10 +89,13 @@ def main():
 
     icons = json.load(open(os.path.join(mdi, 'svg', 'package', 'meta.json'), encoding='utf-8'))
     by_name = {m['name']: int(m['codepoint'], 16) for m in icons}
-    names = sorted({m['name'] for m in icons if TAG in m.get('tags', [])} | set(EXTRA))
+    brand = {m['name'] for m in icons if BRAND in m.get('tags', [])}
     missing = [n for n in EXTRA if n not in by_name]
     if missing:
         sys.exit('not in MDI: %s' % ', '.join(missing))
+    # slots: the order of the code points, with the brand icons. names: the icons of the font.
+    slots = sorted({m['name'] for m in icons if TAG in m.get('tags', [])} | set(EXTRA))
+    names = [n for n in slots if n not in brand]
 
     opts = subset.Options()
     opts.layout_features = []
@@ -99,7 +110,9 @@ def main():
     glyphs = {}
     if pua:
         new = {}
-        for i, n in enumerate(names):
+        for i, n in enumerate(slots):
+            if n in brand:
+                continue
             new[0xE000 + i] = cmap[by_name[n]]
             glyphs[n] = 0xE000 + i
         for t in font['cmap'].tables:
