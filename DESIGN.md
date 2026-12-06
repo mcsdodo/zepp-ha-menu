@@ -1508,7 +1508,7 @@ A table from `ha_menu/watches/list`: HA user, Watch (model name), App version (w
 | `frontend/load-ha-elements.js` | the load trick (11.2) |
 | `frontend/fields.js` | the field functions with the fallback |
 | `frontend/api.js` | one function for each websocket command of section 5 |
-| `frontend/model.js` | pure functions: new id, add, move, delete, type change, draft diff, tile slots, the export file check of the import. No DOM, no `hass`. |
+| `frontend/model.js` | pure functions: new id, add, move, delete, type change, draft diff, tile slots, the export file check of the import, the line and the marks of an imported item (11.8). No DOM, no `hass`. |
 | `frontend/tabs/menu-tab.js`, `card-tab.js`, `watches-tab.js`, `settings-tab.js` | the tabs |
 | `frontend/components/item-list.js`, `item-editor.js`, `watch-preview.js`, `import-dialog.js`, `area-dialog.js`, `token-dialog.js` | the parts |
 | `frontend/components/template-field.js`, `pin-control.js`, `row-text.js` | a template field with its live preview; the PIN state and buttons; the state line and the tone of a row as the watch shows them (8.5) |

@@ -33,7 +33,7 @@ After "Check the token", "User not allowed", "Install HA Menu in HA" or an updat
 | Bad item, Bad value | The item or the value is not right, for example a level value outside the limits. | Check the item on the HA page. |
 | Set the PIN in HA | The item has the PIN mode "HA Menu checks the PIN", but no PIN is set. This happens after an import. | Set the PIN in the Safety block of the item. |
 | Locked for N min | 5 wrong PINs in a row. | Wait 5 min. In the PIN mode "HA Menu checks the PIN", **Unlock** in the Safety block of the item ends the lock. |
-| template error | A template of the item fails. | Check the template in the editor: the live preview shows the error. |
+| template error | A template of the item fails, or the template failed the time check of the save (a slow template). | Check the template in the editor: the live preview shows the error. For a slow template: make it faster, then save again. |
 | not supported | The watch app does not know the item type. | Update the watch app. |
 
 ## The card
