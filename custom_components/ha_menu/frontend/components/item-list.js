@@ -15,9 +15,42 @@ class ItemList extends HTMLElement {
     this.store = store
     this.actions = actions // {addItem(), addFromArea()}
     this.expanded = new Set()
-    this.offs = ['draft', 'preview', 'select', 'errors', 'info'].map((ev) => store.on(ev, () => this.render()))
+    this.dragging = false
+    this.held = false
+    this.parentKey = this.parentOfSelected()
+    this.openParents()
+    this.offs = ['draft', 'preview', 'errors', 'info'].map((ev) => store.on(ev, () => {
+      // The "List" select of the editor can move the selected item into a
+      // closed group: open it, so the selected row shows.
+      const pk = this.parentOfSelected()
+      if (pk !== this.parentKey) { this.parentKey = pk; this.openParents() }
+      this.render()
+    }))
+    this.offs.push(store.on('select', () => {
+      this.parentKey = this.parentOfSelected()
+      this.openParents()
+      this.render()
+    }))
+    // ha-sortable fires drag-start and drag-end (they bubble). A new list
+    // during a drag removes the row that SortableJS holds, and the drop does
+    // nothing. So the list does not draw itself again during a drag. The
+    // render waits until ha-sortable has put the row back after drag-end.
+    this.addEventListener('drag-start', () => { this.dragging = true })
+    this.addEventListener('drag-end', () => {
+      setTimeout(() => {
+        this.dragging = false
+        if (this.held) { this.held = false; this.render() }
+      }, 0)
+    })
     this.render()
     return this
+  }
+
+  // The id of the parent group of the selected item, or ''.
+  parentOfSelected() {
+    const s = this.store
+    const f = s.selectedId && s.draft ? M.find(s.draft, s.selectedId) : null
+    return f && f.parent ? f.parent.id : ''
   }
 
   disconnectedCallback() {
@@ -37,8 +70,8 @@ class ItemList extends HTMLElement {
 
   render() {
     const s = this.store
+    if (this.dragging) { this.held = true; return }
     if (!s.draft) { clear(this); return }
-    this.openParents()
     const menu = s.draft
     const records = (s.preview && s.preview.records) || {}
     const limits = s.limits
@@ -80,7 +113,8 @@ class ItemList extends HTMLElement {
     this.restoreFocus(focus)
   }
 
-  // The list draws itself again on each draft, preview and select event. The
+  // The list draws itself again on each draft, preview and select event
+  // (not during a drag). The
   // focused row or row button is then a new element: these two functions
   // put the keyboard focus back on the same control of the same item.
   focusKey() {
