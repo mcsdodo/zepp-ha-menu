@@ -66,7 +66,8 @@ async def test_each_rule(hass: HomeAssistant, garmin: dict[str, Any]) -> None:
     assert garage["entity"] == "cover.garage_door"
     assert garage["state"] == garmin["items"][0]["content"]
     assert garage["emoji_marks"] is True
-    assert garage["tap"] == {"action": "cover.stop_cover", "data": {"entity_id": "cover.garage_door"}}
+    # data.entity_id moves to the target, where the panel action editor shows it
+    assert garage["tap"] == {"action": "cover.stop_cover", "target": {"entity_id": "cover.garage_door"}}
     assert "confirm" not in garage
 
     # enabled false: hidden

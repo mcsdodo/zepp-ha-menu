@@ -1413,7 +1413,7 @@ Notes:
 | an emoji code point (ranges of `emoji.js`) in `content` | `emoji_marks: true` |
 | `entity` | `entity`, when it matches the entity id pattern |
 | `tap_action.service`, else `tap_action.action` | `tap.action` (must match `^[a-z0-9_]+\.[a-z0-9_]+$`, else the item has no valid action) |
-| `tap_action.data` | `tap.data`, as it is (an `entity_id` stays in `data`) |
+| `tap_action.data` | `tap.data`, as it is, except `entity_id`: an entity id or a list of entity ids moves to `tap.target.entity_id` when the target has none, because the action editor of the panel reads the target. HA takes both forms. |
 | `tap_action.confirm`: a text | `confirm: {"text": "<text>"}` (cut to 40, a note when cut) |
 | `tap_action.confirm`: `true` | `confirm: {}` (the text is "`<name>?`", as now) |
 | `tap_action.confirm` on a `toggle` | dropped: the app ignores it now (a note) |

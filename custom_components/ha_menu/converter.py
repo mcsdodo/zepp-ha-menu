@@ -81,6 +81,12 @@ def _garmin_signal(items: Any, depth: int = 0) -> bool:
     return False
 
 
+def _entity_ids(value: Any) -> bool:
+    """True for an entity id or a list of entity ids (a string with one dot)."""
+    values = value if isinstance(value, list) else [value]
+    return bool(values) and all(isinstance(v, str) and v.count(".") == 1 and "{" not in v for v in values)
+
+
 def detect_format(data: Any) -> str | None:
     """The format of an import file: "ha_menu", "garmin" or None (DESIGN.md 6.9)."""
     if not isinstance(data, dict):
@@ -279,6 +285,14 @@ class GarminConverter:
                             self.note(f"{path}.tap_action.target.{k}", f"The target key {k} is dropped")
                     if kept:
                         tap["target"] = kept
+                # The old format puts the entity in data.entity_id. The action
+                # editor of the panel reads the target, so the entity moves
+                # there when the target has no entity_id. HA takes both.
+                moved = tap.get("data", {}).get("entity_id")
+                if _entity_ids(moved) and "entity_id" not in tap.get("target", {}):
+                    tap.setdefault("target", {})["entity_id"] = tap["data"].pop("entity_id")
+                    if not tap["data"]:
+                        del tap["data"]
             item["tap"] = tap
 
         # confirm and pin of the tap action
