@@ -10,6 +10,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+import voluptuous as vol
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -361,6 +362,10 @@ async def test_502_other_exception_gives_the_class_name(
     assert (status, answer["code"]) == (502, "action_failed")
     assert answer["detail"] == "ConnectionError" and answer["message"] == "ConnectionError"
     assert "10.1.2.3" in caplog.text
+    # The schema check of the service data gives its text, as an HA error does.
+    services.fail = vol.Invalid("expected int for dictionary value")
+    status, answer = await post(phone, body("echo01"))
+    assert (status, answer["detail"]) == (502, "expected int for dictionary value")
 
 
 # ---------------------------------------------------------------- replay
