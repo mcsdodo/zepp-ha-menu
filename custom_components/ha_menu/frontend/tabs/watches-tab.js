@@ -58,10 +58,10 @@ class WatchesTab extends HTMLElement {
         h('td', null, user),
         h('td', null, w.model || t('watches.unknownModel')),
         h('td', { style: { whiteSpace: 'nowrap' } }, t('watches.app', { app: w.app || '?', api: w.api == null ? '?' : w.api })),
-        h('td', { style: { whiteSpace: 'nowrap', color: w.rev_seen ? (cur ? 'var(--hm-ok)' : 'var(--hm-warn)') : 'var(--hm-muted)' } },
+        h('td', { style: { whiteSpace: 'nowrap', color: w.rev_seen ? (cur ? 'var(--hm-ok-text)' : 'var(--hm-warn-text)') : 'var(--hm-muted)' } },
           w.rev_seen ? String(w.rev_seen).slice(0, 4) + ', ' + (cur ? t('watches.current') : t('watches.old')) : '-'),
         h('td', { style: { whiteSpace: 'nowrap' } }, age(w.last_call || w.last_seen)),
-        h('td', { style: { color: err ? 'var(--hm-bad)' : 'var(--hm-muted)' } }, err ? err + (w.last_error.at ? ', ' + age(w.last_error.at) : '') : t('watches.noError')),
+        h('td', { style: { color: err ? 'var(--hm-bad-text)' : 'var(--hm-muted)' } }, err ? err + (w.last_error.at ? ', ' + age(w.last_error.at) : '') : t('watches.noError')),
         h('td', null, F.button(t('watches.forget'), () => this.forget(w), { variant: 'plain' })))
     })
     fill(this.body, h('div', { class: 'table-wrap' }, h('table', null,

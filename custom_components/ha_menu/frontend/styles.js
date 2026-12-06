@@ -38,11 +38,21 @@ export const CSS = `
   --hm-tone-ok: #18753f;
   --hm-tone-on: #a64d00;
   --hm-tone-bad: #c62828;
+  /* The text colors of a warning, a success and an error. The theme colors
+     (--hm-warn, --hm-ok, --hm-bad) are too light for text on a light card,
+     so the light theme uses darker colors (contrast 4.5:1 or more). The
+     theme colors stay for borders. */
+  --hm-warn-text: #8a5a00;
+  --hm-ok-text: #18753f;
+  --hm-bad-text: #c62828;
 }
 :host([dark]) {
   --hm-tone-ok: #3ddc84;
   --hm-tone-on: #ff9933;
   --hm-tone-bad: #ff5a52;
+  --hm-warn-text: #ffa600;
+  --hm-ok-text: #3ddc84;
+  --hm-bad-text: #ff6b63;
 }
 * { box-sizing: border-box; }
 h1, h2, h3 { margin: 0; font-weight: 500; }
@@ -60,9 +70,9 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--hm-accent)
 .mono { font-family: var(--hm-mono); font-size: 13px; }
 .muted { color: var(--hm-muted); }
 .small { font-size: 13px; }
-.warn-text { color: var(--hm-warn); }
-.err-text { color: var(--hm-bad); white-space: pre-line; }
-.ok-text { color: var(--hm-ok); }
+.warn-text { color: var(--hm-warn-text); }
+.err-text { color: var(--hm-bad-text); white-space: pre-line; }
+.ok-text { color: var(--hm-ok-text); }
 .hidden { display: none !important; }
 
 .top { position: sticky; top: 0; z-index: 3; background: var(--app-header-background-color, var(--hm-card)); color: var(--app-header-text-color, var(--primary-text-color)); border-bottom: 1px solid var(--hm-border); }
@@ -75,12 +85,12 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--hm-accent)
 .tab { height: 38px; padding: 0 16px; border-radius: 19px; border: 0; background: transparent; color: inherit; font-weight: 500; cursor: pointer; }
 .tab[aria-selected=true] { background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.18); color: var(--hm-accent); }
 .top-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.dirty-note { color: var(--hm-warn); font-size: 13px; }
+.dirty-note { color: var(--hm-warn-text); font-size: 13px; }
 
 .btn { height: 38px; padding: 0 16px; border-radius: 19px; border: 1px solid var(--hm-border); background: transparent; color: inherit; cursor: pointer; white-space: nowrap; }
 .btn:hover:not([disabled]) { background: var(--hm-field); }
 .btn.primary { background: var(--hm-accent); border-color: var(--hm-accent); color: var(--text-primary-color, #fff); font-weight: 500; }
-.btn.danger { color: var(--hm-bad); border-color: var(--hm-bad); }
+.btn.danger { color: var(--hm-bad-text); border-color: var(--hm-bad); }
 .btn.plain { border-color: transparent; }
 .btn[disabled] { opacity: 0.5; cursor: default; }
 .icon-btn { width: 32px; height: 32px; border-radius: 16px; border: 0; background: transparent; color: var(--hm-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
@@ -140,7 +150,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--hm-accent)
 .irow .ud { display: flex; flex-direction: column; }
 .irow .ud .icon-btn { width: 22px; height: 20px; border-radius: 6px; }
 .children { margin-left: 22px; padding-left: 8px; border-left: 2px solid var(--hm-border); }
-.list-warn { color: var(--hm-warn); font-size: 12px; padding: 2px 8px; }
+.list-warn { color: var(--hm-warn-text); font-size: 12px; padding: 2px 8px; }
 .list-foot { display: flex; gap: 8px; padding-top: 12px; flex-wrap: wrap; }
 .list-foot > * { flex: 1 1 auto; }
 .chip-ed { border: 1px solid var(--hm-border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -176,8 +186,8 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--hm-accent)
 .undo-bar { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--hm-field); font-size: 13px; }
 .ed-foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--hm-border); padding-top: 16px; margin-top: 16px; }
 .empty { color: var(--hm-muted); padding: 24px; text-align: center; }
-.field-error { color: var(--hm-bad); font-size: 12px; }
-.err-list { margin: 0; padding-left: 18px; color: var(--hm-bad); font-size: 13px; }
+.field-error { color: var(--hm-bad-text); font-size: 12px; }
+.err-list { margin: 0; padding-left: 18px; color: var(--hm-bad-text); font-size: 13px; }
 
 /* watch preview */
 .watch-bezel { width: 312px; height: 312px; border-radius: 50%; background: #2a2d33; padding: 12px; }
@@ -204,7 +214,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--hm-accent)
 .w-chev { width: 16px; height: 16px; border-right: 3.5px solid #9aa0a6; border-top: 3.5px solid #9aa0a6; transform: rotate(45deg); margin-right: 8px; }
 .w-empty { position: absolute; left: 60px; right: 60px; top: 220px; text-align: center; font-size: 24px; color: #9aa0a6; }
 .watch-note { text-align: center; color: var(--hm-muted); font-size: 13px; line-height: 1.5; }
-.watch-warn { color: var(--hm-warn); font-size: 13px; text-align: center; }
+.watch-warn { color: var(--hm-warn-text); font-size: 13px; text-align: center; }
 
 /* card tab */
 .card-stage { background: #000; border-radius: 20px; padding: 32px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px; flex: 1 1 460px; min-width: 0; }
@@ -239,7 +249,9 @@ td { padding: 12px; border-top: 1px solid var(--hm-border); vertical-align: midd
 .dlg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .token-box { font-family: var(--hm-mono); font-size: 12px; word-break: break-all; padding: 10px; border-radius: 8px; background: var(--hm-field); border: 1px solid var(--hm-border); user-select: all; }
 .sug-group { border: 1px solid var(--hm-border); border-radius: 10px; padding: 8px 12px; }
-.sug-row { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.sug-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 34px; padding: 2px 0; }
+.sug-row .sug-name { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.sug-row .sug-entity { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; padding-left: 28px; }
 details summary { cursor: pointer; color: var(--hm-muted); }
 .diff-list { margin: 0; padding-left: 18px; font-size: 13px; }
 `

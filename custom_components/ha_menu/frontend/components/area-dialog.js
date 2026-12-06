@@ -56,8 +56,10 @@ export function openAreaDialog(store, target, onAdd) {
     const row = (it) => {
       const cb = h('input', { type: 'checkbox', onchange: () => { chosen.set(it.id, cb.checked); count() } })
       cb.checked = !!chosen.get(it.id)
-      return h('label', { class: 'sug-row' }, cb, h('span', null, it.name), h('span', { class: 'kind muted small' }, t('type.' + it.type)),
-        h('span', { class: 'muted small mono' }, it.entity || ''))
+      // The entity id is on its own line, so a long id does not push the
+      // row out of a narrow dialog.
+      return h('label', { class: 'sug-row' }, cb, h('span', { class: 'sug-name' }, it.name), h('span', { class: 'kind muted small' }, t('type.' + it.type)),
+        it.entity ? h('span', { class: 'sug-entity muted small mono' }, it.entity) : null)
     }
     const nameInput = h('input', { type: 'text', value: groupName, maxlength: store.limits.name || 32, oninput: (ev) => { groupName = ev.target.value; count() } })
     const countEl = h('p', { class: 'muted' })
