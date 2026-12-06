@@ -1535,11 +1535,12 @@ The panel never computes `rev`, `arev` or records. The backend validates each sa
 
 - versions: integration, `api`, `api_min`, HA version.
 - options: `hold_s`, `toggle_wait_s`, `template_limit_s`, the count of allowed users, and if any allowed user is an admin (boolean).
-- menu stats: the count of items by type, groups, list levels, hidden items, items with a confirm, a `when`, a PIN (by mode), a `visible`; the count of chips and tiles; the count of template fields; the `rev`; load errors (codes only).
+- menu stats: the count of items by type, groups, list levels, hidden items, items with a confirm, a `when`, a PIN (by mode), a `visible`; the count of chips and tiles; the count of template fields; the `rev`; load errors and load warnings (codes only).
 - render stats: for each item id: the type, the last render error class (for example `TemplateError`, no text), the maximum render time in ms.
 - PIN: for each PIN item id: set or not, locked or not. Never a hash or a salt.
 - calls: counts by answer code since the start of HA.
 - watches: for each record: the model, `app`, `api`, if `rev_seen` is current, the age of `last_seen` in hours, `last_error.code`, counts. No user id, no watch key.
+- An entry that did not load (for example `setup_error`, a store file that cannot be read) has no runtime data. Its download has only the versions, `entry_state` and `"loaded": false`, not an error.
 
 **Not in the file:** addresses, tokens, user names and ids, item names, entity ids, template texts, action names and data, PIN data. The menu itself is not in the file: the user exports it on purpose when needed.
 

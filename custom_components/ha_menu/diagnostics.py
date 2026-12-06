@@ -93,6 +93,10 @@ def _menu_stats(runtime: HaMenuRuntime) -> dict[str, Any]:
     }
 
 
+def _versions() -> dict[str, Any]:
+    return {"integration": INTEGRATION_VERSION, "api": API, "api_min": API_MIN, "home_assistant": HA_VERSION}
+
+
 async def async_build(hass: HomeAssistant, runtime: HaMenuRuntime) -> dict[str, Any]:
     """The diagnostics content of DESIGN.md 13."""
     options = runtime.options
@@ -135,7 +139,7 @@ async def async_build(hass: HomeAssistant, runtime: HaMenuRuntime) -> dict[str, 
         for record in sorted(runtime.watches.records.values(), key=lambda r: -r.get("last_seen", 0))
     ]
     data = {
-        "versions": {"integration": INTEGRATION_VERSION, "api": API, "api_min": API_MIN, "home_assistant": HA_VERSION},
+        "versions": _versions(),
         "options": {
             CONF_HOLD_S: options[CONF_HOLD_S],
             CONF_TOGGLE_WAIT_S: options[CONF_TOGGLE_WAIT_S],
@@ -153,5 +157,12 @@ async def async_build(hass: HomeAssistant, runtime: HaMenuRuntime) -> dict[str, 
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
-    """The HA diagnostics download of the entry."""
-    return await async_build(hass, entry.runtime_data)
+    """The HA diagnostics download of the entry.
+
+    An entry that did not load (for example setup_error) has no runtime data:
+    the file then has the versions and the state of the entry only.
+    """
+    runtime = getattr(entry, "runtime_data", None)
+    if runtime is None:
+        return {"versions": _versions(), "entry_state": entry.state.value, "loaded": False}
+    return await async_build(hass, runtime)

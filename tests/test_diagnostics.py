@@ -83,3 +83,25 @@ async def test_load_errors_are_codes_only(hass: HomeAssistant, entry: MockConfig
     data = await async_build(hass, runtime)
     assert data["menu"]["load_errors"] == ["too_long"]
     assert "Kitchen secret" not in json.dumps(data)
+
+
+async def test_entry_that_failed_setup(hass: HomeAssistant, hass_client: Any) -> None:
+    """A download for an entry in setup_error gives the versions, not a 500."""
+    from unittest.mock import patch
+
+    from homeassistant.config_entries import ConfigEntryState
+    from homeassistant.setup import async_setup_component
+
+    from custom_components.ha_menu.const import DOMAIN
+
+    assert await async_setup_component(hass, "diagnostics", {})
+    entry = MockConfigEntry(domain=DOMAIN, title="HA Menu", data={}, options={})
+    entry.add_to_hass(hass)
+    with patch("custom_components.ha_menu.runtime.HaMenuRuntime.async_load", side_effect=OSError("disk")):
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    data = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    assert data["loaded"] is False
+    assert data["entry_state"] == "setup_error"
+    assert set(data["versions"]) == {"integration", "api", "api_min", "home_assistant"}
