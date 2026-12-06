@@ -369,6 +369,12 @@ with sync_playwright() as p:
         ctext = ev("window.__p.shadowRoot.textContent")
         couts = ev("Array.from(window.__p.shadowRoot.querySelector('ha-menu-card-tab').querySelectorAll('.tpl-out')).map(e => e.textContent)")
         check("card", "card title preview renders 'Alarm disarmed'", any(o.strip() == "Alarm disarmed" for o in couts), couts)
+        SEL = "window.__p.shadowRoot.querySelector('ha-menu-card-tab').querySelector('select[aria-label=\"SELECT on the card\"]')"
+        check("card", "SELECT on the card shows card.select", ev(SEL + ".value") == "m2x1bb", ev(SEL + ".value"))
+        ev(SEL + ".value = ''; " + SEL + ".dispatchEvent(new Event('change', {bubbles: true}))")
+        sleep(0.5)
+        check("card", "Open the app: card.select leaves the draft", ev("'select' in window.__p.store.draft.card") is False, ev("window.__p.store.draft.card"))
+        ev("window.__p.store.discard()")
 
         # Watches tab: the harness phone
         pg.click(f"{P} .tab >> text=Watches")

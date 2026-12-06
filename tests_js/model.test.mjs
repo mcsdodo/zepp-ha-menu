@@ -275,3 +275,29 @@ test('isExportFile: only an object with "format": "ha_menu" (DESIGN.md 6.9)', ()
   assert.equal(M.isExportFile(null), false)
   assert.equal(M.isExportFile('ha_menu'), false)
 })
+
+test('setSelect: an item id, or empty for "Open the app" (DESIGN.md 11.5)', () => {
+  let m = example()
+  delete m.card.select
+  m = M.setSelect(m, 'a1z9ii')
+  assert.equal(m.card.select, 'a1z9ii')
+  assert.equal(M.selectOf(m), 'a1z9ii')
+  const back = M.setSelect(m, '')
+  assert.equal('select' in back.card, false, 'empty select leaves no field')
+  assert.equal(M.selectOf(back), '')
+  const ex = example()
+  delete ex.card.select
+  assert.equal(M.sameMenu(back, ex), true)
+})
+
+test('removeItem and setHidden: the select item leaves card.select', () => {
+  let m = M.setSelect(example(), 'a1z9ii')
+  m = M.removeItem(m, 'g5h7hh')
+  assert.equal(M.selectOf(m), '')
+  m = M.setSelect(example(), 'm2x1bb')
+  m = M.setHidden(m, 'm2x1bb', true)
+  assert.equal(M.selectOf(m), '')
+  m = M.setSelect(example(), 'm2x1bb')
+  m = M.updateItem(m, 'm2x1bb', { name: 'Y' })
+  assert.equal(M.selectOf(m), 'm2x1bb')
+})

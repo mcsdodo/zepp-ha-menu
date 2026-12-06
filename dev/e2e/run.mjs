@@ -146,6 +146,7 @@ const walk = (list) => { for (const it of list) { byId[it.id] = it; if (it.items
 walk(menu.items)
 check('menu', 'hidden item h0d3nn not sent; 15 top items', !byId.h0d3nn && menu.items.length === 15, Object.keys(byId))
 check('menu', 'card tiles and title', JSON.stringify(menu.card.tiles) === '["k3f9aa","m2x1bb","q8w2cc"]' && menu.card.title === 'Alarm disarmed', menu.card)
+check('menu', 'card.select of the HA page (8.7)', menu.card.select === 'm2x1bb', menu.card)
 check('menu', '2 chips with glyph, 4 keys + glyph', menu.chips.length === 2 && menu.chips.every((c) => sameKeys(c, ['id', 'icon', 'text', 'color', 'glyph'])) && menu.chips[1].text === 'disarmed', menu.chips)
 const REC = ['state', 'raw', 'color', 'mark', 'icon', 'glyph']
 const shape = {

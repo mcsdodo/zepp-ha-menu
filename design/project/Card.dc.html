@@ -63,6 +63,12 @@ input,select,button{font:inherit}
 <div style="display: flex; gap: 10px; align-items: center; color: #9aa0a6; font-size: 13px"><span>Live preview</span><span style="padding: 4px 10px; border-radius: 12px; border: 1px solid #3a3f48; color: #e3e5e8">{{title}}</span><span>Empty: "HA Menu"</span></div>
 </div>
 
+<div style="background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 500">SELECT on the card</h2>
+<select aria-label="SELECT on the card" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3f48; background: #15181c; color: #e3e5e8; font-size: 16px"><option>Garáž</option><option>Open the app</option></select>
+<span style="color: #9aa0a6; font-size: 13px; line-height: 1.5">SELECT acts as a tap on the tile of the item: 2 presses, 3 with a confirm. The item does not have to be a tile. Default: "Open the app".</span>
+</div>
+
 <div style="background: #1c1f24; border: 1px solid #2c3038; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; color: #c4c7cc; line-height: 1.5">
 <h2 style="margin: 0; font-size: 16px; font-weight: 500; color: #e3e5e8">How the card works</h2>
 <span>The card cannot use Bluetooth. It shows the states and the title from the last time the app read them, with their age.</span>
@@ -72,7 +78,7 @@ input,select,button{font:inherit}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":880}}'>
 class Component extends DCLogic {
   renderVals() {
     const P = {

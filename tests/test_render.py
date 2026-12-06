@@ -10,7 +10,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.ha_menu import icons
-from custom_components.ha_menu.render import Renderer, truth
+from custom_components.ha_menu.render import Renderer, card_select, truth
 from custom_components.ha_menu.runtime import HaMenuRuntime
 
 from .conftest import load_fixture, save_menu
@@ -304,3 +304,11 @@ async def test_cache_two_seconds_and_clear_on_save(
         hass.states.async_set("light.bed_light", "off")
         third = runtime.snapshot()
         assert third is not second and third.chips[0]["text"] == "5 on"
+
+
+def test_card_select_only_an_id_that_the_answer_has() -> None:
+    menu = {"card": {"tiles": [], "title": "", "select": "aaaaa1"}}
+    assert card_select(menu, {"aaaaa1": {}}) == "aaaaa1"
+    assert card_select(menu, {}) == ""
+    assert card_select({"card": {"tiles": [], "title": ""}}, {"aaaaa1": {}}) == ""
+    assert card_select({}, {}) == ""

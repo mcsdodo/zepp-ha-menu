@@ -211,6 +211,7 @@ export function removeItem(menu, id) {
   const gone = new Set(subtreeIds(f.item))
   f.list.splice(f.index, 1)
   m.card.tiles = (m.card.tiles || []).filter((t) => !gone.has(t))
+  if (gone.has(m.card.select)) delete m.card.select
   return m
 }
 
@@ -238,6 +239,8 @@ export function cleanTiles(menu) {
   const m = menu
   const ok = (t) => { const f = find(m, t); return !!f && !isHiddenPath(m, t) }
   m.card.tiles = (m.card.tiles || []).filter(ok)
+  // card.select follows the same rule (DESIGN.md 6.2, 11.5).
+  if (m.card.select && !ok(m.card.select)) delete m.card.select
   return m
 }
 
@@ -342,6 +345,22 @@ export function setTile(menu, slot, id) {
   const slots = tileSlots(m).map((s) => (s === id ? null : s))
   slots[slot] = id || null
   m.card.tiles = slots.filter((s) => s)
+  return m
+}
+
+// The item of the SELECT key on the card (DESIGN.md 6.2, 8.7): an id, or ''
+// for "Open the app".
+export function selectOf(menu) {
+  const v = menu && menu.card && menu.card.select
+  return typeof v === 'string' ? v : ''
+}
+
+// Sets card.select. An empty id removes the field, so a menu that never had
+// a select stays the same.
+export function setSelect(menu, id) {
+  const m = clone(menu)
+  if (id) m.card.select = id
+  else delete m.card.select
   return m
 }
 

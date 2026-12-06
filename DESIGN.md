@@ -745,7 +745,8 @@ Entities of the test HA demo (public example). Checked with `python3 -I -m json.
   ],
   "card": {
     "tiles": ["k3f9aa", "m2x1bb", "q8w2cc"],
-    "title": "Alarm {{ states('alarm_control_panel.security') }}"
+    "title": "Alarm {{ states('alarm_control_panel.security') }}",
+    "select": "k3f9aa"
   },
   "items": [
     {

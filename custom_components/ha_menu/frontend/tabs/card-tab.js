@@ -1,7 +1,7 @@
 // The Shortcut card tab (DESIGN.md 11.5, board Card.dc.html): a drawing of
 // the card at 400 x 264 px, the tile slots (a select each, or a drop target
 // for a row dragged from the side list), the card title template with its
-// live preview, and the notes of the board.
+// live preview, the item of the SELECT key, and the notes of the board.
 
 import { h, fill, focusKey, restoreFocus } from '../dom.js'
 import { t } from '../i18n.js'
@@ -16,12 +16,14 @@ class CardTab extends HTMLElement {
     this.drawing = h('div', { class: 'card-stage' })
     this.slots = h('div', { class: 'stack' })
     this.titleBox = h('div', { class: 'stack' })
+    this.selectBox = h('div', { class: 'stack' })
     this.src = h('div')
     fill(this, h('div', { class: 'cols' },
       this.drawing,
       h('section', { class: 'card stack', style: { flex: '1 1 380px', minWidth: '0' }, 'aria-label': t('card.settings') },
         h('h2', null, t('card.tiles')), this.slots, this.src,
         h('h2', null, t('card.title')), this.titleBox,
+        h('h2', null, t('card.select')), this.selectBox,
         h('h2', null, t('card.how')),
         h('p', { class: 'muted' }, t('card.note1')),
         h('p', { class: 'muted' }, t('card.note2')))))
@@ -37,6 +39,25 @@ class CardTab extends HTMLElement {
     if (!this.store.draft) return
     this.drawCard()
     this.drawSlots()
+    this.drawSelect()
+  }
+
+  // "SELECT on the card" (DESIGN.md 11.5): "Open the app" or an item of
+  // all levels that is not hidden, with the labels of the tile slots.
+  drawSelect() {
+    const s = this.store
+    const menu = s.draft
+    const choices = M.tileChoices(menu)
+    const label = (c) => (c.path.length ? c.path.join(' / ') + ' / ' : '') + (c.name || c.id)
+    const sel = F.selectField({
+      label: '', value: M.selectOf(menu), plain: true,
+      options: [{ value: '', label: t('card.selectApp') }].concat(choices.map((c) => ({ value: c.id, label: label(c) }))),
+      onChange: (v) => s.setDraft(M.setSelect(s.draft, v || ''), 'card'),
+    })
+    if (sel.select) sel.select.setAttribute('aria-label', t('card.select'))
+    const focus = focusKey(this.selectBox)
+    fill(this.selectBox, sel.el, h('p', { class: 'muted small' }, t('card.selectNote')))
+    restoreFocus(this.selectBox, focus)
   }
 
   drawCard() {

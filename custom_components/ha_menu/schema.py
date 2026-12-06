@@ -185,7 +185,7 @@ TOP_SCHEMA = vol.Schema(
         vol.Required("version"): int,
         vol.Optional("title"): str,
         vol.Optional("chips"): list,
-        vol.Optional("card"): {vol.Optional("tiles"): [str], vol.Optional("title"): str},
+        vol.Optional("card"): {vol.Optional("tiles"): [str], vol.Optional("title"): str, vol.Optional("select"): str},
         vol.Required("items"): list,
     },
     extra=vol.ALLOW_EXTRA,
@@ -407,7 +407,7 @@ class _Checker:
     def check_card(self, menu: dict[str, Any]) -> None:
         card = menu.get("card") or {}
         for key in card:
-            if key not in ("tiles", "title"):
+            if key not in ("tiles", "title", "select"):
                 self.err(f"card.{key}", "not_allowed_here", f"Unknown field {key}")
         title = card.get("title", "")
         if isinstance(title, str):
@@ -416,6 +416,15 @@ class _Checker:
             else:
                 self.check_template(title, "card.title")
             self.check_emoji(title, "card.title")
+        select = card.get("select", "")
+        if isinstance(select, str) and select:
+            # The item of the SELECT key on the card (DESIGN.md 6.2, 8.7):
+            # the rules of a tile, but it does not have to be a tile.
+            found = find_item(menu, select) if isinstance(menu.get("items"), list) else None
+            if found is None:
+                self.err("card.select", "bad_tile", f"No item with the id {select}")
+            elif is_hidden(*found):
+                self.err("card.select", "bad_tile", f"The item {select} is hidden")
         tiles = card.get("tiles") or []
         if not isinstance(tiles, list):
             return

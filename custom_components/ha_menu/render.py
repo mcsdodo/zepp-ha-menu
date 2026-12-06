@@ -527,6 +527,12 @@ def card_tiles(menu: dict[str, Any], records: dict[str, dict[str, Any]]) -> list
     return [t for t in tiles if isinstance(t, str) and t in records]
 
 
+def card_select(menu: dict[str, Any], records: dict[str, dict[str, Any]]) -> str:
+    """card.select: the id when the answer has it, else "" (DESIGN.md 7.7)."""
+    select = (menu.get("card") or {}).get("select") or ""
+    return select if isinstance(select, str) and select in records else ""
+
+
 def phone_item(menu: dict[str, Any], item_id: str) -> dict[str, Any] | None:
     """The item of an id, when the phone may see it (not hidden, no hidden parent)."""
     for item, _path, _level, parents in walk(menu.get("items") or []):
@@ -538,6 +544,7 @@ def phone_item(menu: dict[str, Any], item_id: str) -> dict[str, Any] | None:
 __all__ = [
     "Renderer",
     "Snapshot",
+    "card_select",
     "card_tiles",
     "menu_items",
     "phone_item",

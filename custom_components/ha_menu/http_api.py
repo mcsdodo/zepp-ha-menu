@@ -22,7 +22,7 @@ from . import clock
 from .actions import Answer, error, parse_call
 from .const import API, API_MIN, CONF_ALLOWED_USERS, CONF_HOLD_S, INTEGRATION_VERSION
 from .history import has_history
-from .render import card_tiles, menu_items, phone_item
+from .render import card_select, card_tiles, menu_items, phone_item
 from .runtime import HaMenuRuntime, get_runtime
 from .watches import Headers, parse_headers
 
@@ -140,7 +140,11 @@ class MenuView(_HaMenuView):
             "title": menu.get("title", ""),
             "opts": {"hold_ms": int(float(runtime.options[CONF_HOLD_S]) * 1000)},
             "chips": snap.chips,
-            "card": {"tiles": card_tiles(menu, snap.records), "title": snap.card_title},
+            "card": {
+                "tiles": card_tiles(menu, snap.records),
+                "title": snap.card_title,
+                "select": card_select(menu, snap.records),
+            },
             "items": menu_items(menu.get("items") or [], snap.records),
         }
         return self.answer(runtime, request, headers, (200, body), rev_seen=snap.rev)

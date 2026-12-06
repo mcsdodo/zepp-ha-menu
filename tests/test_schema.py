@@ -137,6 +137,9 @@ def test_issue_shape() -> None:
             ("card.tiles", "too_many"),
         ),
         (base(card={"tiles": [], "title": "x" * 201}), ("card.title", "too_long")),
+        (base(card={"tiles": [], "title": "", "select": "zzzzzz"}), ("card.select", "bad_tile")),
+        (base(act(hidden=True), card={"tiles": [], "title": "", "select": "aaaaa1"}), ("card.select", "bad_tile")),
+        (base(card={"tiles": [], "title": "", "select": 5}), ("card.select", "bad_type")),
     ],
 )
 def test_rule(menu: Any, expected: tuple[str, str]) -> None:
@@ -290,3 +293,11 @@ def test_format_check_refuses_a_final_newline(name: str, good: str) -> None:
     pattern = getattr(const, name, None) or getattr(actions, name)
     assert pattern.match(good)
     assert not pattern.match(good + "\n")
+
+
+def test_card_select_valid() -> None:
+    # An empty select, an item that is not a tile, and a child of a group.
+    assert codes(base(act(), card={"tiles": [], "title": "", "select": ""})) == set()
+    assert codes(base(act(), card={"tiles": [], "title": "", "select": "aaaaa1"})) == set()
+    group = {"id": "ggggg1", "type": "group", "name": "G", "items": [act("bbbbb1")]}
+    assert codes(base(group, card={"tiles": [], "title": "", "select": "bbbbb1"})) == set()
