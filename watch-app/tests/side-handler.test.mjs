@@ -376,7 +376,7 @@ test('Test: info on each address, menu on the first allowed one; the support tex
 })
 
 test('Test in demo mode: the answer comes from the demo menu, no request leaves the phone', async () => {
-  const st = storage({ haUrl2: B, demo: '1' })
+  const st = storage({ haUrl2: B, demo: '1', supportText: 'old support text' })
   const calls = []
   const h = make(st, fakeFetch({}, { calls }))
   const before = st.data.supportText
