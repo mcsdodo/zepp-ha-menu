@@ -68,12 +68,13 @@ Each feature that the operator sees has one row here.
 | UC36 | Make a token for the watch on the HA page, and choose the HA users that may use HA Menu | the HA page | "Messages", "Settings (phone)" | built |
 | UC37 | See on the card that the app changed after the card started | the card | "Shortcut card", screen "Shortcut card, restart" | built |
 | UC38 | Open the app from the card with the SELECT key | the card | "Shortcut card", "Keys and gestures" | verified |
-| UC39 | Choose on the HA page what SELECT on the card does: open the app, or act on an item | `card.select` | "Shortcut card", "Keys and gestures" | planned |
+| UC39 | Choose on the HA page what SELECT on the card does: open the app, or act on an item | `card.select` | "Shortcut card", "Keys and gestures" | built |
 
 **To check on the watch.** Each `built` row is a check for the operator. These checks have a fixed step:
 
 - UC14: UP, DOWN, SELECT and SELECT held, on the home screen and the group screen, with the menu from the integration.
 - UC15: the first start with no cache, with the menu from the integration.
+- UC39: open HA Menu once, so the app reads the menu with "SELECT on the card". Go back to the watch face, swipe up to the card list, move the focus to the HA Menu card, and press SELECT 2 times, 0.6 s or more apart: the garage door moves. Press SELECT 1 time only: after 3 s the screen goes back to the card with no call. On the HA page, set "SELECT on the card" to "Open the app", open HA Menu once: SELECT opens the home screen.
 - "Keys and gestures", the shortcut button: is HA Menu in Settings > Preferences > Shortcut Buttons? (open question 2)
 - UC1, UC3, UC4 and UC9: the state lines show no emoji and no empty box. The state texts come from the state table or a plain template ("Menu file").
 - UC2 to UC6 and UC9: the time from a tap to "hotovo" in the row. On the card, the same check for the 3 tiles.
