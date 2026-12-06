@@ -72,6 +72,8 @@ class ItemList extends HTMLElement {
     const foot = h('div', { class: 'list-foot' },
       button(t('list.add'), () => this.actions.addItem(), { variant: 'primary' }),
       button(t('list.addArea'), () => this.actions.addFromArea()))
+    foot.children[0].dataset.ctl = 'add'
+    foot.children[1].dataset.ctl = 'addArea'
     const body = menu.items.length ? buildList(menu.items, null) : h('div', { class: 'empty' }, t('list.empty'))
     const focus = this.focusKey()
     fill(this, h('section', { class: 'card', 'aria-label': t('list.title') }, head, body, foot))
@@ -86,12 +88,24 @@ class ItemList extends HTMLElement {
     const el = root && root.activeElement
     if (!el || !this.contains(el)) return null
     const row = el.closest('.irow')
-    if (!row) return null
+    if (!row) {
+      // A button under the list ("Add item", "Add from an area").
+      const ctl = el.closest('[data-ctl]')
+      return ctl ? { id: null, ctl: ctl.dataset.ctl } : null
+    }
     return { id: row.dataset.id, ctl: el === row ? 'row' : (el.dataset.ctl || 'row') }
   }
 
   restoreFocus(key) {
     if (!key) return
+    if (key.id === null) {
+      const el = this.querySelector('.list-foot [data-ctl="' + key.ctl + '"]')
+      // ha-button can take the focus only after its first render.
+      const go = () => { try { el.focus({ preventScroll: true }) } catch (e) { /* not drawn */ } }
+      if (el && el.updateComplete) el.updateComplete.then(go)
+      else if (el) go()
+      return
+    }
     const row = Array.from(this.querySelectorAll('.irow')).find((r) => r.dataset.id === key.id)
     if (!row) return
     let el = key.ctl === 'row' ? row : row.querySelector('[data-ctl="' + key.ctl + '"]')

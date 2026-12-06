@@ -94,7 +94,7 @@ class TemplateFieldEl extends HTMLElement {
       // The core subscription parses the result ("2.0" gives 2, a list gives
       // "a,b"). The integration renders the text as it is (parse_result
       // False), and ha_menu/check_template does the same: show its text.
-      if (r.result != null && typeof r.result !== 'string') this.showRaw(seq, text)
+      if (r.error === undefined && typeof r.result !== 'string') this.showRaw(seq, text)
     })
     this._unsub = p
     p.catch((err) => { if (seq === this._seq) this.show({ error: api.errorText(err) }) })

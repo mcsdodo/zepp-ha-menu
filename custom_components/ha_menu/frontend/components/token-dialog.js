@@ -11,6 +11,11 @@ export function openTokenDialog(store, onDone) {
   const d = F.dialog(t('token.title'))
   const out = h('div', { class: 'stack' })
   let closed = false
+  // ha-dialog fires closed only after its close animation, and its open
+  // stays true until then. Its inner wa-dialog fires wa-hide (composed) at
+  // the start of the close (read in the frontend bundle of HA 2026.11.2).
+  d.el.addEventListener('wa-hide', (ev) => { if (!ev.defaultPrevented) closed = true })
+  const isClosed = () => closed || !d.el.isConnected || d.el.open === false
   const makeBtn = F.button(t('token.make'), async () => {
     makeBtn.disabled = true
     fill(out, h('p', { class: 'muted' }, t('common.loading')))
@@ -20,13 +25,13 @@ export function openTokenDialog(store, onDone) {
     } catch (err) {
       makeBtn.disabled = false
       fill(out, h('p', { class: 'err-text' }, api.errorText(err)))
-      if (closed) store.setMessage('error', api.errorText(err))
+      if (isClosed()) store.setMessage('error', api.errorText(err))
       return
     }
     // The old token is gone now (DESIGN.md 9.3 step 3), so the new token
     // must show, also when the user closed the dialog during the request.
     if (onDone) onDone()
-    if (closed) {
+    if (isClosed()) {
       const again = F.dialog(t('token.title'))
       const box = h('div', { class: 'stack' })
       showToken(box, res)
