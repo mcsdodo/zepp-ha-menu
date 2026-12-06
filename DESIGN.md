@@ -293,7 +293,7 @@ Answer 200:
   "title": "Home",
   "opts": {"hold_ms": 10000},
   "chips": [{"id": "c1a2b3", "icon": "lightbulb-group", "text": "1 on", "color": "on"}],
-  "card": {"tiles": ["k3f9aa", "m2x1bb", "q8w2cc"], "title": "Alarm disarmed"},
+  "card": {"tiles": ["k3f9aa", "m2x1bb", "q8w2cc"], "title": "Alarm disarmed", "select": "k3f9aa"},
   "items": []
 }
 ```
@@ -572,6 +572,7 @@ The template field preview uses the core command `render_template` with `report_
 | `chips[].color` | string | yes | result `ok`, `bad`, `on`, `muted`; `""` = `muted` |
 | `card.tiles` | list of item ids | no | 0 to 3. Each id exists, is not hidden, is not inside a hidden group. A child of a group is allowed. |
 | `card.title` | string | yes | 0 to 200 characters of template text. Empty: the card shows "HA Menu". |
+| `card.select` | item id or `""` | no | The item of the SELECT key on the card (8.7). Optional; absent or `""`: SELECT opens the app. An id exists, is not hidden, is not inside a hidden group. A child of a group is allowed. The item does not have to be a tile. |
 | `items` | list of item | | 0 to 40 |
 
 ### 6.3 Item types
@@ -697,7 +698,7 @@ All service calls send `{"entity_id": "<entity>"}` as `target`. A toggle on anot
 | rendered state text | cut to 64 characters by the integration | (no error) |
 | select options sent | 20 | warning `many_options` |
 
-Other validation codes: `required`, `bad_type` (a JSON type), `bad_id`, `duplicate_id`, `bad_entity`, `bad_domain`, `bad_action`, `bad_icon`, `bad_tile`, `not_allowed_here`, `template_syntax` (from `Template(text, hass).ensure_valid()`, read: `ha/helpers/template/__init__.py` line 409), `slow_template` (warning, 7.5), `entity_missing` (warning), `pin_not_set` (warning), `emoji` (warning, "The watch cannot draw emoji": the watch font has no emoji. A name, a `state` template, a `states` text, a chip text, the card title or a confirm text holds a code point of U+2300 to U+23FF, U+2600 to U+27BF, U+2B00 to U+2BFF, U+1F000 to U+1FAFF, or U+FE0F. The save is still allowed.).
+Other validation codes: `required`, `bad_type` (a JSON type), `bad_id`, `duplicate_id`, `bad_entity`, `bad_domain`, `bad_action`, `bad_icon`, `bad_tile` (also for `card.select`), `not_allowed_here`, `template_syntax` (from `Template(text, hass).ensure_valid()`, read: `ha/helpers/template/__init__.py` line 409), `slow_template` (warning, 7.5), `entity_missing` (warning), `pin_not_set` (warning), `emoji` (warning, "The watch cannot draw emoji": the watch font has no emoji. A name, a `state` template, a `states` text, a chip text, the card title or a confirm text holds a code point of U+2300 to U+23FF, U+2600 to U+27BF, U+2B00 to U+2BFF, U+1F000 to U+1FAFF, or U+FE0F. The save is still allowed.).
 
 ### 6.8 `rev` and `arev`
 
@@ -982,7 +983,7 @@ A record is a JSON object. The fields `state`, `raw`, `color`, `mark` and `icon`
 | `app` | app | `{"target": "music"}` |
 | `history` | info | only when true |
 
-`opts.hold_ms` is `hold_s * 1000`. `chips` is a list of `{id, icon, text, color}` (rendered, chip text cut to 12 characters). A chip whose template fails gets `text: ""`, `color: "muted"` and `error: "template"`; the watch does not draw a chip with an empty text. A card title whose template fails is `""` (the card shows "HA Menu"). `card` is `{tiles, title}`; `tiles` lists only ids that the answer has.
+`opts.hold_ms` is `hold_s * 1000`. `chips` is a list of `{id, icon, text, color}` (rendered, chip text cut to 12 characters). A chip whose template fails gets `text: ""`, `color: "muted"` and `error: "template"`; the watch does not draw a chip with an empty text. A card title whose template fails is `""` (the card shows "HA Menu"). `card` is `{tiles, title, select}`; `tiles` lists only ids that the answer has; `select` is the id of `card.select` when the answer has it, else `""`.
 
 The answer for the example of 6.10 (some items left out):
 
@@ -998,7 +999,7 @@ The answer for the example of 6.10 (some items left out):
     {"id": "c1a2b3", "icon": "lightbulb-group", "text": "5 on", "color": "on"},
     {"id": "c4d5e6", "icon": "shield-home", "text": "disarmed", "color": "muted"}
   ],
-  "card": {"tiles": ["k3f9aa", "m2x1bb", "q8w2cc"], "title": "Alarm disarmed"},
+  "card": {"tiles": ["k3f9aa", "m2x1bb", "q8w2cc"], "title": "Alarm disarmed", "select": "k3f9aa"},
   "items": [
     {"id": "k3f9aa", "type": "cover", "name": "Garage", "arev": "0c1d2e3f", "buttons": ["open", "stop", "close"],
      "state": "", "raw": "closed", "color": "ok", "mark": "", "icon": "garage", "confirm": "", "position": null},
@@ -1199,6 +1200,7 @@ The zml codes keep their meaning ([texts.js](../ha-app/app/shared/texts.js) `err
 - **Retry** (critique I11 #24). The error screen of the card action shows "Retry" for `TIMEOUT`, `NETWORK`, `BUSY` and zml timeouts, for 5 s. A tap sends CALL with the same `request_id`.
 - **Build id** (critique I11 #34). The cache holds `build` (the app version code of the page that wrote it). The card compares it with its own code constant. A difference shows "Restart the watch" under the title.
 - **Demo.** In demo mode (`phone.demo` of the cache is `true`) the card shows the line "Demo" (`cardDemo`) (critique I2).
+- **SELECT key.** The card registers `onKey` of `@zos/interaction` in `onResume` and keeps a focus flag (true in `onResume`, false in `onPause` and `onDestroy`). It does not call `offKey`: `onKey` has one registration, and an `offKey` could remove the keys of the page that the card opened. With the focus, a SELECT click does the tap of a tile for the item of `card.select` (the item is looked up in the cached menu at all levels, as a tile; the press is tap 1, see "Taps"). An empty `card.select`, an id that is not in the cache, or no cache: the home screen. Every other key, and SELECT with no focus, returns false (the system action).
 
 **Cache v2.** Key `ha-menu.cache`, value `{v: 2, at, build, reset, menu}`. `menu` is the MENU answer with the records merged by `id`, with `phone`. `CACHE_VERSION` becomes 2, so an old cache is not read ([cache.js](../ha-app/app/shared/cache.js), read). `validItems` checks a string `id` and a string `type`.
 
@@ -1465,6 +1467,7 @@ Three columns.
 - A drawing of the card at 400 x 264 px: the title line with the age, 3 item tiles and the tile "More" ("Ďalšie"/"More", fixed).
 - The tile slots: Tile 1, Tile 2, Tile 3, each a select of the items (all levels, not hidden), or a drop target for a row dragged from a side list. Tile 4: "More: opens the app (fixed)".
 - "Card title": a template field with the live preview. Empty: "HA Menu".
+- "SELECT on the card": a select with "Open the app" (empty `card.select`, the default) and the items (all levels, not hidden), with the same labels as the tile slots. The note under it: "SELECT acts as a tap on the tile of the item: 2 presses, 3 with a confirm." An item that becomes hidden, or is removed, leaves `card.select`, as it leaves `card.tiles`.
 - The notes of the board: the card cannot use Bluetooth; it shows the states and the title from the last time the app read them, with their age; from the card an item needs one tap more than in the app: 2 taps, 3 with a confirm.
 
 ### 11.6 "Add from an area" dialog (E13)
