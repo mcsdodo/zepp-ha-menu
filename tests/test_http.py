@@ -236,3 +236,22 @@ async def test_not_allowed_user_cannot_push_out_the_watches(
     others = sorted(k.split(":")[1] for k, r in records.items() if r["user_id"] != phone_user.id)
     assert others == [f"{i:08x}" for i in (22, 23, 24)]
     assert len(runtime.watches._last_event) <= len(records)
+
+
+async def test_menu_arev_uses_the_installation_key(phone: Any, runtime: HaMenuRuntime) -> None:
+    """The arev of the MENU answer is the keyed hash of 6.8, not a plain SHA-256."""
+    import hashlib
+
+    from custom_components.ha_menu.schema import canonical, find_item, item_arev
+
+    resp = await phone.get("/api/ha_menu/menu", headers=HEADERS)
+    body = await resp.json()
+    with_arev = [i for i in body["items"] if "arev" in i]
+    assert with_arev
+    for got in with_arev:
+        found = find_item(runtime.menu_store.menu, got["id"])
+        assert found is not None
+        item = found[0]
+        assert got["arev"] == item_arev(item, runtime.secrets.arev_key)
+        fields = {k: item[k] for k in ("type", "entity", "tap", "buttons", "level", "app") if k in item}
+        assert got["arev"] != hashlib.sha256(canonical(fields)).hexdigest()[:8]

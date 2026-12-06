@@ -485,12 +485,12 @@ class Renderer:
 # ---------------------------------------------------------------- answers
 
 
-def static_fields(item: dict[str, Any]) -> dict[str, Any]:
+def static_fields(item: dict[str, Any], arev_key: bytes) -> dict[str, Any]:
     """The static fields of an item in the MENU answer (DESIGN.md 7.7)."""
     itype = item.get("type")
     out: dict[str, Any] = {"id": item["id"], "type": itype, "name": item.get("name", "")}
     if itype in AREV_TYPES:
-        out["arev"] = item_arev(item)
+        out["arev"] = item_arev(item, arev_key)
     if itype in EXIT_TYPES and item.get("exit") is True:
         out["exit"] = True
     if itype == "group":
@@ -504,7 +504,7 @@ def static_fields(item: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def menu_items(items: list[Any], records: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+def menu_items(items: list[Any], records: dict[str, dict[str, Any]], arev_key: bytes) -> list[dict[str, Any]]:
     """The item list of the MENU answer: static fields plus the record, no hidden item."""
     out: list[dict[str, Any]] = []
     for item in items:
@@ -513,10 +513,10 @@ def menu_items(items: list[Any], records: dict[str, dict[str, Any]]) -> list[dic
         record = records.get(item.get("id"))
         if record is None:
             continue
-        entry = static_fields(item)
+        entry = static_fields(item, arev_key)
         entry.update(record)
         if item.get("type") == "group":
-            entry["items"] = menu_items(item.get("items") or [], records)
+            entry["items"] = menu_items(item.get("items") or [], records, arev_key)
         out.append(entry)
     return out
 

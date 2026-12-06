@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import logging
+import secrets
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -150,19 +151,38 @@ class SecretsStore:
     """The PIN hashes and the lockouts (private file, DESIGN.md 6.5).
 
     Data: {"pins": {<item id>: {"salt", "hash", "algo", "iter"}},
-           "locks": {<item id>: {"fails": n, "locked_until": unix s or null}}}
+           "locks": {<item id>: {"fails": n, "locked_until": unix s or null}},
+           "arev_key": <32 random bytes, hex>}
+
+    arev_key is the key of the arev hash (DESIGN.md 6.8). The first load
+    makes it and saves it. It never leaves HA.
     """
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.store = make_store(hass, STORE_SECRETS, private=True)
         self.data: dict[str, Any] = {"pins": {}, "locks": {}}
+        self.arev_key: bytes = b""
         # True after the unload: a call that was in flight writes nothing.
         self.closed = False
 
     async def async_load(self) -> None:
         data = await self.store.async_load()
+        key = ""
         if isinstance(data, dict):
             self.data = {"pins": dict(data.get("pins") or {}), "locks": dict(data.get("locks") or {})}
+            key = data.get("arev_key") if isinstance(data.get("arev_key"), str) else ""
+        try:
+            raw = bytes.fromhex(key)
+        except ValueError:
+            raw = b""
+        if len(raw) < 32:
+            raw = secrets.token_bytes(32)
+            self.data["arev_key"] = raw.hex()
+            self.arev_key = raw
+            await self.async_save()
+            return
+        self.data["arev_key"] = key
+        self.arev_key = raw
 
     async def async_save(self) -> None:
         """Save at once: a restart must keep the lockout. Nothing after the unload."""

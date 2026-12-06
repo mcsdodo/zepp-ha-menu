@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 import hashlib
+import hmac
 import json
 import re
 from typing import Any
@@ -58,13 +59,20 @@ def menu_rev(menu: dict[str, Any]) -> str:
     return hashlib.sha256(canonical(menu)).hexdigest()[:12]
 
 
-def item_arev(item: dict[str, Any]) -> str:
-    """The action rev of one item: 8 hex characters over its action fields."""
+def item_arev(item: dict[str, Any], key: bytes) -> str:
+    """The action rev of one item: 8 hex characters over its action fields.
+
+    A keyed hash (HMAC-SHA256) with the random key of the installation
+    (SecretsStore.arev_key, DESIGN.md 6.8). Without the key, a phone cannot
+    test guesses of a secret in tap.data against the arev of the MENU answer.
+    """
+    if not key:
+        raise ValueError("arev needs the key of the installation")
     fields: dict[str, Any] = {k: item[k] for k in ACTION_FIELDS if k in item}
     pin = item.get("pin")
     if isinstance(pin, dict):
         fields["pin"] = {k: pin[k] for k in ("mode", "field") if k in pin}
-    return hashlib.sha256(canonical(fields)).hexdigest()[:8]
+    return hmac.new(key, canonical(fields), hashlib.sha256).hexdigest()[:8]
 
 
 # ---------------------------------------------------------------- walking

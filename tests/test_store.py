@@ -14,7 +14,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.ha_menu.const import DOMAIN, EMPTY_MENU
 from custom_components.ha_menu.runtime import get_runtime
 from custom_components.ha_menu.schema import menu_rev
-from custom_components.ha_menu.store import ConflictError, MenuStore, make_store
+from custom_components.ha_menu.store import ConflictError, MenuStore, SecretsStore, make_store
 
 
 async def setup_entry(hass: HomeAssistant) -> Any:
@@ -136,3 +136,32 @@ async def test_two_saves_with_one_base_rev(hass: HomeAssistant, example_menu: di
     winner = "Tab A" if results[0] is saved[0] else "Tab B"
     assert runtime.menu_store.menu["title"] == winner
     assert runtime.menu_store.rev == saved[0]["rev"]
+
+
+async def test_arev_key_made_once_and_kept(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    """The arev key (DESIGN.md 6.8): 32 random bytes in the private secrets store, made once."""
+    runtime = await setup_entry(hass)
+    key = runtime.secrets.arev_key
+    assert len(key) == 32
+    stored = hass_storage["ha_menu.secrets"]
+    assert stored["data"]["arev_key"] == key.hex()
+    # A new load reads the same key: the arev of the items does not change.
+    store = SecretsStore(hass)
+    await store.async_load()
+    assert store.arev_key == key
+    # Other secrets data stays next to the key.
+    await runtime.pins.async_set("abc123", "1234")
+    store = SecretsStore(hass)
+    await store.async_load()
+    assert store.arev_key == key and "abc123" in store.data["pins"]
+
+
+async def test_arev_key_bad_value_is_replaced(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    hass_storage["ha_menu.secrets"] = {
+        "version": 1, "minor_version": 2, "key": "ha_menu.secrets",
+        "data": {"pins": {}, "locks": {}, "arev_key": "not hex"},
+    }
+    store = SecretsStore(hass)
+    await store.async_load()
+    assert len(store.arev_key) == 32
+    assert hass_storage["ha_menu.secrets"]["data"]["arev_key"] == store.arev_key.hex()

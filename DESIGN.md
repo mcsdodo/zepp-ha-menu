@@ -128,7 +128,7 @@ One word, one meaning. These names are the same in the JSON, in the code and in 
 | item | One entry of `items` (top level or inside a group). |
 | `id` | The id of an item or a chip. 6 characters `[a-z0-9]`, made by the panel, by "Add from an area", or by the import for a duplicate id, never changed. The watch, the cache, the card and `CALL` use it. The wire field `path` goes away. |
 | `rev` | The menu revision: the first 12 hex characters of SHA-256 over the canonical JSON of the menu (section 6.8). A new save gives a new `rev`. `STATES` compares it. |
-| `arev` | The action revision of one item: the first 8 hex characters of SHA-256 over the canonical JSON of the action fields of the item (section 6.8). `CALL` compares it. A change of a name or a template does not change it. |
+| `arev` | The action revision of one item: the first 8 hex characters of HMAC-SHA256, with the key of the installation, over the canonical JSON of the action fields of the item (section 6.8). `CALL` compares it. A change of a name or a template does not change it. |
 | record | The rendered state of one item (section 7.6). |
 | phone user | The HA user of the Bearer token of the phone. |
 | allowed users | The list of HA user ids that may use the phone endpoints (option `allowed_users`). |
@@ -550,7 +550,7 @@ The template field preview uses the core command `render_template` with `report_
 | Store key | File | Content | Private |
 |---|---|---|---|
 | `ha_menu.menu` | `<config>/.storage/ha_menu.menu` | `{"menu": {...}, "rev": "...", "saved_at": <unix s>, "saved_by": "<user id or null>"}` | no |
-| `ha_menu.secrets` | `<config>/.storage/ha_menu.secrets` | the PIN hashes and the lockouts (6.5) | yes (`private=True`) |
+| `ha_menu.secrets` | `<config>/.storage/ha_menu.secrets` | the PIN hashes and the lockouts (6.5), the `arev` key (6.8) | yes (`private=True`) |
 | `ha_menu.watches` | `<config>/.storage/ha_menu.watches` | the Watches records (section 12) | no |
 
 - Use a `helpers.storage.Store` subclass, version 1, minor version 2, with `_async_migrate_func` (summary, `ha-integration.md` 4.1, read there: `Store(hass, version, key, private=False, *, atomic_writes=False, encoder=None, max_readable_version=None, minor_version=1, ...)`).
@@ -705,7 +705,8 @@ Other validation codes: `required`, `bad_type` (a JSON type), `bad_id`, `duplica
 
 - Canonical JSON: `json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")`.
 - `rev = sha256(canonical(menu)).hexdigest()[:12]`.
-- `arev = sha256(canonical(action_fields)).hexdigest()[:8]`. `action_fields` is the object of the item fields `type`, `entity`, `tap`, `buttons`, `level`, `app`, and `pin` (only `mode` and `field`), with absent fields left out.
+- `arev = hmac.new(arev_key, canonical(action_fields), sha256).hexdigest()[:8]`. `action_fields` is the object of the item fields `type`, `entity`, `tap`, `buttons`, `level`, `app`, and `pin` (only `mode` and `field`), with absent fields left out.
+- `arev_key` is 32 random bytes of the installation. The first load of `ha_menu.secrets` makes it and saves it there (hex, field `arev_key`). It never leaves HA: not in an answer, the export, the diagnostics or a log. Why a key: `tap.data` can hold a short secret, for example a fixed alarm code. A plain hash of it goes to each phone in the `MENU` answer, and a phone could test all 10000 codes of 4 digits against it. With the key it cannot. The watch only compares the value, so the format stays 8 hex characters. A new install has a new key, so each `arev` changes once and the watch reads `MENU` again after a `stale_item`.
 - The panel does not compute them. Only the backend does.
 
 ### 6.9 Export and import file

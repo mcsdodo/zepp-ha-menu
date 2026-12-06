@@ -10,6 +10,7 @@ the guard and replay entries, so 2 requests cannot both pass.
 from __future__ import annotations
 
 import asyncio
+import hmac
 from collections.abc import Callable
 from dataclasses import dataclass, field
 import logging
@@ -448,7 +449,7 @@ class CallManager:
         if item is None:
             return error(410, "unknown_item", "No such item")
         # Step 6.
-        if item_arev(item) != req.arev:
+        if not hmac.compare_digest(item_arev(item, runtime.secrets.arev_key), req.arev):
             return error(409, "stale_item", "The item changed", rev=runtime.menu_store.rev)
         # Step 7.
         refused = self.check_type_fields(item, req.value, req.option, req.button)

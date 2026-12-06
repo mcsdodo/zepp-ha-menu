@@ -233,10 +233,13 @@ e = await tryReq('CALL', { id: 'h0d3nn', arev: 'deadbeef', request_id: rid() })
 check('call action', 'hidden item: BAD_ITEM 410 unknown_item', !e.ok && e.e.code === 'BAD_ITEM' && lastRaw().status === 410 && lastRaw().body.code === 'unknown_item', [e, lastRaw()])
 e = await tryReq('CALL', { id: 'zzzzzz', arev: 'deadbeef', request_id: rid() })
 check('call action', 'unknown item: BAD_ITEM 410', !e.ok && e.e.code === 'BAD_ITEM' && lastRaw().status === 410, [e, lastRaw()])
+// arev is HMAC-SHA256 with the key of the installation (DESIGN.md 6.8). The
+// test HA keeps the key in its private store; only this harness reads it.
 const arevOf = async (fields) => {
   const canon = (o) => (Array.isArray(o) ? '[' + o.map(canon).join(',') + ']' : o && typeof o === 'object' ? '{' + Object.keys(o).sort().map((k) => JSON.stringify(k) + ':' + canon(o[k])).join(',') + '}' : JSON.stringify(o))
-  const { createHash } = await import('node:crypto')
-  return createHash('sha256').update(canon(fields), 'utf8').digest('hex').slice(0, 8)
+  const { createHmac } = await import('node:crypto')
+  const secrets = JSON.parse(readFileSync(join(DEV, 'hass-config', '.storage', 'ha_menu.secrets'), 'utf8'))
+  return createHmac('sha256', Buffer.from(secrets.data.arev_key, 'hex')).update(canon(fields), 'utf8').digest('hex').slice(0, 8)
 }
 e = await tryReq('CALL', { id: 's4t1dd', arev: await arevOf({ type: 'info', entity: 'sensor.outside_temperature' }), request_id: rid() })
 check('call action', 'info item (right arev): BAD_ITEM, raw 400 no_action', !e.ok && e.e.code === 'BAD_ITEM' && lastRaw().status === 400 && lastRaw().body.code === 'no_action', [e, lastRaw()])

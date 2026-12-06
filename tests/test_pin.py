@@ -143,7 +143,7 @@ async def test_two_checks_of_one_item_at_once(hass: HomeAssistant, runtime: HaMe
 
     def request(request_id: str, button: str) -> CallRequest:
         return CallRequest(
-            user_id="u", user_name="u", item_id="cov009", arev=item_arev(item), request_id=request_id,
+            user_id="u", user_name="u", item_id="cov009", arev=item_arev(item, runtime.secrets.arev_key), request_id=request_id,
             budget_ms=6000, received=clock.monotonic(), pin="9999", button=button,
         )
 

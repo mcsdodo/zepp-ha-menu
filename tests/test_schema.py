@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import hmac
 from typing import Any
 
 import pytest
@@ -256,18 +258,34 @@ def test_rev_and_arev(example_menu: dict[str, Any]) -> None:
     changed = copy.deepcopy(example_menu)
     changed["items"][0]["name"] = "Garage 2"
     assert menu_rev(changed) != rev
+    key = bytes(range(32))
     door = example_menu["items"][1]
-    arev = item_arev(door)
-    assert len(arev) == 8
+    arev = item_arev(door, key)
+    assert len(arev) == 8 and all(c in "0123456789abcdef" for c in arev)
     # A name, a template, a confirm or a color does not change arev.
     same = dict(door, name="Door", icon="mdi:lock", confirm={"text": "Sure?"}, states={})
-    assert item_arev(same) == arev
+    assert item_arev(same, key) == arev
     # The action fields change it.
-    assert item_arev(dict(door, entity="lock.back_door")) != arev
-    assert item_arev(dict(door, pin={"mode": "check"})) != arev
+    assert item_arev(dict(door, entity="lock.back_door"), key) != arev
+    assert item_arev(dict(door, pin={"mode": "check"}), key) != arev
     alarm = example_menu["items"][6]
-    assert item_arev(dict(alarm, pin={"mode": "code", "field": "code", "x": 1})) == item_arev(alarm)
-    assert item_arev(dict(alarm, tap={"action": "alarm_control_panel.alarm_arm_away"})) != item_arev(alarm)
+    assert item_arev(dict(alarm, pin={"mode": "code", "field": "code", "x": 1}), key) == item_arev(alarm, key)
+    assert item_arev(dict(alarm, tap={"action": "alarm_control_panel.alarm_arm_away"}), key) != item_arev(alarm, key)
+
+
+def test_arev_is_keyed(example_menu: dict[str, Any]) -> None:
+    """arev is HMAC-SHA256 with the key of the installation (DESIGN.md 6.8)."""
+    alarm = example_menu["items"][6]
+    key = bytes(range(32))
+    fields = {k: alarm[k] for k in ("type", "entity", "tap", "buttons", "level", "app") if k in alarm}
+    if isinstance(alarm.get("pin"), dict):
+        fields["pin"] = {k: alarm["pin"][k] for k in ("mode", "field") if k in alarm["pin"]}
+    assert item_arev(alarm, key) == hmac.new(key, canonical(fields), hashlib.sha256).hexdigest()[:8]
+    # Not the plain hash: without the key, a guess of tap.data cannot be tested.
+    assert item_arev(alarm, key) != hashlib.sha256(canonical(fields)).hexdigest()[:8]
+    assert item_arev(alarm, bytes(32)) != item_arev(alarm, key)
+    with pytest.raises(ValueError):
+        item_arev(alarm, b"")
 
 
 @pytest.mark.parametrize(

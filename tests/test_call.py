@@ -100,8 +100,12 @@ def find(item_id: str) -> dict[str, Any]:
     return walk(CALL_MENU["items"])
 
 
+# The arev key of the runtime of the test (the calls fixture sets it).
+AREV_KEY: list[bytes] = [b""]
+
+
 def body(item_id: str, **extra: Any) -> dict[str, Any]:
-    out = {"id": item_id, "arev": item_arev(find(item_id)), "request_id": rid()}
+    out = {"id": item_id, "arev": item_arev(find(item_id), AREV_KEY[0]), "request_id": rid()}
     out.update(extra)
     return out
 
@@ -117,6 +121,7 @@ async def calls(hass: HomeAssistant, runtime: HaMenuRuntime, entry: MockConfigEn
     await hass.async_block_till_done()
     hass.config_entries.async_update_entry(entry, options={**entry.options, "toggle_wait_s": 0.3})
     await save_menu(runtime, CALL_MENU)
+    AREV_KEY[0] = runtime.secrets.arev_key
     return runtime
 
 
@@ -633,7 +638,7 @@ async def test_real_services(hass: HomeAssistant, phone: Any, runtime: HaMenuRun
 
     def real(item_id: str, **extra: Any) -> dict[str, Any]:
         item = next(i for i in REAL_MENU["items"] if i["id"] == item_id)
-        return {"id": item_id, "arev": item_arev(item), "request_id": rid(), **extra}
+        return {"id": item_id, "arev": item_arev(item, runtime.secrets.arev_key), "request_id": rid(), **extra}
 
     status, answer = await post(phone, real("rib001", on=False))
     assert status == 200, answer

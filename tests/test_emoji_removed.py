@@ -127,7 +127,8 @@ async def test_other_stores_do_not_change(
     secrets = {"pins": {"aaaaa1": {"salt": "s", "hash": "h", "algo": "pbkdf2_sha256", "iter": 1}}, "locks": {}}
     hass_storage[STORE_SECRETS] = {"version": 1, "minor_version": 1, "key": STORE_SECRETS, "data": copy.deepcopy(secrets)}
     runtime = await setup(hass, entry_options)
-    assert runtime.secrets.data == secrets
+    # The migration keeps the PIN data. The first load adds only the arev key (6.8).
+    assert {k: v for k, v in runtime.secrets.data.items() if k != "arev_key"} == secrets
 
 
 async def test_import_drops_emoji_marks_with_a_note(hass: HomeAssistant) -> None:

@@ -145,7 +145,7 @@ class MenuView(_HaMenuView):
                 "title": snap.card_title,
                 "select": card_select(menu, snap.records),
             },
-            "items": menu_items(menu.get("items") or [], snap.records),
+            "items": menu_items(menu.get("items") or [], snap.records, runtime.secrets.arev_key),
         }
         return self.answer(runtime, request, headers, (200, body), rev_seen=snap.rev)
 
