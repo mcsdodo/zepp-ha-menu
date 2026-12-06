@@ -67,13 +67,12 @@ Each feature that the operator sees has one row here.
 | UC35 | Clear the watch cache from the phone | `resetCache` | "Settings (phone)" | built |
 | UC36 | Make a token for the watch on the HA page, and choose the HA users that may use HA Menu | the HA page | "Messages", "Settings (phone)" | built |
 | UC37 | See on the card that the app changed after the card started | the card | "Shortcut card", screen "Shortcut card, restart" | built |
-| UC38 | Open the app from the card with the SELECT key | the card | "Shortcut card", "Keys and gestures" | built |
+| UC38 | Open the app from the card with the SELECT key | the card | "Shortcut card", "Keys and gestures" | verified |
 
 **To check on the watch.** Each `built` row is a check for the operator. These checks have a fixed step:
 
 - UC14: UP, DOWN, SELECT and SELECT held, on the home screen and the group screen, with the menu from the integration.
 - UC15: the first start with no cache, with the menu from the integration.
-- UC38: swipe up to the card list, move the focus to the HA Menu card, press SELECT. The home screen opens. If nothing opens, move to another card and back, then press SELECT again. After the home screen opens: UP, DOWN and SELECT work in the app. After a tile tap: SELECT works on the action screen. UP and DOWN still move between the cards.
 - "Keys and gestures", the shortcut button: is HA Menu in Settings > Preferences > Shortcut Buttons? (open question 2)
 - UC1, UC3, UC4 and UC9: the state lines show no emoji and no empty box. The state texts come from the state table or a plain template ("Menu file").
 - UC2 to UC6 and UC9: the time from a tap to "hotovo" in the row. On the card, the same check for the 3 tiles.

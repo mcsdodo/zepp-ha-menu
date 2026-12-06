@@ -38,7 +38,7 @@ Source: the Zepp docs, read by a subagent (summary). The cards are Zepp OS `AppW
 - "A safety margin (16px) should be maintained between the card content and the card edges" ([design guide](https://docs.zepp.com/docs/designs/customization/shortcut-cards/)).
 - A click can open a page of the app with parameters (`@zos/router` `push`).
 - On the T-Rex 3 Pro, a third-party card shows and its taps work (seen on the watch).
-- In a card list, SELECT does "Go to next level/interact with focused item" (read, [physical buttons](https://docs.zepp.com/docs/designs/interaction/physical-buttons/), column "Majority of other interfaces"). The HA Menu card with no key code: SELECT does nothing (seen on the watch). The card of HA Menu registers `onKey` for SELECT in `onResume`. If a card gets key events on this watch is not known: the guide line above says no.
+- In a card list, SELECT does "Go to next level/interact with focused item" (read, [physical buttons](https://docs.zepp.com/docs/designs/interaction/physical-buttons/), column "Majority of other interfaces"). The HA Menu card with no key code: SELECT does nothing (seen on the watch). A JS card that registers `onKey` in `onResume` gets SELECT while it has the focus, although the guide line above says that a card gets no key events (seen on the watch: the card of HA Menu).
 - AmazHA 1.0.0 says of its card (read, [amazha.app](https://amazha.app/)): "Up to four devices on the watch's shortcut cards, one tap away without opening the app: a light turns on, a scene runs, a lock opens its screen." Its mockup is a 2 x 2 grid of tiles (icon, state, name) with the header "AmazHA · 12 min ago": the cached states with their age. It is not known if the AmazHA card sends a call itself.
 
 ## zml messaging
