@@ -34,6 +34,7 @@ Keep `HA_VERSION` the same as the HA version that you test against. The version 
 | [e2e/menu_e2e.json](./e2e/menu_e2e.json) | A menu with every item type, on the demo entities. |
 | [pw/](./pw/) | Playwright helpers (`halogin.py` logs in) and `mock_all.py`, the panel run on the mock page. |
 | [mock/](./mock/) | The panel with a mocked `hass`, no HA needed: run `mock/serve.sh`, then `pw/mock_all.py`. `mock/frontend` is a link to the panel files. |
+| [docs/panel_shots.py](./docs/panel_shots.py) | The screenshots of the panel for the user manual, on the test HA with the sample menu [docs/menu_docs.json](./docs/menu_docs.json). It stops when the HA on `127.0.0.1:8123` does not use `$HA_MENU_DEV/hass-config`. Output: `$HA_MENU_DEV/shots/docs/`; `--write` copies them to [../docs/images/](../docs/images/). Look at each picture before a commit. |
 | [panel-checks/](./panel-checks/) | Extra panel checks on the test HA: contrast, drag order, keyboard, gaps, narrow width. |
 
 ## Test commands
