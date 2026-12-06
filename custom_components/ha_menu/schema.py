@@ -608,13 +608,21 @@ def validate(
 async def async_template_time_check(
     hass: HomeAssistant, menu: dict[str, Any], limit_s: float
 ) -> list[Issue]:
-    """The template time check on save (DESIGN.md 7.5): slow_template warnings."""
+    """The template time check on save (DESIGN.md 7.5): slow_template warnings.
+
+    tap.target and tap.data get the variables of the call (7.2), with an empty
+    user: the render is the same, and no "undefined" warning goes to the log.
+    """
     warnings: list[Issue] = []
+    ids = {path: item.get("id", "") for item, path, *_ in walk(menu.get("items", []))}
     for path, text in template_fields(menu):
         if not is_template_string(text):
             continue
+        variables = None
+        if ".tap." in path:
+            variables = {"item_id": ids.get(path.split(".tap.", 1)[0], ""), "user_id": "", "user_name": ""}
         try:
-            slow = await Template(text, hass).async_render_will_timeout(limit_s)
+            slow = await Template(text, hass).async_render_will_timeout(limit_s, variables)
         except TemplateError:
             continue
         if slow:

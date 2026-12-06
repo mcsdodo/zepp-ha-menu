@@ -940,7 +940,7 @@ All names above are in the font (read: [mdi-glyphs.js](../ha-app/app/shared/mdi-
 
 ### 7.5 Time limits and the cache
 
-- **On save** (and in `ha_menu/menu/validate` and `ha_menu/check_template`): for each template field, `await Template(text, hass).async_render_will_timeout(template_limit_s)` (read, `ha/helpers/template/__init__.py` line 500: it renders in a thread, "intended to check for expensive templates that will make the system unstable"). A slow template is the warning `slow_template`. The save is still allowed.
+- **On save** (and in `ha_menu/menu/validate` and `ha_menu/check_template`): for each template field, `await Template(text, hass).async_render_will_timeout(template_limit_s)` (read, `ha/helpers/template/__init__.py` line 500: it renders in a thread, "intended to check for expensive templates that will make the system unstable"). A slow template is the warning `slow_template`. The save is still allowed. A `tap.target` or `tap.data` template gets the call variables of 7.2 (`item_id`, and `user_id` and `user_name` empty), so `{{ user_name }}` writes no "undefined" warning to the HA log.
 - **At run time** there is no time limit for one template: `async_render` has no timeout (read, the signature above). The integration measures each item and keeps the maximum time of each item for the diagnostics and the panel.
 - **Shared cache.** The records of the whole menu, the chips and the card title are kept for 2 s, keyed by `rev`. All watches share them. A `menu` or `states` request in the 2 s gets the cached records. A save clears the cache. `call` renders its item again, with no cache, and puts the new record into the cache.
 

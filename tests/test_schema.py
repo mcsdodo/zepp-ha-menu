@@ -230,6 +230,16 @@ async def test_slow_template(hass: HomeAssistant) -> None:
     assert [(w["path"], w["code"]) for w in warnings] == [("items[0].state", "slow_template")]
 
 
+async def test_time_check_gives_the_call_variables(hass: HomeAssistant, caplog: Any) -> None:
+    """tap.target and tap.data render with item_id, user_id and user_name (7.2): no warning in the log."""
+    tap = {"action": "test.echo", "target": {"entity_id": "{{ item_id }}"}, "data": {"who": "{{ user_name }}", "u": "{{ user_id }}"}}
+    menu = base(act(tap=tap))
+    caplog.clear()
+    warnings = await async_template_time_check(hass, menu, 1.0)
+    assert warnings == []
+    assert "is undefined" not in caplog.text
+
+
 def test_validate_does_not_change_the_menu(example_menu: dict[str, Any]) -> None:
     before = copy.deepcopy(example_menu)
     validate(example_menu)
