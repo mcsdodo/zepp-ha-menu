@@ -37,7 +37,7 @@ Page(
       this.life = { dead: false }
       this.id = str(paramsOf(params).id)
       this.view = null
-      this.call = null
+      this.itemCall = null
       this.nav = null
       this.drawn = ''
       this.awake = null
@@ -49,7 +49,7 @@ Page(
         const st = session()
         this.awake = keepAwake(st)
         this.view = createItemView()
-        this.call = createItemCall(
+        this.itemCall = createItemCall(
           itemDeps(this, this.id, () => phoneConnected(), {
             onChange: () => this.draw(),
             onPin: (row) => {
@@ -57,7 +57,7 @@ Page(
             }
           })
         )
-        const item = this.call.item()
+        const item = this.itemCall.item()
         if (!item) {
           back()
           return
@@ -66,7 +66,7 @@ Page(
         this.nav = createKeyNav({
           getCount: () => this.rows().length,
           onFocus: () => {
-            this.call.cancelConfirm()
+            this.itemCall.cancelConfirm()
             this.draw()
           },
           onSelect: (i) => this.press(i, 'key'),
@@ -83,13 +83,13 @@ Page(
 
     onDestroy() {
       this.life.dead = true
-      if (this.call) this.call.destroy()
+      if (this.itemCall) this.itemCall.destroy()
       if (this.nav) this.nav.stop()
       if (this.view) this.view.destroy()
     },
 
     rows() {
-      const item = this.call ? this.call.item() : null
+      const item = this.itemCall ? this.itemCall.item() : null
       const st = session()
       return item ? coverRows(item, t, st.link ? st.link.at : null, Date.now()) : []
     },
@@ -99,7 +99,7 @@ Page(
         if (this.life.dead) return
         this.awake.poke()
         const row = this.rows()[i]
-        if (row) this.call.press(row, source)
+        if (row) this.itemCall.press(row, source)
         this.draw()
       } catch (e) {
         this.showError(e)
@@ -119,14 +119,14 @@ Page(
     // confirm and of a call come from the timers of row-actions.js, which
     // call onChange.
     draw() {
-      if (this.life.dead || !this.view || !this.call) return
-      const item = this.call.item()
+      if (this.life.dead || !this.view || !this.itemCall) return
+      const item = this.itemCall.item()
       if (!item) {
         back()
         return
       }
       const rowsNow = this.rows()
-      const key = JSON.stringify([item, this.nav ? this.nav.index : -1, rowsNow.map((r) => this.call.view(r.id))])
+      const key = JSON.stringify([item, this.nav ? this.nav.index : -1, rowsNow.map((r) => this.itemCall.view(r.id))])
       if (key === this.drawn) return
       this.drawn = key
       const v = this.view
@@ -149,7 +149,7 @@ Page(
         const size = COVER_SIZES[r.button]
         v.add(hmUI.widget.IMG, { x: px(bx - size.w / 2), y: px(BTN.cy - size.h / 2), w: px(size.w), h: px(size.h), src: COVER_SRCS[r.button] })
         v.text({ x: bx - 60, y: LABEL.y, w: 120, h: LABEL.h, size: LABEL.size, color: COLORS.note, text: r.label })
-        const s = this.call.status(r.id)
+        const s = this.itemCall.status(r.id)
         if (s.phase) status = s.phase === 'confirm' ? { text: s.text + ': ' + (s.sub || r.label), tone: 'on' } : s
       })
       if (row.locked) status = { text: t('locked'), tone: 'muted' }

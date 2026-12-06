@@ -43,7 +43,7 @@ Page(
       this.life = { dead: false }
       this.id = str(paramsOf(params).id)
       this.view = null
-      this.call = null
+      this.itemCall = null
       this.nav = null
       this.box = null
       this.boxWidgets = []
@@ -59,8 +59,8 @@ Page(
         const st = session()
         this.awake = keepAwake(st)
         this.view = createItemView()
-        this.call = createItemCall(itemDeps(this, this.id, () => phoneConnected(), { onChange: () => this.draw() }))
-        const item = this.call.item()
+        this.itemCall = createItemCall(itemDeps(this, this.id, () => phoneConnected(), { onChange: () => this.draw() }))
+        const item = this.itemCall.item()
         if (!item) {
           back()
           return
@@ -83,14 +83,14 @@ Page(
 
     onDestroy() {
       this.life.dead = true
-      if (this.call) this.call.destroy()
+      if (this.itemCall) this.itemCall.destroy()
       if (this.nav) this.nav.stop()
       this.dropBox()
       if (this.view) this.view.destroy()
     },
 
     options() {
-      const item = this.call ? this.call.item() : null
+      const item = this.itemCall ? this.itemCall.item() : null
       return item ? selectView(item, t) : []
     },
 
@@ -98,9 +98,9 @@ Page(
       try {
         if (this.life.dead) return
         this.awake.poke()
-        const item = this.call.item()
+        const item = this.itemCall.item()
         const o = this.options()[i]
-        if (item && o) this.call.press(selectRow(item, o.option), source)
+        if (item && o) this.itemCall.press(selectRow(item, o.option), source)
         this.draw()
       } catch (e) {
         this.showError(e)
@@ -143,8 +143,8 @@ Page(
     },
 
     draw() {
-      if (this.life.dead || !this.view || !this.call) return
-      const item = this.call.item()
+      if (this.life.dead || !this.view || !this.itemCall) return
+      const item = this.itemCall.item()
       if (!item) {
         back()
         return
@@ -153,7 +153,7 @@ Page(
       const demo = phoneOf(st.menu).demo ? t('demo') : ''
       const opts = this.options()
       const focus = this.nav ? this.nav.index : -1
-      const status = this.call.status(this.id)
+      const status = this.itemCall.status(this.id)
       const key = JSON.stringify([opts, focus, status, demo])
       if (key === this.drawn) return
       this.drawn = key

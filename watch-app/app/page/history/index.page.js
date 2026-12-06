@@ -39,7 +39,7 @@ Page(
       this.life = { dead: false }
       this.id = str(paramsOf(params).id)
       this.view = null
-      this.state = { phase: 'loading', data: null, error: null }
+      this.screen = { phase: 'loading', data: null, error: null }
     },
 
     build() {
@@ -69,21 +69,21 @@ Page(
       const life = this.life
       const st = session()
       if (!phoneConnected()) {
-        this.state = { phase: 'error', data: null, error: BLE_ERROR }
+        this.screen = { phase: 'error', data: null, error: BLE_ERROR }
         this.draw()
         return
       }
       requester(this)(METHODS.HISTORY, { id: this.id, ctx: ctx() }, READ_TIMEOUT_MS).then(
         (data) => {
           if (life.dead) return
-          this.state = { phase: 'ready', data: data, error: null }
+          this.screen = { phase: 'ready', data: data, error: null }
           this.draw()
         },
         (err) => {
           if (life.dead) return
           // The demo flag of the error can clear the cache (DESIGN.md 8.7).
           if (switchOf(st.menu, 'error', err).clear) clearSession(st, CACHE)
-          this.state = { phase: 'error', data: null, error: err }
+          this.screen = { phase: 'error', data: null, error: err }
           this.draw()
         }
       )
@@ -106,15 +106,15 @@ Page(
       const demo = phoneOf(st.menu).demo
       v.demoLine(demo ? t('demo') : '')
       const d = demo ? DEMO_LINE.shift : 0
-      if (this.state.phase === 'loading') {
+      if (this.screen.phase === 'loading') {
         v.text({ x: 60, y: NOW.y + d, w: 360, h: NOW.h, size: 24, color: COLORS.note, text: t('loading') })
         return
       }
-      if (this.state.phase === 'error') {
-        v.text({ x: 50, y: NOW.y + d, w: 380, h: NOW.h, size: 26, color: COLORS.note, text: errorText(this.state.error, t), wrap: true })
+      if (this.screen.phase === 'error') {
+        v.text({ x: 50, y: NOW.y + d, w: 380, h: NOW.h, size: 26, color: COLORS.note, text: errorText(this.screen.error, t), wrap: true })
         return
       }
-      const h = historyView(this.state.data, t)
+      const h = historyView(this.screen.data, t)
       v.text({ x: 40, y: NOW.y, w: 400, h: NOW.h, size: NOW.size, color: COLORS.text, text: h.now })
       const n = h.bars.length || 1
       const bw = BARS.w / n
