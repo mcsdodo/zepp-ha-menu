@@ -18,9 +18,9 @@
         {"icon": "lightbulb", "name": "Kids room", "sub": "2 z 5 zapnuté", "tone": "on", "right": "chev"}
       ],
       "text": [
-        "The first screen. It shows the top-level items of the menu that the HA Menu integration keeps in HA, in menu order, with the menu `title` on top. The picture shows the operator's menu after the import.",
-        "Each row: an icon, the `name`, a state line, and on the right a toggle pill or `>`. HA gives the state text, the color and the mark of each row: green for locked or closed, red for open, grey for other states. The imported rows get them from the emoji of their state template.",
-        "A tap on an `action` row runs its action. A tap on a `group` row opens the group screen. The imported rows keep their icons of today: the import applies the old icon rules once (SPEC.md, \"Row icons\")."
+        "The first screen. It shows the top-level items of the menu that the HA Menu integration keeps in HA, in menu order, with the menu `title` on top. The picture shows the operator's menu.",
+        "Each row: an icon, the `name`, a state line, and on the right a toggle pill or `>`. HA gives the state text, the color and the mark of each row: green for locked or closed, red for open, grey for other states. The operator's rows get them from the emoji of their state template.",
+        "A tap on an `action` row runs its action. A tap on a `group` row opens the group screen. The rows have the icons of the operator's menu (SPEC.md, \"Row icons\")."
       ]
     },
     {
@@ -43,7 +43,7 @@
       "text": [
         "Up to 3 chips on the home screen, above the list. Each chip is an icon and a short text in its color, from templates that the operator writes on the HA page, for example the count of lights that are on.",
         "A chip shows up to 12 characters. A chip has no tap. The chips come with each refresh of the states. A chip whose template fails is not drawn.",
-        "The operator's menu has no chips after the import. The picture shows sample chips."
+        "The operator's menu has no chips. The picture shows sample chips."
       ]
     },
     {
@@ -141,7 +141,7 @@
       "text": [
         "A `cover` row opens this screen: the state in large type (with the position when the cover has one), and the buttons of the item: Otvoriť, Stop, Zatvoriť.",
         "UP and DOWN move the focus ring, SELECT or a tap presses the button. A confirm or a PIN of the item comes before the call. The screen stays open and shows the new state from the answer.",
-        "The picture shows Garáž as a `cover` item. After the import Garáž is an `action` row that sends `cover.stop_cover`, as now. The operator can change its type on the HA page."
+        "The picture shows Garáž as a `cover` item. In the operator's menu Garáž is an `action` row that sends `cover.stop_cover`. The operator can change its type on the HA page."
       ]
     },
     {
@@ -235,7 +235,7 @@
       "text": [
         "Each row icon is a glyph of Material Design Icons (MDI), the icon set of HA, from an icon font in the app. The glyph takes the color of the row state.",
         "The integration chooses the icon: the icon of the item, else the `icon` attribute of the entity, else the icon of the entity domain, else the icon of the item type (SPEC.md, \"Row icons\"). Only names in the app font count.",
-        "The import of the operator's menu gives `garage`, `lock`, `door`, `desktop-tower`, `television` and `lightbulb`."
+        "The operator's menu has the icons `garage`, `car`, `door`, `desktop-tower`, `television` and `lightbulb`."
       ]
     },
     {
@@ -377,7 +377,7 @@
         {"icon": "home-assistant", "name": "Ďalšie", "sub": "HA Menu", "tone": "muted"}
       ],
       "text": [
-        "Swipe up on the face to see it. The card shows the 3 tiles that the operator chose on the HA page (after the import: the first 3 items, Garáž, Auto, Front door): icon, state and name. An open or unlocked item has a red tile. The 4th tile, \"Ďalšie\", opens the app.",
+        "Swipe up on the face to see it. The card shows the 3 tiles that the operator chose on the HA page (in the operator's menu: Garáž, Auto, Front door): icon, state and name. An open or unlocked item has a red tile. The 4th tile, \"Ďalšie\", opens the app.",
         "A tap on a tile does the action of the item, through the action screen (SPEC.md, \"Shortcut card\"). An item needs 2 taps: the tile tap and 1 tap on the action screen. A door or the PC needs 3 taps: the tile tap and 2 taps on the action screen. A tap on a group opens the group screen. A tap on the title opens the home screen.",
         "The card is 400 x 264 px, with a margin of 40 px and a corner radius of 36 px (measured on the T-Rex 3 Pro with `getAppWidgetSize()`)."
       ]

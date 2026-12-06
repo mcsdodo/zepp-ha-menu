@@ -80,7 +80,7 @@ Each feature that the operator sees has one row here.
 
 The integration keeps the menu in HA (`.storage/ha_menu.menu`). The operator edits it on the HA page "HA Menu": a list of the items, an editor with pickers and a live preview of each template, and a preview of the watch. The HA page exports the menu as the file `ha-menu.json` and imports it again. The watch and the phone never parse a menu file.
 
-**Import of `menu.json`.** The HA page imports a GarminHomeAssistant `menu.json` once (the format of the old file, [platform.md](../platform.md), "The menu format"). The operator's file is [menu.json](../../../HOME_CONFIG_REPO/homeassistant/www/garmin/menu.json). After the import the menu shows the same rows in the same order, the same state texts and colors, the same confirm texts, the same group text and the same 3 card tiles. Two things differ: Auto shows the `lock` icon, not `car`, if its entity has no `icon` attribute ("Row icons"), and a toggle sends `turn_on` or `turn_off`, not `toggle` (the result is the same). The Garmin watch is not a goal: `menu.json` and the old public address `/local/garmin/menu.json` are not used after the import.
+**No import of other formats.** The HA page imports only its own file `ha-menu.json`. It does not import a GarminHomeAssistant `menu.json`. The operator's menu is in the integration. The Garmin watch is not a goal: the app does not use `menu.json` or the public address `/local/garmin/menu.json`.
 
 Item types:
 
@@ -97,7 +97,7 @@ Item types:
 
 - An item of a type that the app does not know shows as a grey row with "nepodporované". The app does not stop.
 - **States and colors.** HA renders the state line of each item, and gives each row its color (green `ok`, red `bad`, the accent `on`, grey `muted`) and its lead mark (a lock, an open lock, a pause). A row with a failed template shows "chyba šablóny" in grey. One bad template breaks only its own row.
-- **Emoji rule.** An imported item keeps its state template with emoji (🔒 🔓 ⏸️ 💤 🖥️). The watch font may not draw them, so the integration removes each emoji and maps it to a mark and a color: 🔒 to a green lock, 🔓 to a red open lock, ⏸️ to a grey pause. Other emoji are removed. A new item uses a table of states or a color template, with no emoji.
+- **Emoji rule.** A state template can hold emoji (🔒 🔓 ⏸️ 💤 🖥️). The watch font may not draw them, so the integration removes each emoji and maps it to a mark and a color: 🔒 to a green lock, 🔓 to a red open lock, ⏸️ to a grey pause. Other emoji are removed. A new item uses a table of states or a color template, with no emoji.
 - **Confirm.** An item with `confirm` needs the second tap (screen "Confirm"). Its text is the question. The confirm stays in the row, under the finger: no dialog. The second tap counts only 0.6 s or more after the first. Why: a fast double tap must not open the door. A confirm can have a condition (`confirm.when`): then it asks only while the condition is true. A `toggle` can have a confirm too. From the shortcut card, each item needs one tap more: 2 taps, 3 with a confirm ("Shortcut card").
 - An `action` row with `confirm` and a state shows its state, not the hint "ťukni 2x". It still needs 2 taps.
 - **PIN.** An item with a PIN opens the PIN pad before the call ("Item screens").
@@ -114,7 +114,7 @@ Each row has an icon from Material Design Icons (MDI), the icon set of HA. The w
 4. **The type.** The icon of the item type, for example `action` gives `play`, `group` gives `folder-home`.
 
 - A group with no icon of its own and no entity uses the icon of its first child whose icon is not a type icon.
-- The import gives each imported item the icon that the old app rules gave it, the house rules too (`car` for Auto, `garage`, `door`, `television`, `desktop-tower`, `lightbulb`). The rules run once, at the import. The app and the integration have no house rules at run time: a new item gets the icon from the HA page, else the `icon` attribute of its entity, else the default of its type.
+- The app and the integration have no house rules: an item gets the icon from the HA page, else the `icon` attribute of its entity, else the default of its type. The operator's items have their icons set on the HA page (`car` for Auto, `door`, `television`, `desktop-tower`, `lightbulb`), and Garáž takes the `icon` attribute of its entity (`garage`).
 - **The font.** MDI 7.4.47 (Apache-2.0), only the icons with the MDI tag "Home Automation" (659 icons), and `car` and `circle-small`: 661 icons, 97 KiB. [tools/make_icon_font.py](../tools/make_icon_font.py) makes it from the MDI packages, with `--pua`. An icon outside the font needs a new build. The HA page offers only the names of the font.
 - **Code points U+E000 and up, not the MDI code points.** MDI puts its icons at U+F0001 and up. Why: on the watch, the system emoji font has its own glyphs there, and it wins over the font of the app. At the MDI code points the garage showed as a handshake emoji and the car as a wine glass (seen on the watch). So the font tool moves the glyphs to U+E000 and up, with a format 4 table. The watch draws them right (seen on the watch).
 - **The look.** A 60 px grey circle with a 34 px MDI glyph. Colors: grey, green (ok), red (bad), the accent (on), black on a confirm row.
@@ -122,7 +122,7 @@ Each row has an icon from Material Design Icons (MDI), the icon set of HA. The w
 
 ### Home chips
 
-Up to 3 chips on the home screen, above the list. Each chip is an icon and a short text in its color, from templates on the HA page, for example the count of the lights that are on. The watch shows up to 12 characters of a chip text. A chip has no tap. A chip whose template fails is not drawn. The imported menu has no chips. The watch draws the chips in order and stops at the first chip that does not fit whole on the line. The HA page shows the same cut in its preview, with a warning.
+Up to 3 chips on the home screen, above the list. Each chip is an icon and a short text in its color, from templates on the HA page, for example the count of the lights that are on. The watch shows up to 12 characters of a chip text. A chip has no tap. A chip whose template fails is not drawn. The operator's menu has no chips. The watch draws the chips in order and stops at the first chip that does not fit whole on the line. The HA page shows the same cut in its preview, with a warning.
 
 ## Item screens
 
@@ -136,7 +136,7 @@ Up to 3 chips on the home screen, above the list. Each chip is an icon and a sho
 
 ## Screens
 
-The watch screen is round, 480 x 480 px. The pictures use the items of the operator's menu after the import, and sample states. Screens of new item types use sample items. Watch text is Slovak.
+The watch screen is round, 480 x 480 px. The pictures use the items of the operator's menu, and sample states. Screens of new item types use sample items. Watch text is Slovak.
 
 - **Row size.** A row is 94 px high and 400 px wide, and a new row starts each 106 px. About 3 rows show at a time. Rows, icons, texts, pills, checks and the countdown ring are 1.2 times the size of the first design. The row is 400 px wide, not 1.2 times: the round screen has no room for a wider row.
 
@@ -146,7 +146,7 @@ The watch screen is round, 480 x 480 px. The pictures use the items of the opera
 
 A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a fast way into one item, with the last known state. The card of HA Menu shows on the T-Rex 3 Pro, and its taps work (seen on the watch).
 
-- **Content.** 4 tiles: the 3 item tiles that the operator picks on the HA page (from all levels of the menu), and a 4th tile "Ďalšie" (more), with "HA Menu" in its top line, that opens the home screen of the app. With no tiles picked: the first 3 items of the menu. The import picks the first 3 items: Garáž, Auto, Front door. An item with no state shows only its icon and its name. A group shows "2 z 5". A tile whose row is not shown now is grey, and its tap opens the app on the item.
+- **Content.** 4 tiles: the 3 item tiles that the operator picks on the HA page (from all levels of the menu), and a 4th tile "Ďalšie" (more), with "HA Menu" in its top line, that opens the home screen of the app. With no tiles picked: the first 3 items of the menu. The operator's tiles are Garáž, Auto and Front door. An item with no state shows only its icon and its name. A group shows "2 z 5". A tile whose row is not shown now is grey, and its tap opens the app on the item.
 - **Title.** The card title comes from a template on the HA page, for example "Garáž zatvorená". An empty title, or a template that fails, shows "HA Menu".
 - **Data.** The card draws only from the `localStorage` cache of the app. The card itself sends no message to the phone: the action screen sends the call ("Tap"). The Zepp docs say that cards "cannot display some real-time data through Bluetooth connection". AmazHA says that its card switches a light "without opening the app". Not verified on this watch.
 - **Age.** The age of the states is always in the title line. The title is as old as the states. At 10 min or more, the states are grey.
@@ -266,13 +266,13 @@ The texts of the Settings App follow the language of the phone. The table shows 
 
 | Step | Work | Status |
 |---|---|---|
-| 1 | The integration on the test HA: the stored menu, the phone endpoints, the render of the states, the call checks, the import of `menu.json`, the token button, the HA page. All tests pass. | planned |
+| 1 | The integration on the test HA: the stored menu, the phone endpoints, the render of the states, the call checks, the token button, the HA page. All tests pass. | planned |
 | 2 | The Side Service and the Settings App on the new endpoints: 2 addresses, headers, error codes, demo, support text, the new options. | planned |
 | 3 | The watch on the new menu: the 8 item types, records, request ids, cache version 2, English and Slovak texts, the timed refresh, the buzz and screen options, "Go to the watch face after", and `app.json` for the T-Rex 3 Pro 48mm only. | planned |
 | 4 | The new watch screens: home chips, cover screen, level screen, select list, PIN pad, history screen, app rows, "Not set up", the demo line. | planned |
 | 5 | The card: tiles and title from HA, Retry, the build check, the demo line. | planned |
 | 6 | All of steps 2 to 5 in the simulator, against the test HA. | planned |
-| 7 | With a yes from the operator: the integration on the live HA, the import of the operator's `menu.json`, the token of the user "Watch" in the Zepp app, then the app on the watch. | planned |
+| 7 | With a yes from the operator: the integration on the live HA, the operator's menu in the integration, the token of the user "Watch" in the Zepp app, then the app on the watch. | planned |
 
 ## Not in scope
 
