@@ -12,12 +12,24 @@
 // Each answer gets glyph next to each icon, and MENU and STATES get the
 // phone block. Each error gets demo (the demo setting now). The Side Service
 // keeps no menu copy: only goodBase (the address that answered last) and
-// the last ctx (for the Settings Test and the support text).
+// the last ctx (for the Settings Test and the support text). A CALL with no
+// goodBase and 2 addresses first sends GET /info to pick the address
+// (pickCallBase).
 
 import { ERROR_CODES, haError, toPlainError } from './errors.js'
-import { METHODS, APP_API, APP_API_MIN, CALL_SEND_LIMIT_MS, CALL_FIELDS, callBudgetMs } from './messages.js'
+import {
+  METHODS,
+  APP_API,
+  APP_API_MIN,
+  CALL_SEND_LIMIT_MS,
+  CALL_PROBE_FETCH_MS,
+  CALL_PROBE_MARGIN_MS,
+  CALL_FIELDS,
+  callBudgetMs
+} from './messages.js'
 import { SETTINGS_KEYS, readSettings, settingsError, phoneBlock } from './settings.js'
 import { createHaClient } from './ha-client.js'
+import { baseUrls } from './url.js'
 import { itemWithGlyphs, chipsWithGlyphs, recordsWithGlyphs, withGlyph } from './icons.js'
 import { createDemo, DEMO_CALL_MS } from './demo.js'
 import { runSettingsTest, testSummary } from './settings-test.js'
@@ -162,7 +174,31 @@ export function createRequestHandler({ getItem, setItem, fetch, timers, now }) {
     return callAnswer(ans)
   }
 
+  // A CALL goes to one address only (ha-client.js call): goodBase, else
+  // address 1. A new Side Service (for example after a tap on a card tile)
+  // has no goodBase. With 2 addresses, a short GET /info then picks the
+  // address that answers, so a dead address 1 does not fail each card call.
+  // GET /info runs no action, and the POST still goes to one address only.
+  // An HTTP answer also names a reachable address. No answer in time:
+  // NETWORK, because nothing went to HA (the watch does not hold the row).
+  async function pickCallBase(settings, ctx, start) {
+    if (goodBase !== null || baseUrls(settings).length < 2) return
+    const left = CALL_SEND_LIMIT_MS - CALL_PROBE_MARGIN_MS - (clock() - start)
+    if (left <= 0) return
+    const opts = { fetch: fetch, settings: settings, ctx: ctx, preferBase: null, now: clock, readMs: CALL_PROBE_FETCH_MS, budgetMs: left }
+    if (timers) opts.timers = timers
+    const ha = createHaClient(opts)
+    try {
+      await ha.info()
+    } catch (e) {
+      // the address that answered counts, also with an error
+    }
+    if (!ha.lastBase()) throw haError(ERROR_CODES.NETWORK, { message: 'no address answered GET /info' })
+    goodBase = ha.lastBase()
+  }
+
   async function fromHa(method, params, settings, ctx, start) {
+    if (method === METHODS.CALL) await pickCallBase(settings, ctx, start)
     return withClient(settings, ctx, async (ha) => {
       if (method === METHODS.MENU) {
         const ans = await ha.menu()

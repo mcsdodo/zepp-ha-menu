@@ -163,6 +163,43 @@ test('CALL goes to the address that answered last, and only there', async () => 
   assert.deepEqual(calls.map((c) => c.host), [B])
 })
 
+test('CALL with no good address and 2 addresses: GET /info picks the address, the POST goes there only', async () => {
+  const calls = []
+  const h = make(storage({ haUrl2: B }), fakeFetch({}, { dead: [A], calls }))
+  // A new Side Service (a card tap): no read came before the CALL.
+  await h.handle({ method: 'CALL', params: { id: 'm2x1bb', request_id: 'r'.repeat(10) } })
+  assert.deepEqual(calls.map((c) => c.method + ' ' + c.url), [
+    'GET ' + A + '/api/ha_menu/info',
+    'GET ' + B + '/api/ha_menu/info',
+    'POST ' + B + '/api/ha_menu/call'
+  ])
+  // The next CALL knows the address: no GET /info.
+  calls.length = 0
+  await h.handle({ method: 'CALL', params: { id: 'm2x1bb', request_id: 's'.repeat(10) } })
+  assert.deepEqual(calls.map((c) => c.method + ' ' + c.host), ['POST ' + B])
+})
+
+test('CALL with no good address: no address answers GET /info gives NETWORK and no POST', async () => {
+  const calls = []
+  const h = make(storage({ haUrl2: B }), fakeFetch({}, { dead: [A, B], calls }))
+  await assert.rejects(h.handle({ method: 'CALL', params: { id: 'm2x1bb' } }), { code: 'NETWORK' })
+  assert.ok(calls.every((c) => c.method === 'GET'), JSON.stringify(calls.map((c) => c.method)))
+})
+
+test('CALL with no good address: an HTTP answer of address 1 to GET /info picks address 1', async () => {
+  const calls = []
+  const h = make(storage({ haUrl2: B }), fakeFetch({ 'GET /api/ha_menu/info': () => ({ status: 401, body: { code: 'auth' } }) }, { calls }))
+  await h.handle({ method: 'CALL', params: { id: 'm2x1bb' } })
+  assert.deepEqual(calls.map((c) => c.method + ' ' + c.host), ['GET ' + A, 'POST ' + A])
+})
+
+test('CALL with one address: no GET /info', async () => {
+  const calls = []
+  const h = make(storage(), fakeFetch({}, { calls }))
+  await h.handle({ method: 'CALL', params: { id: 'm2x1bb' } })
+  assert.deepEqual(calls.map((c) => c.method), ['POST'])
+})
+
 test('CALL errors keep their extra fields and get demo', async () => {
   const h = make(storage(), fakeFetch({ 'POST /api/ha_menu/call': () => ({ status: 428, body: { code: 'confirm_required', confirm: 'Unlock?' } }) }))
   await assert.rejects(h.handle({ method: 'CALL', params: { id: 'm2x1bb' } }), (e) => {

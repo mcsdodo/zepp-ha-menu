@@ -227,6 +227,7 @@ The watch and Side Service timeouts of [messages.js](../ha-app/app/shared/messag
 | `READ_TIMEOUT_MS` | 15000 | the zml timeout of `MENU`, `STATES`, `HISTORY` |
 | `CALL_TIMEOUT_MS` | 8000 | the watch call timer, from the tap |
 | `CALL_SEND_LIMIT_MS` | 2000 | the Side Service starts the `POST /call` by this time after the request came |
+| `CALL_PROBE_FETCH_MS` | 1000 | one fetch of the `GET /info` that picks the address of a `CALL` (8.2); that `GET /info` ends `CALL_PROBE_MARGIN_MS` (100) before `CALL_SEND_LIMIT_MS` |
 | `SERVICE_FETCH_MS` | 7000 | the fetch timer of `POST /call` |
 | `CALL_ANSWER_MARGIN_MS` | 1500 | the answer must leave the phone this long before the 8 s end |
 
@@ -1056,7 +1057,7 @@ The watch sends `{method, params}`. Every request has `params.ctx = {"src": <dev
 |---|---|---|---|
 | `MENU` | `ctx` | `GET /menu` | MENU answer (8.1) |
 | `STATES` | `rev`, `ctx` | `GET /states?rev=` | STATES answer (8.1) |
-| `CALL` | `id`, `arev`, `request_id`, `on?`, `confirmed?`, `pin?`, `value?`, `option?`, `button?`, `ctx` | `POST /call` with `budget_ms` (4.2), on one address only (as now) | `{ok, item, pending?}` |
+| `CALL` | `id`, `arev`, `request_id`, `on?`, `confirmed?`, `pin?`, `value?`, `option?`, `button?`, `ctx` | `POST /call` with `budget_ms` (4.2), on one address only: `goodBase`, else address 1. With no `goodBase` and 2 addresses, a `GET /info` on the addresses in order picks the address first (an HTTP answer counts); no answer in time gives `NETWORK` and no POST | `{ok, item, pending?}` |
 | `HISTORY` | `id`, `ctx` | `GET /history?id=` | 4.7 |
 | `DEMO` | `on` (boolean) | writes the setting `demo` | `{ok: true}`. The watch then sends `MENU` at once. |
 

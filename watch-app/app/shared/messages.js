@@ -55,6 +55,9 @@ export const APP_API_MIN = 1
 //   CALL_SEND_LIMIT_MS after the request came. It gives HA the rest of the
 //   8 s as budget_ms (callBudgetMs), so HA answers (or answers "pending")
 //   CALL_ANSWER_MARGIN_MS before the watch timer ends.
+//   With no good address yet and 2 addresses, a GET /info picks the address
+//   of the POST first (side-handler.js): CALL_PROBE_FETCH_MS for each
+//   address, and it ends CALL_PROBE_MARGIN_MS before CALL_SEND_LIMIT_MS.
 
 // The screen shows the reason when no MENU or STATES answer came in this time.
 export const REASON_MS = 10000
@@ -72,6 +75,10 @@ export const CALL_TRANSFER_MS = 1000
 // Side Service: the fetch timer of POST /call, and the latest time to start it.
 export const SERVICE_FETCH_MS = 7000
 export const CALL_SEND_LIMIT_MS = CALL_TIMEOUT_MS - ZML_SHAKE_MS - CALL_TRANSFER_MS
+// The GET /info that picks the address of a CALL: each fetch, and the time
+// that it leaves before CALL_SEND_LIMIT_MS.
+export const CALL_PROBE_FETCH_MS = 1000
+export const CALL_PROBE_MARGIN_MS = 100
 // The CALL answer must leave the phone this long before the 8 s end.
 export const CALL_ANSWER_MARGIN_MS = 1500
 // The limits of budget_ms (DESIGN.md 4.2).

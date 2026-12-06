@@ -11,6 +11,7 @@ import {
   REASON_MS,
   SERVICE_FETCH_MS,
   CALL_SEND_LIMIT_MS,
+  CALL_PROBE_FETCH_MS,
   CALL_TIMEOUT_MS,
   ZML_SHAKE_MS,
   CALL_TRANSFER_MS,
@@ -94,7 +95,12 @@ test('a slow second address gets only the rest of the budget', async () => {
 test('POST /call with no answer gives TIMEOUT after SERVICE_FETCH_MS, on one address only', async () => {
   const timers = fakeTimers()
   const calls = []
-  const h = handler(timers, fakeFetch(timers, { dead: [A], calls }))
+  const dead = []
+  const h = handler(timers, fakeFetch(timers, { dead, calls }))
+  // A read makes A the good address; then A stops to answer.
+  await settle(h.handle({ method: 'MENU' }), timers)
+  dead.push(A)
+  calls.length = 0
   const r = await settle(h.handle({ method: 'CALL', params: { id: 'm2x1bb' } }), timers)
   assert.equal(r.ok, false)
   assert.equal(r.error.code, 'TIMEOUT')
@@ -106,9 +112,31 @@ test('POST /call with no answer gives TIMEOUT after SERVICE_FETCH_MS, on one add
 test('a POST /call whose fetch rejects at its own timeout gives TIMEOUT, not NETWORK', async () => {
   const timers = fakeTimers()
   const fetch = (opts) => new Promise((resolve, reject) => timers.setTimeout(() => reject(new Error('timeout')), opts.timeout))
-  const h = handler(timers, fetch)
+  const h = handler(timers, fetch, { haUrl2: '' })
   const r = await settle(h.handle({ method: 'CALL', params: { id: 'm2x1bb' } }), timers)
   assert.equal(r.error.code, 'TIMEOUT')
+})
+
+test('a CALL with no good address: GET /info on a hanging address 1 ends in time, the POST starts before CALL_SEND_LIMIT_MS', async () => {
+  const timers = fakeTimers()
+  const calls = []
+  const h = handler(timers, fakeFetch(timers, { dead: [A], calls }))
+  const t0 = timers.now()
+  const r = await settle(h.handle({ method: 'CALL', params: { id: 'm2x1bb' } }), timers)
+  assert.equal(r.ok, true, JSON.stringify(r.error))
+  assert.deepEqual(calls.map((c) => c.method + ' ' + c.url.slice(0, c.url.indexOf('/', 8))), ['GET ' + A, 'GET ' + B, 'POST ' + B])
+  assert.equal(calls[0].timeout, CALL_PROBE_FETCH_MS)
+  assert.ok(calls[2].at - t0 <= CALL_SEND_LIMIT_MS, 'POST at ' + (calls[2].at - t0))
+})
+
+test('a CALL with no good address and both addresses hanging: NETWORK before CALL_SEND_LIMIT_MS, no POST', async () => {
+  const timers = fakeTimers()
+  const calls = []
+  const h = handler(timers, fakeFetch(timers, { dead: [A, B], calls }))
+  const r = await settle(h.handle({ method: 'CALL', params: { id: 'm2x1bb' } }), timers)
+  assert.equal(r.error.code, 'NETWORK')
+  assert.ok(calls.every((c) => c.method === 'GET'))
+  assert.ok(r.at <= CALL_SEND_LIMIT_MS, 'answer at ' + r.at)
 })
 
 test('the client with no fake timers still works (global setTimeout)', async () => {
