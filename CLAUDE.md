@@ -16,7 +16,7 @@ Read [README.md](./README.md) first.
 
 # Design artefact
 
-The design boards of the panel are in [design/project/](./design/project/). [canvas.json](./design/project/canvas.json) is the index of the boards, and each `*.dc.html` file is one board. The boards are the source: edit the files here, then publish them to a design canvas.
+The design boards of the panel are in [design/project/](./design/project/). [canvas.json](./design/project/canvas.json) is the index of the boards, and each `*.dc.html` file is one board. The boards are the source: edit the files here, then publish them to a design canvas. [design/README.md](./design/README.md): the boards render only in the claude.ai design canvas, which gives `support.js`, and DESIGN.md is the binding design.
 
 To publish (run from the repository root):
 

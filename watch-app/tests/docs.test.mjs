@@ -29,6 +29,7 @@ const DOCS = [
   'docs/10-remove.md',
   'docs/privacy.md',
   'docs/images/README.md',
+  'design/README.md',
   'watch-app/CLAUDE.md',
   'watch-app/README.md',
   'watch-app/platform.md',
