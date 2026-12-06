@@ -74,7 +74,7 @@ Each feature that the operator sees has one row here.
 
 - UC14: UP, DOWN, SELECT and SELECT held, on the home screen and the group screen, with the menu from the integration.
 - UC15: the first start with no cache, with the menu from the integration.
-- UC39: open HA Menu once, so the app reads the menu with "SELECT on the card". Go back to the watch face, swipe up to the card list, move the focus to the HA Menu card, and press SELECT 2 times, 0.6 s or more apart: the garage door moves. Press SELECT 1 time only: after 3 s the screen goes back to the card with no call. On the HA page, set "SELECT on the card" to "Open the app", open HA Menu once: SELECT opens the home screen.
+- UC39: open HA Menu once, so the app reads the menu with "SELECT on the card". First, after the HA Menu card was in view: SELECT on the card above it and on the card below it does their own action, and SELECT on the watch face does its normal action; none of them opens the Garáž screen. Then move the focus to the HA Menu card and press SELECT: the Garáž action screen opens with "Ťukni ešte 1x". The 2nd press, 0.6 s or more later, sends the Garáž tap (`cover.stop_cover`: it stops the door while it moves). Press SELECT 1 time only: after 3 s the screen goes back to the card with no call.
 - "Keys and gestures", the shortcut button: is HA Menu in Settings > Preferences > Shortcut Buttons? (open question 2)
 - UC1, UC3, UC4 and UC9: the state lines show no emoji and no empty box. The state texts come from the state table or a plain template ("Menu file").
 - UC2 to UC6 and UC9: the time from a tap to "hotovo" in the row. On the card, the same check for the 3 tiles.

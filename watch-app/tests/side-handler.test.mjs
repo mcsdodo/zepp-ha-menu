@@ -74,7 +74,7 @@ test('MENU: the integration answer plus glyph and the phone block', async () => 
   assert.equal(group.items[1].glyph, MDI_GLYPHS['window-shutter'])
   // the fields of 7.7 stay as they are
   const want = fx.menu()
-  assert.equal(ans.card.title, want.card.title)
+  assert.deepEqual(ans.card, want.card, 'card goes whole, card.select too (DESIGN.md 7.7)')
   assert.deepEqual(ans.opts, want.opts)
 })
 
