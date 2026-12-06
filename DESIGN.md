@@ -1324,7 +1324,7 @@ The Settings App keys (`haAddress`, `secondAddress`, `token`, `tokenHidden`, `to
 - **Check after the change:** run `zeus build`. Then confirm that the build output holds `fonts/mdi.ttf` and the row icons, and that the simulator draws the glyphs.
 - `runtime.apiVersion`: `compatible` `4.2`, `target` `4.2`, `minVersion` `4.2`, so the 3 values agree (critique I1; inferred that a review can stop on a mismatch).
 - New pages: `page/setup/index.page`, `page/cover/index.page`, `page/level/index.page`, `page/select/index.page`, `page/pin/index.page`, `page/history/index.page`.
-- `description`: generic English text, no "Private use.". `appId` and `vender` stay until the operator decides (design.md release checklist).
+- `description`: generic English text, no "Private use.". `appId` `1139344` (registered for this app) and `vender` `mcsdodo`.
 
 ### 8.12 Watch and phone files
 
@@ -1712,7 +1712,7 @@ These are not decided. They do not block the build of release 1 on the test HA.
 1. Decided: the public repository is `mcsdodo/zepp-ha-menu` (`manifest.json` `documentation`, `issue_tracker`, `codeowners` `@mcsdodo`).
 2. The brand images and the store icon.
 3. The HA brand rule for the "HA" prefix in the name (critique N10: the HACS action does not check it).
-4. `appId` and `vender` of the watch app for the public store.
+4. Decided: `appId` `1139344` and `vender` `mcsdodo` of the watch app.
 5. The row limit of 40 for one list: to confirm on the watch (6.7).
 6. That `platforms` with `deviceSource` limits the store list: to confirm at the first upload (8.11).
 7. That `getText` works in the card (`app-widget`): to confirm in the simulator (8.9).
