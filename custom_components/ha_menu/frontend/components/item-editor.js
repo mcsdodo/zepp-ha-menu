@@ -5,7 +5,7 @@
 // an undo. The editor does not draw itself again for its own changes, so the
 // focus and the HA elements keep their state while the user types.
 
-import { h, clear, svgIcon, PATHS, fill, add, focusKey, restoreFocus } from '../dom.js'
+import { h, clear, svgIcon, PATHS, fill, add, focusKey, restoreFocus, debounce } from '../dom.js'
 import { t } from '../i18n.js'
 import * as F from '../fields.js'
 import * as M from '../model.js'
@@ -599,6 +599,11 @@ class ItemEditor extends HTMLElement {
       add(box, modeSel.el)
       if (!codeOk) add(box, h('p', { class: 'muted small' }, t('pin.codeOnly')))
       if (it.pin.mode === 'code') {
+        // The warning code_not_checked (DESIGN.md 6.5, 11.4) under the mode select.
+        const warnEl = h('p', { class: 'warn-text small hidden', role: 'status' })
+        add(box, warnEl)
+        if (it.type === 'toggle') add(box, h('p', { class: 'muted small' }, t('pin.codeRecommend')))
+        this.watchCodeCheck(it.id, warnEl)
         const fieldName = F.textField({ label: t('pin.field'), value: it.pin.field || 'code', hass: this.store.hass, plain: true,
           onChange: (v) => this.patch({ pin: { mode: 'code', field: v || 'code' } }) })
         add(box, fieldName.el, h('p', { class: 'muted small' }, t('pin.codeNote')))
@@ -609,6 +614,33 @@ class ItemEditor extends HTMLElement {
       }
     }
     return box
+  }
+
+  // The warning code_not_checked of the item, from ha_menu/menu/validate of
+  // the draft (DESIGN.md 11.4). It runs when the block draws, and again 1 s
+  // after each change of the draft, while the block shows mode code.
+  watchCodeCheck(id, el) {
+    let seq = 0
+    const run = async () => {
+      const n = ++seq
+      let res = null
+      try {
+        res = await api.menuValidate(this.store.hass, this.store.draft)
+      } catch (e) {
+        return
+      }
+      if (n !== seq) return
+      const draft = this.store.draft
+      const hit = ((res && res.warnings) || []).some((w) => w.code === 'code_not_checked' && M.itemIdOfPath(draft, w.path) === id)
+      const f = M.find(draft, id)
+      const alarm = !!f && f.item.type === 'action' && String((f.item.tap || {}).action || '').startsWith('alarm_control_panel.')
+      el.textContent = hit ? t(alarm ? 'pin.codeNotCheckedAlarm' : 'pin.codeNotChecked') : ''
+      el.classList.toggle('hidden', !hit)
+    }
+    const soon = debounce(run, 1000)
+    this.addDisposer(this.store.on('draft', () => soon()))
+    this.addDisposer(() => { soon.cancel(); seq++ })
+    run()
   }
 
   // ---- 5. More ----

@@ -128,11 +128,11 @@ A result counts as false when it is `false`, `0`, `no`, `off`, `none` or empty. 
 The PIN has 2 modes:
 
 - **HA Menu checks the PIN.** Set the PIN on the page (4 to 8 digits). HA Menu keeps only a hash of it. The PIN is never in the menu, the export file or the diagnostics. After an import, set the PIN again.
-- **The code goes to the action as "code"**, for an alarm panel or a lock. HA Menu does not store the code. It puts the digits in the data of the action, for example `alarm_control_panel.alarm_disarm` with the code. The alarm panel checks it. This mode is for an action item, or a toggle of a lock.
+- **The code goes to the action as "code"**, for an alarm panel or a lock. HA Menu does not store the code. It puts the digits in the data of the action, for example `alarm_control_panel.alarm_disarm` with the code. This mode is for an action item, or a toggle of a lock. The device checks the code, not HA Menu. Some locks do not check a code at all: then any digits unlock them, and the 5-try lock does not start. The page shows a warning for such a lock. For a lock, use "HA Menu checks the PIN".
 
 ![The block "Safety" with PIN on: "The code goes to the action as code", data field "code".](./images/panel-safety-pin.png)
 
-After 5 wrong PINs in a row, HA locks the item for 5 min. Only a wrong PIN or a wrong code counts. In the mode "HA Menu checks the PIN", the Safety block shows the state of the PIN (set, not set, locked), and **Unlock** ends a lock. The Settings tab lists the items with such a PIN.
+After 5 wrong PINs in a row, HA locks the item for 5 min. In the mode "The code goes to the action", only a code that the device refuses counts. Only a wrong PIN or a wrong code counts. In the mode "HA Menu checks the PIN", the Safety block shows the state of the PIN (set, not set, locked), and **Unlock** ends a lock. The Settings tab lists the items with such a PIN.
 
 ### More
 

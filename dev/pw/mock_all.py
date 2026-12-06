@@ -17,6 +17,16 @@ def run(pg, q, tag, width):
         pg.click(f".irow[data-id={iid}]")
         time.sleep(0.8)
         shot("item-" + typ)
+    # the warning code_not_checked under the PIN mode (DESIGN.md 6.5, 11.4)
+    pg.evaluate("""() => { const h = window.__mock.handlers; const base = h['ha_menu/menu/validate']
+      h['ha_menu/menu/validate'] = (m) => { const r = base(m); const i = m.menu.items.findIndex((x) => x.id === 'a9l1gg')
+        return Object.assign({}, r, { warnings: (r.warnings || []).concat(i < 0 ? [] : [{ path: 'items[' + i + '].pin.mode', code: 'code_not_checked', message: 'x' }]) }) } }""")
+    pg.click(".irow[data-id=q8w2cc]")
+    time.sleep(0.5)
+    pg.click(".irow[data-id=a9l1gg]")
+    time.sleep(1.0)
+    if q == "" and "This alarm panel has no code format" not in pg.locator("ha-menu-item-editor").inner_text(): problems.append("no code_not_checked warning in the Safety block")
+    shot("item-pin-code-warning")
     # a child of a group: the watch preview shows the group
     pg.click(".irow[data-id=g5h7hh] button[aria-expanded]")
     time.sleep(0.3)

@@ -430,3 +430,13 @@ async def test_diagnostics_command(ws: Any, runtime: HaMenuRuntime) -> None:
     res = await result(ws, "ha_menu/diagnostics")
     assert set(res) == {"versions", "options", "menu", "render", "pin", "calls", "watches"}
 
+
+async def test_save_with_code_not_checked(hass: HomeAssistant, ws: Any, runtime: HaMenuRuntime, example_menu: dict[str, Any]) -> None:
+    """A lock toggle with PIN mode code on a lock with no code_format: saved, with the warning (6.5)."""
+    menu = copy.deepcopy(example_menu)
+    menu["items"][1]["pin"] = {"mode": "code", "field": "code"}
+    res = await result(ws, "ha_menu/menu/save", menu=menu, base_rev=runtime.menu_store.rev)
+    assert res["ok"] is True
+    assert [(w["path"], w["code"]) for w in res["warnings"]] == [("items[1].pin.mode", "code_not_checked")]
+    res = await result(ws, "ha_menu/menu/validate", menu=menu)
+    assert [w["code"] for w in res["warnings"]] == ["code_not_checked"]

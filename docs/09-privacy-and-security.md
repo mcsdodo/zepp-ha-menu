@@ -20,8 +20,8 @@ Each request of the phone also carries the API version and the version of the ap
 ## The PIN
 
 - In the mode "HA Menu checks the PIN", HA Menu keeps only a salted hash of the PIN in the HA storage. The PIN is never in the menu, the export file, the diagnostics or a log.
-- In the mode "The code goes to the action", HA Menu does not store the code. The action (for example an alarm panel) checks it.
-- After 5 wrong PINs in a row, HA locks the item for 5 min.
+- In the mode "The code goes to the action", HA Menu does not store the code. The device (for example an alarm panel) checks it, not HA Menu. Some locks do not check a code at all: then any digits unlock them. The page shows a warning for such a lock. For a lock, use "HA Menu checks the PIN".
+- After 5 wrong PINs in a row, HA locks the item for 5 min. In the mode "The code goes to the action", only a code that the device refuses counts.
 
 ## The templates
 

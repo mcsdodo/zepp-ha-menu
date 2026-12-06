@@ -319,3 +319,64 @@ def test_card_select_valid() -> None:
     assert codes(base(act(), card={"tiles": [], "title": "", "select": "aaaaa1"})) == set()
     group = {"id": "ggggg1", "type": "group", "name": "G", "items": [act("bbbbb1")]}
     assert codes(base(group, card={"tiles": [], "title": "", "select": "bbbbb1"})) == set()
+
+
+# ---------------------------------------------------------------- code_not_checked (6.5)
+
+
+def _lock_toggle(mode: str = "code", entity: str = "lock.x") -> dict[str, Any]:
+    pin = {"mode": mode, "field": "code"} if mode == "code" else {"mode": mode}
+    return {"id": "lock01", "type": "toggle", "name": "Door", "entity": entity, "pin": pin}
+
+
+async def test_code_not_checked_on_a_lock_toggle(hass: HomeAssistant) -> None:
+    hass.states.async_set("lock.x", "locked", {})
+    _errors, warnings = validate(base(_lock_toggle()), hass)
+    assert [(w["path"], w["code"]) for w in warnings] == [("items[0].pin.mode", "code_not_checked")]
+    assert warnings[0]["message"] == (
+        "This lock has no code format, so HA may not check the code: any digits can unlock it, "
+        'and the 5-try lockout does not start. Use the mode "HA Menu checks the PIN".'
+    )
+    # A lock with a code format: HA checks the format of the code.
+    hass.states.async_set("lock.x", "locked", {"code_format": "^\\d{4}$"})
+    assert validate(base(_lock_toggle()), hass)[1] == []
+    # Mode check: HA Menu checks the PIN.
+    hass.states.async_set("lock.x", "locked", {})
+    assert validate(base(_lock_toggle("check")), hass)[1] == []
+    # A missing entity: only entity_missing.
+    _errors, warnings = validate(base(_lock_toggle(entity="lock.gone")), hass)
+    assert [w["code"] for w in warnings] == ["entity_missing"]
+    # No hass: no check.
+    assert validate(base(_lock_toggle()))[1] == []
+
+
+async def test_code_not_checked_on_an_action(hass: HomeAssistant) -> None:
+    hass.states.async_set("alarm_control_panel.a", "armed_away", {})
+    tap = {"action": "alarm_control_panel.alarm_disarm", "target": {"entity_id": "alarm_control_panel.a"}}
+    item = act(tap=tap, pin={"mode": "code", "field": "code"})
+    _errors, warnings = validate(base(item), hass)
+    assert [(w["path"], w["code"]) for w in warnings] == [("items[0].pin.mode", "code_not_checked")]
+    assert warnings[0]["message"] == (
+        "This alarm panel has no code format, so HA may not check the code: any digits can disarm it, "
+        'and the 5-try lockout does not start. Use the mode "HA Menu checks the PIN".'
+    )
+    # One entity in a list counts too.
+    one = act(tap=dict(tap, target={"entity_id": ["alarm_control_panel.a"]}), pin={"mode": "code"})
+    assert [w["code"] for w in validate(base(one), hass)[1]] == ["code_not_checked"]
+    # A lock action uses the lock text.
+    hass.states.async_set("lock.x", "locked", {})
+    lock = act(tap={"action": "lock.unlock", "target": {"entity_id": "lock.x"}}, pin={"mode": "code"})
+    assert "any digits can unlock it" in validate(base(lock), hass)[1][0]["message"]
+    # No check: a code format, a template target, more than one entity, another action.
+    hass.states.async_set("alarm_control_panel.b", "armed_away", {"code_format": "number"})
+    hass.states.async_set("alarm_control_panel.c", "armed_away", {})
+    for target in (
+        {"entity_id": "alarm_control_panel.b"},
+        {"entity_id": "{{ 'alarm_control_panel.a' }}"},
+        {"entity_id": ["alarm_control_panel.a", "alarm_control_panel.c"]},
+        {"area_id": "hall"},
+    ):
+        item = act(tap=dict(tap, target=target), pin={"mode": "code"})
+        assert validate(base(item), hass)[1] == [], target
+    script = act(tap={"action": "script.disarm", "target": {"entity_id": "alarm_control_panel.a"}}, pin={"mode": "code"})
+    assert validate(base(script), hass)[1] == []

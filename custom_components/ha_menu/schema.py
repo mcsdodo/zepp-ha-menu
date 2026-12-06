@@ -316,6 +316,19 @@ KNOWN_FIELDS = set(ALL_TYPE_FIELDS) | set(FIELD_TYPES)
 ENTITY_REQUIRED = ("toggle", "cover", "level", "select")
 TARGET_KEYS = ("entity_id", "device_id", "area_id", "floor_id", "label_id")
 
+# The warning code_not_checked of 6.5, by the domain of the entity or the action.
+CODE_NOT_CHECKED = {
+    "lock": (
+        "This lock has no code format, so HA may not check the code: any digits can unlock it, "
+        'and the 5-try lockout does not start. Use the mode "HA Menu checks the PIN".'
+    ),
+    "alarm_control_panel": (
+        "This alarm panel has no code format, so HA may not check the code: any digits can disarm it, "
+        'and the 5-try lockout does not start. Use the mode "HA Menu checks the PIN".'
+    ),
+}
+CODE_DOMAINS = tuple(CODE_NOT_CHECKED)
+
 
 def _path(base: str, parts: list[Any]) -> str:
     out = base
@@ -659,6 +672,38 @@ class _Checker:
         if mode == "check" and self.pin_is_set is not None and isinstance(item.get("id"), str):
             if not self.pin_is_set(item["id"]):
                 self.warn(path, "pin_not_set", "Set the PIN of this item")
+        if mode == "code":
+            self.check_code_format(item, itype, f"{path}.mode")
+
+    def check_code_format(self, item: dict[str, Any], itype: str, path: str) -> None:
+        """The warning code_not_checked of 6.5: HA may not check the code of this entity.
+
+        A lock toggle, or an action on one lock or alarm panel. The entity must
+        exist and have no code_format. A template target or more entities: no check.
+        """
+        if self.hass is None:
+            return
+        entity: Any = None
+        domain = ""
+        if itype == "toggle":
+            entity = item.get("entity")
+            domain = domain_of(entity)
+        elif itype == "action":
+            tap = item.get("tap")
+            action = tap.get("action") if isinstance(tap, dict) else None
+            target = tap.get("target") if isinstance(tap, dict) else None
+            if not isinstance(action, str) or not isinstance(target, dict):
+                return
+            domain = action.split(".", 1)[0]
+            entity = target.get("entity_id")
+            if isinstance(entity, list) and len(entity) == 1:
+                entity = entity[0]
+        if domain not in CODE_DOMAINS or not isinstance(entity, str) or not RE_ENTITY.match(entity):
+            return
+        state = self.hass.states.get(entity)
+        if state is None or state.attributes.get("code_format") is not None:
+            return
+        self.warn(path, "code_not_checked", CODE_NOT_CHECKED[domain])
 
     def check_tap(self, tap: Any, path: str) -> None:
         if not isinstance(tap, dict):

@@ -61,7 +61,8 @@ DEMO_STATES: dict[str, tuple[str, dict[str, Any]]] = {
         "cool",
         {"min_temp": 7, "max_temp": 35, "target_temp_step": 1, "temperature": 21, "friendly_name": "Hvac"},
     ),
-    "alarm_control_panel.security": ("disarmed", {"friendly_name": "Security"}),
+    # The demo alarm has the code 1234, so HA checks the code format (DESIGN.md 6.5).
+    "alarm_control_panel.security": ("disarmed", {"friendly_name": "Security", "code_format": "number"}),
 }
 
 
