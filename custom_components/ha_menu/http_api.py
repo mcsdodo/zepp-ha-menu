@@ -54,7 +54,9 @@ class _HaMenuView(HomeAssistantView):
         code = body.get("code") if status >= 400 else None
         if runtime is not None and runtime.ready and headers is not None:
             user = request[KEY_HASS_USER]
-            runtime.watches.async_record(user.id, headers, view=self.view, rev_seen=rev_seen, error=code)
+            runtime.watches.async_record(
+                user.id, headers, view=self.view, rev_seen=rev_seen, error=code, allowed=is_allowed(runtime, user.id)
+            )
         if runtime is not None:
             if code:
                 key = code

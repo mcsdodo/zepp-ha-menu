@@ -29,6 +29,7 @@ from .const import (
     WATCH_UNKNOWN,
     WATCHES_MAX,
     WATCHES_MAX_AGE_S,
+    WATCHES_MAX_NOT_ALLOWED,
     WATCHES_SAVE_DELAY_S,
 )
 from .store import WatchesStore
@@ -99,15 +100,29 @@ class Watches:
             return
         self.store.store.async_delay_save(self._data, WATCHES_SAVE_DELAY_S)
 
+    def _drop(self, key: str) -> None:
+        self.records.pop(key, None)
+        self._last_event.pop(key, None)
+
+    def _prune_user(self, user_id: str, keep: str) -> None:
+        """A user that is not allowed keeps its newest records only.
+
+        Such a user can send many watch keys to `info`. Without this limit
+        its records push the records of the real watches out of the 20.
+        """
+        own = sorted(
+            (k for k, r in self.records.items() if r.get("user_id") == user_id and k != keep),
+            key=lambda k: self.records[k].get("last_seen", 0),
+        )
+        for key in own[: max(len(own) + 1 - WATCHES_MAX_NOT_ALLOWED, 0)]:
+            self._drop(key)
+
     def _prune(self) -> None:
         now = clock.wall()
         for key in [k for k, r in self.records.items() if now - r.get("last_seen", 0) > WATCHES_MAX_AGE_S]:
-            self.records.pop(key)
-            self._last_event.pop(key, None)
+            self._drop(key)
         while len(self.records) > WATCHES_MAX:
-            oldest = min(self.records, key=lambda k: self.records[k].get("last_seen", 0))
-            self.records.pop(oldest)
-            self._last_event.pop(oldest, None)
+            self._drop(min(self.records, key=lambda k: self.records[k].get("last_seen", 0)))
 
     @callback
     def async_record(
@@ -118,8 +133,13 @@ class Watches:
         view: str,
         rev_seen: str | None = None,
         error: str | None = None,
+        allowed: bool = True,
     ) -> str:
-        """Update the record of one request. Return its key."""
+        """Update the record of one request. Return its key.
+
+        allowed False: the user is not in the allowed users. It keeps at most
+        WATCHES_MAX_NOT_ALLOWED records; its oldest one goes first.
+        """
         key = f"{user_id}:{headers.watch}"
         if self.closed:
             return key
@@ -135,6 +155,8 @@ class Watches:
                 "counts": {"calls": 0, "errors": 0},
             }
             self.records[key] = record
+            if not allowed:
+                self._prune_user(user_id, key)
         record["device_source"] = headers.device_source
         record["model"] = model_name(headers.device_source)
         record["app"] = headers.app

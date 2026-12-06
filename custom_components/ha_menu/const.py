@@ -135,6 +135,8 @@ HISTORY_DOMAINS: Final = ("sensor", "input_number", "number")
 
 # Watches records (DESIGN.md 12).
 WATCHES_MAX: Final = 20
+# Records of one user that is not in the allowed users (DESIGN.md 12).
+WATCHES_MAX_NOT_ALLOWED: Final = 3
 WATCHES_MAX_AGE_S: Final = 90 * 24 * 3600
 WATCHES_SAVE_DELAY_S: Final = 60
 WATCH_EVENT_MIN_S: Final = 10.0

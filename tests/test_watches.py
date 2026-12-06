@@ -132,3 +132,20 @@ async def test_rev_seen_only_a_rev(hass: HomeAssistant, runtime: HaMenuRuntime) 
     for bad in ("x" * 4000, "0123456789AB", "0123456789ab\n", "0123456789a"):
         runtime.watches.async_record("u1", GOOD, view="states", rev_seen=bad)
         assert runtime.watches.records[key]["rev_seen"] == "0123456789ab"
+
+
+async def test_user_not_allowed_keeps_3_records(hass: HomeAssistant, runtime: HaMenuRuntime) -> None:
+    now = [1_800_000_000.0]
+    with patch("custom_components.ha_menu.clock.wall", side_effect=lambda: now[0]):
+        runtime.watches.async_record("u1", GOOD, view="menu")
+        for i in range(30):
+            now[0] += 1
+            watch = Headers(api=1, app="1.0.0", device_source=1, watch=f"{i:08x}")
+            runtime.watches.async_record("other", watch, view="info", allowed=False)
+        # A known key of the user updates its record and removes nothing.
+        now[0] += 1
+        runtime.watches.async_record("other", Headers(api=1, app="", device_source=1, watch=f"{27:08x}"), view="info", allowed=False)
+    records = runtime.watches.records
+    assert "u1:9f03a1c2" in records
+    assert sorted(k for k in records if k.startswith("other:")) == [f"other:{i:08x}" for i in (27, 28, 29)]
+    assert set(runtime.watches._last_event) <= set(records)

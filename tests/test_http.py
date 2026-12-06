@@ -220,3 +220,19 @@ async def test_very_large_numbers_break_no_answer(hass: HomeAssistant, phone: An
     assert "error" not in recs["big003"] and "error" not in recs["big004"]
     resp = await phone.get(f"/api/ha_menu/states?rev={runtime.menu_store.rev}", headers=HEADERS)
     assert resp.status == 200
+
+
+async def test_not_allowed_user_cannot_push_out_the_watches(
+    hass_client: Any, phone: Any, phone_user: Any, runtime: HaMenuRuntime
+) -> None:
+    """A user that is not allowed keeps 3 records: many watch keys on info do not remove the phone record."""
+    assert (await phone.get("/api/ha_menu/menu", headers=HEADERS)).status == 200
+    other = await hass_client()  # the admin: not in the allowed users
+    for i in range(25):
+        resp = await other.get("/api/ha_menu/info", headers={**HEADERS, "X-HA-Menu-Watch": f"{i:08x}"})
+        assert (await resp.json())["allowed"] is False
+    records = runtime.watches.records
+    assert f"{phone_user.id}:9f03a1c2" in records
+    others = sorted(k.split(":")[1] for k, r in records.items() if r["user_id"] != phone_user.id)
+    assert others == [f"{i:08x}" for i in (22, 23, 24)]
+    assert len(runtime.watches._last_event) <= len(records)
