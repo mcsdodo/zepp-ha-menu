@@ -2,7 +2,7 @@
 // the draft state. HA sets hass, narrow, panel and route. The panel talks only
 // to the websocket commands of DESIGN.md 5 (api.js).
 
-import { h, svgIcon, PATHS, downloadJson, fill } from './dom.js'
+import { h, svgIcon, PATHS, downloadJson, fill, focusKey, restoreFocus } from './dom.js'
 import { CSS } from './styles.js'
 import { t, setLanguage } from './i18n.js'
 import { loadHaElements, forcedSimple } from './load-ha-elements.js'
@@ -192,23 +192,34 @@ class HaMenuPanel extends HTMLElement {
   drawActions() {
     const s = this.store
     if (!this.actions) return
+    // Draw again only when the set of buttons changes (a draft change on each
+    // key). A save changes only the text of Save: the button stays, so the
+    // keyboard focus stays on it. Save stays enabled; store.save() refuses a
+    // second save while one runs.
+    const key = s.dirty ? 'd' : ''
+    if (key === this._actionsKey && this.actions.childNodes.length) {
+      if (this._saveBtn) this._saveBtn.textContent = s.busy ? t('top.saving') : t('top.save')
+      return
+    }
+    this._actionsKey = key
     const parts = [
       F.button(t('top.import'), () => pickFile(this.shadowRoot, (f) => readJsonFile(f).then((data) => openImportDialog(s, data)).catch((e) => s.setMessage('error', e.message)))),
       F.button(t('top.export'), () => this.exportFile()),
     ]
+    this._saveBtn = null
     if (s.dirty) {
+      this._saveBtn = F.button(s.busy ? t('top.saving') : t('top.save'), () => s.save(), { variant: 'primary' })
       parts.unshift(
         h('span', { class: 'dirty-note' }, t('top.unsaved')),
         F.button(t('top.discard'), async () => {
           if (await F.ask(null, t('top.discardTitle'), t('top.discardText'), t('top.discard'))) s.discard()
         }),
-        F.button(s.busy ? t('top.saving') : t('top.save'), () => s.save(), { variant: 'primary', disabled: s.busy }))
+        this._saveBtn)
     }
-    // Draw again only when the set of buttons changes (a draft change on each key).
-    const key = (s.dirty ? 'd' : '') + (s.busy ? 'b' : '')
-    if (key === this._actionsKey && this.actions.childNodes.length) return
-    this._actionsKey = key
+    const focus = focusKey(this.actions)
     fill(this.actions, ...parts)
+    // After a save, Save and Discard go away: the focus goes to Import.
+    restoreFocus(this.actions, focus, true)
   }
 
   async exportFile() {

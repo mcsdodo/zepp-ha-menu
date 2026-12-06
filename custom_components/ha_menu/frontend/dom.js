@@ -111,3 +111,53 @@ export function ageParts(unixS, nowMs = Date.now()) {
   if (s < 86400) return { key: 'age.hour', n: Math.floor(s / 3600) }
   return { key: 'age.day', n: Math.floor(s / 86400) }
 }
+
+// ---- keyboard focus across a redraw ----
+// A part that draws a block again removes the focused control, and the focus
+// goes to the page body. focusKey(container) gives a key of the focused
+// control in the container (or null) before the redraw. restoreFocus puts
+// the focus on the control with the same key after the redraw, only when the
+// focus is then on nothing. With fallback, a control that is gone gives the
+// focus to the first control of the container.
+
+const FOCUSABLE = 'button, input, select, textarea, a[href], [tabindex], ha-button, ha-switch, ha-selector, ha-icon-button'
+
+function focusSig(el) {
+  let text = el.getAttribute('aria-label') || el.getAttribute('title') || ''
+  if (!text && el.tagName !== 'SELECT') text = (el.textContent || '').trim()
+  if (!text) {
+    const label = el.closest('label')
+    const lab = label && (label.querySelector('.field-label') || label)
+    if (lab) text = (lab.textContent || '').trim()
+  }
+  return el.tagName + '|' + (el.getAttribute('role') || '') + '|' + text.slice(0, 60)
+}
+
+export function focusKey(container) {
+  const root = container && container.getRootNode()
+  const el = root && root.activeElement
+  if (!el || el === container || !container.contains(el)) return null
+  const sig = focusSig(el)
+  const same = Array.from(container.querySelectorAll(FOCUSABLE)).filter((e) => focusSig(e) === sig)
+  return { sig, n: Math.max(0, same.indexOf(el)) }
+}
+
+export function restoreFocus(container, key, fallback = false) {
+  if (!key || !container) return
+  const root = container.getRootNode()
+  const cur = root && root.activeElement
+  if (cur && cur !== document.body) return
+  const all = Array.from(container.querySelectorAll(FOCUSABLE)).filter((e) => !e.disabled && !e.closest('.hidden'))
+  const same = all.filter((e) => focusSig(e) === key.sig)
+  const el = same[Math.min(key.n, same.length - 1)] || (fallback ? all[0] : null)
+  if (!el) return
+  focusEl(el)
+}
+
+// Focus on an element; an HA element can take the focus only after its first
+// render.
+export function focusEl(el) {
+  const go = () => { try { el.focus({ preventScroll: true }) } catch (e) { /* not drawn */ } }
+  if (el.updateComplete && typeof el.updateComplete.then === 'function') el.updateComplete.then(go)
+  else go()
+}

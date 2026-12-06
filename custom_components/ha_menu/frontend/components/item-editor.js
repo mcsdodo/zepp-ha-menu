@@ -5,7 +5,7 @@
 // an undo. The editor does not draw itself again for its own changes, so the
 // focus and the HA elements keep their state while the user types.
 
-import { h, clear, svgIcon, PATHS, fill, add } from '../dom.js'
+import { h, clear, svgIcon, PATHS, fill, add, focusKey, restoreFocus } from '../dom.js'
 import { t } from '../i18n.js'
 import * as F from '../fields.js'
 import * as M from '../model.js'
@@ -26,6 +26,12 @@ class ItemEditor extends HTMLElement {
     store.on('info', () => this.rebuild())
     store.on('draft', (d) => {
       if (d && d.source === 'editor') return
+      // A load (Discard, Save, "Load again", a kept draft) or an import
+      // ends the undo of a type change: its copy of the item is old now.
+      if (d && (d.source === 'load' || d.source === 'import') && this.undo) {
+        this.undo = null
+        if (this.undoEl && this.item()) this.drawUndo()
+      }
       // A change from another part (list, card tab, load): draw again only if
       // the item changed, so a list move does not reset the fields.
       const it = this.item()
@@ -50,7 +56,14 @@ class ItemEditor extends HTMLElement {
   patch(p, redraw = []) {
     const id = this.store.selectedId
     this.store.update((m) => M.updateItem(m, id, p), 'editor')
-    this.lastKey = JSON.stringify(this.item())
+    const key = JSON.stringify(this.item())
+    // An edit after a type change ends its undo: the undo puts back the old
+    // copy of the item and would drop this edit.
+    if (this.undo && this.undo.id === id && key !== this.lastKey) {
+      this.undo = null
+      if (this.undoEl) clear(this.undoEl)
+    }
+    this.lastKey = key
     for (const b of redraw) this.drawBlock(b)
     this.refreshHead()
   }
@@ -74,6 +87,8 @@ class ItemEditor extends HTMLElement {
   }
 
   rebuild() {
+    // A type segment and Undo draw the whole editor again: keep the focus.
+    const focus = focusKey(this)
     this.dispose()
     this.liveEl = null
     this.tileBox = null
@@ -98,6 +113,7 @@ class ItemEditor extends HTMLElement {
     this.refreshErrors()
     for (const b of order) this.drawBlock(b)
     this.drawFoot()
+    restoreFocus(this, focus, true)
   }
 
   drawBlock(name) {
@@ -105,6 +121,7 @@ class ItemEditor extends HTMLElement {
     if (!el) return
     const it = this.item()
     if (!it) return
+    const focus = focusKey(el)
     this.disposeBlock(el)
     clear(el)
     const fn = { basics: this.basics, state: this.stateBlock, tap: this.tapBlock, safety: this.safetyBlock, more: this.moreBlock }[name]
@@ -121,6 +138,7 @@ class ItemEditor extends HTMLElement {
     } else {
       el.className = ''
     }
+    restoreFocus(el, focus, true)
   }
 
   // ---- head ----
@@ -354,7 +372,8 @@ class ItemEditor extends HTMLElement {
       this.patch({ states: Object.keys(obj).length ? obj : undefined })
     }
     const max = this.store.limits.states_keys || 12
-    const draw = () => {
+    const draw = (focusRow = null) => {
+      const focus = focusKey(wrap)
       const head = h('div', { class: 'smap-row' }, h('span', null, t('state.mapState')), h('span', null, t('state.mapText')),
         h('span', null, t('state.mapColor')), h('span', null, t('state.mapMark')), h('span'))
       const body = rows.map((r, i) => {
@@ -379,11 +398,16 @@ class ItemEditor extends HTMLElement {
           const row = { key: '', text: '', color: '', mark: '' }
           if (pos === -1) rows.push(row)
           else rows.splice(pos, 0, row)
-          draw()
+          draw(pos === -1 ? rows.length - 1 : pos)
         }, { variant: 'plain', disabled: rows.length >= max }),
         hasAny ? null : F.button(t('state.addAny'), () => { rows.push({ key: '*', text: '', color: 'muted', mark: '' }); write(); draw() }, { variant: 'plain', disabled: rows.length >= max }),
         rows.length ? null : h('span', { class: 'muted small' }, t('state.mapEmpty')))
       fill(wrap, head, ...body, foot, dl)
+      // Add state: the focus goes to the state of the new row.
+      const newRow = focusRow === null ? null : body[focusRow]
+      const input = newRow && newRow.querySelector('input')
+      if (input) input.focus({ preventScroll: true })
+      else restoreFocus(wrap, focus, true)
     }
     draw()
     return wrap
@@ -533,7 +557,8 @@ class ItemEditor extends HTMLElement {
           const cur = Object.assign({}, (this.item() || {}).confirm || {})
           if (m === 'none') this.patch({ confirm: undefined }, ['safety'])
           else if (m === 'always') { delete cur.when; this.patch({ confirm: cur }, ['safety']) } else {
-            cur.when = it.entity ? "{{ is_state('" + it.entity + "', '" + (it.entity.startsWith('lock.') ? 'locked' : 'on') + "') }}" : ''
+            const ent = (this.item() || it).entity
+            cur.when = ent ? "{{ is_state('" + ent + "', '" + (ent.startsWith('lock.') ? 'locked' : 'on') + "') }}" : ''
             this.patch({ confirm: cur }, ['safety'])
           }
         },
@@ -594,7 +619,8 @@ class ItemEditor extends HTMLElement {
     const box = h('div', { class: 'stack' }, h('h3', null, t('more.title')))
     const visOn = !!it.visible
     const vis = F.switchField({ label: t('more.visible'), value: visOn, onChange: (v) => {
-      this.patch({ visible: v ? "{{ is_state('" + (it.entity || 'input_boolean.example') + "', 'on') }}" : undefined }, ['more'])
+      const cur = this.item() || it
+      this.patch({ visible: v ? "{{ is_state('" + (cur.entity || 'input_boolean.example') + "', 'on') }}" : undefined }, ['more'])
     } })
     add(box, vis.el)
     if (visOn) {
@@ -612,7 +638,8 @@ class ItemEditor extends HTMLElement {
     add(box, this.tileBox)
     this.drawTileAndMove()
     const del = F.button(t('more.delete'), async () => {
-      const yes = await F.ask(null, t('more.deleteTitle'), t('more.deleteText', { name: it.name || '' }), t('more.delete'))
+      const cur = this.item() || it
+      const yes = await F.ask(null, t('more.deleteTitle'), t('more.deleteText', { name: cur.name || '' }), t('more.delete'))
       if (!yes) return
       this.store.setDraft(M.removeItem(this.store.draft, it.id), 'editor-delete')
       this.store.select(null)
@@ -659,7 +686,9 @@ class ItemEditor extends HTMLElement {
         this.drawTileAndMove()
       },
     })
+    const focus = focusKey(this.tileBox)
     fill(this.tileBox, tile.el, move.el, hiddenPath ? h('p', { class: 'muted small span2' }, t('more.tileHidden')) : null)
+    restoreFocus(this.tileBox, focus)
   }
 
   refreshTileAndMove() {

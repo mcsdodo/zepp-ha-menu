@@ -3,7 +3,7 @@
 // for a row dragged from the side list), the card title template with its
 // live preview, and the notes of the board.
 
-import { h, fill } from '../dom.js'
+import { h, fill, focusKey, restoreFocus } from '../dom.js'
 import { t } from '../i18n.js'
 import * as F from '../fields.js'
 import * as M from '../model.js'
@@ -101,14 +101,21 @@ class CardTab extends HTMLElement {
       return slotEl
     })
     rows.push(h('div', { class: 'slot' }, h('span', null, t('card.tile', { n: 4 })), h('span', { class: 'muted' }, t('card.tile4'))))
+    // Each draft event draws the slots again: keep the focus on the same
+    // slot select, and keep the drag list open when it was open.
+    const focus = focusKey(this.slots)
     fill(this.slots, ...rows)
+    restoreFocus(this.slots, focus)
     // The side list: drag a row onto a slot.
     const src = h('div', { class: 'drag-src', 'aria-label': t('card.dragList') }, choices.map((c) => {
       const el = h('div', { class: 'src', draggable: 'true' }, label(c))
       el.addEventListener('dragstart', (ev) => { ev.dataTransfer.setData('text/x-ha-menu-id', c.id); ev.dataTransfer.effectAllowed = 'copy' })
       return el
     }))
-    fill(this.src, h('details', null, h('summary', null, t('card.dragList')), h('p', { class: 'muted small' }, t('card.dragNote')), src))
+    const old = this.src.querySelector('details')
+    const srcFocus = focusKey(this.src)
+    fill(this.src, h('details', { open: !!(old && old.open) }, h('summary', null, t('card.dragList')), h('p', { class: 'muted small' }, t('card.dragNote')), src))
+    restoreFocus(this.src, srcFocus)
   }
 
   // Slot i gets the id. Tiles have no holes, so a slot after the last tile
