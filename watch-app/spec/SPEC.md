@@ -30,51 +30,51 @@ Each feature that the operator sees has one row here.
 
 | Id | The operator wants to | Menu item | Described in | Status |
 |---|---|---|---|---|
-| UC1 | See if the garage door is open, closed or stopped | Garáž (`action`, a state table on the raw state) | "Menu file", screen "Home" | planned |
-| UC2 | Stop the garage door while it moves | Garáž, tap: `cover.stop_cover` | "Menu file", screen "Result" | planned |
-| UC3 | See if the car is locked, and lock or unlock it | Auto (`action`): `script.car_lock_toggle` with `lock_entity_id` | "Menu file", screen "Result" | planned |
-| UC4 | Open the front door, with a confirm step, and see if the door is open or closed | Front door (`action`, state template of the entrance magnet `binary_sensor.front_door_contact`, `confirm`): `script.open_front_door` with `door_id: 1` | "Menu file", screen "Confirm" | planned |
-| UC5 | Turn off the TV | TV (`action`): `script.tv_mode` with `mode: Off` | "Menu file", screen "Result" | planned |
-| UC6 | See and switch the 5 lights in the kids' room | Kids room (`group` of `toggle`): `light.turn_on`, `light.turn_off` | "Menu file", screen "Group" | planned |
-| UC7 | Change the menu on the HA page, with pickers and a live preview, and import or export it as a file | the HA page "HA Menu" | "Menu file" | planned |
-| UC8 | Use the app when the phone has no connection to HA: the cached states with their age, and a red strip with the reason | all: no call | "States and errors", screen "Offline" | planned |
-| UC9 | See if the PC runs, and put it to sleep, with a confirm step | PC (`action`, `confirm`): `button.press` on `button.pc_sleep` | "Menu file", screen "Confirm" | planned |
-| UC10 | See the result of a tap in its row: "hotovo", or the error | all | "States and errors", screens "Result", "Error in a row" | planned |
-| UC11 | Know each row by its icon | all | "Row icons", screen "Row icons" | planned |
-| UC12 | Act on an item from the card list of the watch | the 3 card tiles | "Shortcut card", screens "Shortcut card", "Card action, confirm", "Card action, result" | planned |
-| UC13 | See on the card that its states are old, or that it has no data | the 3 card tiles | "Shortcut card", screens "Shortcut card, old states", "Shortcut card, no data" | planned |
+| UC1 | See if the garage door is open, closed or stopped | Garáž (`action`, a state table on the raw state) | "Menu file", screen "Home" | built |
+| UC2 | Stop the garage door while it moves | Garáž, tap: `cover.stop_cover` | "Menu file", screen "Result" | built |
+| UC3 | See if the car is locked, and lock or unlock it | Auto (`action`): `script.car_lock_toggle` with `lock_entity_id` | "Menu file", screen "Result" | built |
+| UC4 | Open the front door, with a confirm step, and see if the door is open or closed | Front door (`action`, state template of the entrance magnet `binary_sensor.front_door_contact`, `confirm`): `script.open_front_door` with `door_id: 1` | "Menu file", screen "Confirm" | built |
+| UC5 | Turn off the TV | TV (`action`): `script.tv_mode` with `mode: Off` | "Menu file", screen "Result" | built |
+| UC6 | See and switch the 5 lights in the kids' room | Kids room (`group` of `toggle`): `light.turn_on`, `light.turn_off` | "Menu file", screen "Group" | built |
+| UC7 | Change the menu on the HA page, with pickers and a live preview, and import or export it as a file | the HA page "HA Menu" | "Menu file" | built |
+| UC8 | Use the app when the phone has no connection to HA: the cached states with their age, and a red strip with the reason | all: no call | "States and errors", screen "Offline" | built |
+| UC9 | See if the PC runs, and put it to sleep, with a confirm step | PC (`action`, `confirm`): `button.press` on `button.pc_sleep` | "Menu file", screen "Confirm" | built |
+| UC10 | See the result of a tap in its row: "hotovo", or the error | all | "States and errors", screens "Result", "Error in a row" | built |
+| UC11 | Know each row by its icon | all | "Row icons", screen "Row icons" | built |
+| UC12 | Act on an item from the card list of the watch | the 3 card tiles | "Shortcut card", screens "Shortcut card", "Card action, confirm", "Card action, result" | built |
+| UC13 | See on the card that its states are old, or that it has no data | the 3 card tiles | "Shortcut card", screens "Shortcut card, old states", "Shortcut card, no data" | built |
 | UC14 | Use the keys: UP and DOWN move a focus ring, SELECT acts, SELECT held refreshes | all | "Keys and gestures" | built |
 | UC15 | Start the app the first time, with no cache | `MENU` | "States and errors", screen "First start" | built |
-| UC16 | Set the HA addresses, the token and the options on the phone, and test them | `GET /api/ha_menu/info`, `GET /api/ha_menu/menu` | "Settings (phone)", screen "Settings (phone)" | planned |
-| UC17 | Choose the 3 card tiles and a card title on the HA page | `card.tiles`, `card.title` | "Shortcut card", screen "Shortcut card, title and tiles from HA" | planned |
-| UC18 | See up to 3 home chips with counts or states | `chips` | "Home chips", screen "Home chips" | planned |
-| UC19 | Open, stop or close a cover from its own screen | type `cover` | "Item screens", screen "Cover screen" | planned |
-| UC20 | Set a level: a brightness, a temperature, a volume, a position | type `level` | "Item screens", screen "Level screen" | planned |
-| UC21 | Choose an option of a select entity | type `select` | "Item screens", screen "Select list" | planned |
-| UC22 | Open a watch app from a row, for example the music player | type `app` | "Item screens", screen "New row types" | planned |
-| UC23 | Enter a PIN before an action, and disarm the alarm with its code | `pin` | "Item screens", screens "PIN pad", "PIN pad, wrong PIN" | planned |
-| UC24 | See a value with no action, and 6 h of its history | type `info`, `history` | "Item screens", screens "New row types", "Sensor history" | planned |
-| UC25 | Confirm an action only when a condition is true, for example only when the door is locked | `confirm.when` | "Menu file", screen "Confirm" | planned |
-| UC26 | Show a row only when a condition is true, and hide an item from the watch | `visible`, `hidden` | "Menu file", screen "New row types" | planned |
-| UC27 | See new states while a list shows, with no key press | `STATES` each 8 s | "States and errors", "Timed refresh" | planned |
-| UC28 | Go to the watch face after an action | `exit` | "Menu file", screen "Result" | planned |
-| UC29 | Read the watch texts in English or in Slovak | all | "Texts and language" | planned |
-| UC30 | Feel a buzz on the result of an action (an option) | all | "Settings (phone)", screen "Result" | planned |
-| UC31 | Keep the screen on while the app is open (an option) | all | "Settings (phone)" | planned |
-| UC32 | See what is wrong in the setup: not set up, wrong address, no integration, a bad token, a user that is not allowed, an old app or integration | all | "Setup and demo", screens "Not set up", "Setup error" | planned |
-| UC33 | Try the app with a demo, with no HA | demo | "Setup and demo", screens "Demo", "Shortcut card, demo" | planned |
-| UC34 | Send a card action again after no answer | the card | "Shortcut card", screen "Card action, Retry" | planned |
-| UC35 | Clear the watch cache from the phone | `resetCache` | "Settings (phone)" | planned |
-| UC36 | Make a token for the watch on the HA page, and choose the HA users that may use HA Menu | the HA page | "Messages", "Settings (phone)" | planned |
-| UC37 | See on the card that the app changed after the card started | the card | "Shortcut card", screen "Shortcut card, restart" | planned |
+| UC16 | Set the HA addresses, the token and the options on the phone, and test them | `GET /api/ha_menu/info`, `GET /api/ha_menu/menu` | "Settings (phone)", screen "Settings (phone)" | built |
+| UC17 | Choose the 3 card tiles and a card title on the HA page | `card.tiles`, `card.title` | "Shortcut card", screen "Shortcut card, title and tiles from HA" | built |
+| UC18 | See up to 3 home chips with counts or states | `chips` | "Home chips", screen "Home chips" | built |
+| UC19 | Open, stop or close a cover from its own screen | type `cover` | "Item screens", screen "Cover screen" | built |
+| UC20 | Set a level: a brightness, a temperature, a volume, a position | type `level` | "Item screens", screen "Level screen" | built |
+| UC21 | Choose an option of a select entity | type `select` | "Item screens", screen "Select list" | built |
+| UC22 | Open a watch app from a row, for example the music player | type `app` | "Item screens", screen "New row types" | built |
+| UC23 | Enter a PIN before an action, and disarm the alarm with its code | `pin` | "Item screens", screens "PIN pad", "PIN pad, wrong PIN" | built |
+| UC24 | See a value with no action, and 6 h of its history | type `info`, `history` | "Item screens", screens "New row types", "Sensor history" | built |
+| UC25 | Confirm an action only when a condition is true, for example only when the door is locked | `confirm.when` | "Menu file", screen "Confirm" | built |
+| UC26 | Show a row only when a condition is true, and hide an item from the watch | `visible`, `hidden` | "Menu file", screen "New row types" | built |
+| UC27 | See new states while a list shows, with no key press | `STATES` each 8 s | "States and errors", "Timed refresh" | built |
+| UC28 | Go to the watch face after an action | `exit` | "Menu file", screen "Result" | built |
+| UC29 | Read the watch texts in English or in Slovak | all | "Texts and language" | built |
+| UC30 | Feel a buzz on the result of an action (an option) | all | "Settings (phone)", screen "Result" | built |
+| UC31 | Keep the screen on while the app is open (an option) | all | "Settings (phone)" | built |
+| UC32 | See what is wrong in the setup: not set up, wrong address, no integration, a bad token, a user that is not allowed, an old app or integration | all | "Setup and demo", screens "Not set up", "Setup error" | built |
+| UC33 | Try the app with a demo, with no HA | demo | "Setup and demo", screens "Demo", "Shortcut card, demo" | built |
+| UC34 | Send a card action again after no answer | the card | "Shortcut card", screen "Card action, Retry" | built |
+| UC35 | Clear the watch cache from the phone | `resetCache` | "Settings (phone)" | built |
+| UC36 | Make a token for the watch on the HA page, and choose the HA users that may use HA Menu | the HA page | "Messages", "Settings (phone)" | built |
+| UC37 | See on the card that the app changed after the card started | the card | "Shortcut card", screen "Shortcut card, restart" | built |
 
 **To check on the watch.** Each `built` row is a check for the operator. These checks have a fixed step:
 
-- UC14: UP, DOWN, SELECT and SELECT held, on the home screen and the group screen.
+- UC14: UP, DOWN, SELECT and SELECT held, on the home screen and the group screen, with the menu from the integration.
+- UC15: the first start with no cache, with the menu from the integration.
 - "Keys and gestures", the shortcut button: is HA Menu in Settings > Preferences > Shortcut Buttons? (open question 2)
-- When UC1, UC3, UC4 and UC9 are `built`: the state lines show no emoji and no empty box. The state texts come from the state table or a plain template ("Menu file").
-- When UC2 to UC6 and UC9 are `built`: the time from a tap to "hotovo" in the row. On the card, the same check for the 3 tiles.
-- After step 7 of "Milestones": UC14 and UC15 again, because the menu then comes from the integration.
+- UC1, UC3, UC4 and UC9: the state lines show no emoji and no empty box. The state texts come from the state table or a plain template ("Menu file").
+- UC2 to UC6 and UC9: the time from a tap to "hotovo" in the row. On the card, the same check for the 3 tiles.
 
 ## Menu file
 
@@ -266,13 +266,13 @@ The texts of the Settings App follow the language of the phone. The table shows 
 
 | Step | Work | Status |
 |---|---|---|
-| 1 | The integration on the test HA: the stored menu, the phone endpoints, the render of the states, the call checks, the token button, the HA page. All tests pass. | planned |
-| 2 | The Side Service and the Settings App on the new endpoints: 2 addresses, headers, error codes, demo, support text, the new options. | planned |
-| 3 | The watch on the new menu: the 8 item types, records, request ids, cache version 2, English and Slovak texts, the timed refresh, the buzz and screen options, "Go to the watch face after", and `app.json` for the T-Rex 3 Pro 48mm only. | planned |
-| 4 | The new watch screens: home chips, cover screen, level screen, select list, PIN pad, history screen, app rows, "Not set up", the demo line. | planned |
-| 5 | The card: tiles and title from HA, Retry, the build check, the demo line. | planned |
+| 1 | The integration on the test HA: the stored menu, the phone endpoints, the render of the states, the call checks, the token button, the HA page. All tests pass. | built |
+| 2 | The Side Service and the Settings App on the new endpoints: 2 addresses, headers, error codes, demo, support text, the new options. | built |
+| 3 | The watch on the new menu: the 8 item types, records, request ids, cache version 2, English and Slovak texts, the timed refresh, the buzz and screen options, "Go to the watch face after", and `app.json` for the T-Rex 3 Pro 48mm only. | built |
+| 4 | The new watch screens: home chips, cover screen, level screen, select list, PIN pad, history screen, app rows, "Not set up", the demo line. | built |
+| 5 | The card: tiles and title from HA, Retry, the build check, the demo line. | built |
 | 6 | All of steps 2 to 5 in the simulator, against the test HA. | planned |
-| 7 | With a yes from the operator: the integration on the live HA, the operator's menu in the integration, the token of the user "Watch" in the Zepp app, then the app on the watch. | planned |
+| 7 | With a yes from the operator: the integration on the live HA, the operator's menu in the integration, the token of the user "Watch" in the Zepp app, then the app on the watch. | built |
 
 ## Not in scope
 

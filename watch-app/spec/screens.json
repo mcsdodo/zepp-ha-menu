@@ -5,7 +5,7 @@
     {
       "id": "home",
       "name": "Home",
-      "status": "planned",
+      "status": "built",
       "hero": true,
       "title": "Home",
       "note": "fresh",
@@ -26,7 +26,7 @@
     {
       "id": "chips",
       "name": "Home chips",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "note": "fresh",
       "chips": [
@@ -49,7 +49,7 @@
     {
       "id": "confirm",
       "name": "Confirm",
-      "status": "planned",
+      "status": "built",
       "hero": true,
       "title": "Home",
       "note": "fresh",
@@ -70,7 +70,7 @@
     {
       "id": "done",
       "name": "Result",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "note": "fresh",
       "scroll": 2,
@@ -90,7 +90,7 @@
     {
       "id": "group",
       "name": "Group",
-      "status": "planned",
+      "status": "built",
       "hero": true,
       "title": "Kids room",
       "back": true,
@@ -111,7 +111,7 @@
     {
       "id": "rows-new",
       "name": "New row types",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "note": "fresh",
       "rows": [
@@ -130,7 +130,7 @@
       "id": "cover",
       "name": "Cover screen",
       "kind": "cover",
-      "status": "planned",
+      "status": "built",
       "title": "Garáž",
       "icon": "garage",
       "state": "zatvorená",
@@ -148,7 +148,7 @@
       "id": "level",
       "name": "Level screen",
       "kind": "level",
-      "status": "planned",
+      "status": "built",
       "title": "Kúrenie",
       "value": 21.5,
       "min": 7,
@@ -166,7 +166,7 @@
       "id": "select",
       "name": "Select list",
       "kind": "select",
-      "status": "planned",
+      "status": "built",
       "title": "Režim",
       "options": ["Auto", "Eco", "Komfort", "Vypnuté"],
       "chosen": "Eco",
@@ -180,7 +180,7 @@
       "id": "pin",
       "name": "PIN pad",
       "kind": "pin",
-      "status": "planned",
+      "status": "built",
       "title": "Zadaj PIN",
       "digits": 4,
       "focus": "OK",
@@ -194,7 +194,7 @@
       "id": "pin-wrong",
       "name": "PIN pad, wrong PIN",
       "kind": "pin",
-      "status": "planned",
+      "status": "built",
       "title": "Zadaj PIN",
       "digits": 0,
       "msg": "Zlý PIN, ostáva 3",
@@ -208,7 +208,7 @@
       "id": "history",
       "name": "Sensor history",
       "kind": "history",
-      "status": "planned",
+      "status": "built",
       "title": "Vonku",
       "now": "4.5 °C",
       "bars": [null, null, 3.1, 3.0, 2.8, 2.6, 2.4, 2.2, 2.1, 2.1, 2.3, 2.6, 2.9, 3.2, 3.4, 3.6, 3.8, 3.9, 4.0, 4.1, 4.2, 4.3, 4.4, 4.5],
@@ -223,7 +223,7 @@
     {
       "id": "icons",
       "name": "Row icons",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "note": "fresh",
       "rows": [
@@ -241,7 +241,7 @@
     {
       "id": "offline",
       "name": "Offline",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "banner": "Telefón nedostupný",
       "note": "pred 12 min",
@@ -260,7 +260,7 @@
     {
       "id": "error",
       "name": "Error in a row",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "note": "fresh",
       "rows": [
@@ -278,7 +278,7 @@
     {
       "id": "setup-error",
       "name": "Setup error",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "banner": "Nainštaluj HA Menu v HA",
       "note": "pred 2 min",
@@ -308,7 +308,7 @@
       "id": "setup",
       "name": "Not set up",
       "kind": "setup",
-      "status": "planned",
+      "status": "built",
       "title": "Nie je nastavené",
       "hint": ["Aplikácia Zepp: hodinky, HA Menu,", "Nastavenia. Zadaj adresu HA", "a token."],
       "button": "Vyskúšať demo",
@@ -320,7 +320,7 @@
     {
       "id": "demo",
       "name": "Demo",
-      "status": "planned",
+      "status": "built",
       "title": "Home",
       "note": "fresh",
       "demo": "Demo: nič sa neposiela",
@@ -343,7 +343,7 @@
     {
       "id": "settings",
       "name": "Settings (phone)",
-      "status": "planned",
+      "status": "built",
       "kind": "phone",
       "fields": [
         ["HA adresa", "https://homeassistant.example.com"],
@@ -368,7 +368,7 @@
       "id": "card",
       "name": "Shortcut card",
       "kind": "shortcut",
-      "status": "planned",
+      "status": "built",
       "age": "pred 2 min",
       "tiles": [
         {"icon": "garage", "name": "Garáž", "sub": "zatvorená", "tone": "ok"},
@@ -386,7 +386,7 @@
       "id": "card-title",
       "name": "Shortcut card, title and tiles from HA",
       "kind": "shortcut",
-      "status": "planned",
+      "status": "built",
       "title": "Garáž zatvorená",
       "age": "pred 2 min",
       "tiles": [
@@ -433,7 +433,7 @@
       "id": "card-restart",
       "name": "Shortcut card, restart",
       "kind": "shortcut",
-      "status": "planned",
+      "status": "built",
       "warn": "Reštartuj hodinky",
       "age": "pred 5 min",
       "tiles": [
@@ -450,7 +450,7 @@
       "id": "card-demo",
       "name": "Shortcut card, demo",
       "kind": "shortcut",
-      "status": "planned",
+      "status": "built",
       "demo": "Demo",
       "age": "pred chvíľou",
       "tiles": [
@@ -498,7 +498,7 @@
       "id": "card-retry",
       "name": "Card action, Retry",
       "kind": "action",
-      "status": "planned",
+      "status": "built",
       "icon": "garage",
       "phase": "error",
       "name_text": "Garáž",
