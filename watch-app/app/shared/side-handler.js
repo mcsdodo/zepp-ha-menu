@@ -181,8 +181,11 @@ export function createRequestHandler({ getItem, setItem, fetch, timers, now }) {
   // GET /info runs no action, and the POST still goes to one address only.
   // An HTTP answer also names a reachable address. No answer in time:
   // NETWORK, because nothing went to HA (the watch does not hold the row).
+  // A goodBase that is no longer in the settings (a new address) counts as
+  // no goodBase.
   async function pickCallBase(settings, ctx, start) {
-    if (goodBase !== null || baseUrls(settings).length < 2) return
+    const bases = baseUrls(settings)
+    if (bases.length < 2 || (goodBase !== null && bases.indexOf(goodBase) !== -1)) return
     const left = CALL_SEND_LIMIT_MS - CALL_PROBE_MARGIN_MS - (clock() - start)
     if (left <= 0) return
     const opts = { fetch: fetch, settings: settings, ctx: ctx, preferBase: null, now: clock, readMs: CALL_PROBE_FETCH_MS, budgetMs: left }

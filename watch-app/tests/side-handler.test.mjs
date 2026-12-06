@@ -193,6 +193,19 @@ test('CALL with no good address: an HTTP answer of address 1 to GET /info picks 
   assert.deepEqual(calls.map((c) => c.method + ' ' + c.host), ['GET ' + A, 'POST ' + A])
 })
 
+test('CALL after a new address in the settings: the old goodBase does not count, GET /info picks again', async () => {
+  const C = 'https://third.example'
+  const st = storage({ haUrl2: B })
+  const calls = []
+  const h = make(st, fakeFetch({}, { dead: [A], calls }))
+  await h.handle({ method: 'MENU' })
+  // goodBase is B. The operator replaces address 2 with C.
+  st.data.haUrl2 = C
+  calls.length = 0
+  await h.handle({ method: 'CALL', params: { id: 'm2x1bb' } })
+  assert.deepEqual(calls.map((c) => c.method + ' ' + c.host), ['GET ' + A, 'GET ' + C, 'POST ' + C])
+})
+
 test('CALL with one address: no GET /info', async () => {
   const calls = []
   const h = make(storage(), fakeFetch({}, { calls }))
