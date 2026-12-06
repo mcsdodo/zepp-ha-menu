@@ -42,4 +42,4 @@ Format rules of a board (the canvas reads them, and a break fails with no error)
 
 # Development harness
 
-The harness is in [dev/](./dev/README.md): [dev/setup.sh](./dev/setup.sh) builds the test environment from zero, and [dev/e2e/all.sh](./dev/e2e/all.sh) runs the end-to-end test on the local test HA. The loop (proposal, tests, end to end) is the skill [developing-ha-menu](./.claude/skills/developing-ha-menu/SKILL.md).
+The harness is in [dev/](./dev/README.md): [dev/setup.sh](./dev/setup.sh) builds the test environment from zero, and [dev/e2e/all.sh](./dev/e2e/all.sh) runs the end-to-end test on the local test HA. The user manual is in [docs/](./docs/README.md). [dev/docs/panel_shots.py](./dev/docs/panel_shots.py) makes its panel pictures on the test HA; look at each picture before a commit. The loop (proposal, tests, end to end) is the skill [developing-ha-menu](./.claude/skills/developing-ha-menu/SKILL.md).
