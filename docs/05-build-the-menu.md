@@ -191,12 +191,12 @@ How the card works on the watch: [Use it on the watch](./06-use-on-the-watch.md#
 - **Export file** (header) saves the menu as `ha-menu.json`. The file has no PIN.
 - **Import file** (header), or **Choose ha-menu.json...** on the Settings tab, reads an export file.
 - **Import from a URL** (Settings tab): your browser reads the URL, not HA. A server can block it (CORS).
-- The import shows the changes before the save: the format, "N items added, N changed, N removed", one line for each added or changed item with what a tap does, the safety changes (for example "PIN removed"), and notes. **Review and save**, then **Replace the menu**, replaces the whole menu. A menu file can call any HA action: import only a file that you trust. **Cancel** changes nothing.
+- The import shows the changes before the save: the format, "Added: N, changed: N, removed: N", one line for each added or changed item with what a tap does, the safety changes (for example "PIN removed"), and notes. **Review and save**, then **Replace the menu**, replaces the whole menu. A menu file can call any HA action: import only a file that you trust. **Cancel** changes nothing.
 - The import shows a warning for a slow template before the save. To save a slow template, tick "I checked the templates. Save them anyway."
 - An item keeps its id when the same id is in the saved menu. So the card and the watch keep it.
 - HA Menu imports only its own export file. It does not import a menu of another app.
 
-![The import dialog: "Format: HA Menu export file. 0 items added, 1 changed, 0 removed", the line "A menu file can call any Home Assistant action", the changed item "Garage door (Cover)" with the services of its buttons, and the buttons Cancel and "Review and save".](./images/panel-import-dialog.png)
+![The import dialog: "Format: HA Menu export file. Added: 0, changed: 1, removed: 0", the line "A menu file can call any Home Assistant action", the changed item "Garage door (Cover)" with the services of its buttons, and the buttons Cancel and "Review and save".](./images/panel-import-dialog.png)
 
 ## Limits
 

@@ -24,7 +24,7 @@
           "allowed_users": "The phone token of one of these users gets access. An empty list means: no phone gets access.",
           "hold_s": "The watch sends no new call of that item for this time.",
           "toggle_wait_s": "HA waits for the new state before it answers.",
-          "template_limit_s": "A slower template gets a warning on save."
+          "template_limit_s": "A slower template gets a warning on save. HA Menu saves it, but does not render it on the watch."
         }
       }
     }

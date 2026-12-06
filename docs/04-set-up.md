@@ -64,4 +64,4 @@ The tab **Settings**, part **Calls**, has 3 options:
 |---|---|---|
 | Wait after "No answer" | 10 s | After "No answer", the watch sends no new call of that item for this time. |
 | Wait for a toggle | 2 s | HA waits for the new state of a toggle before it answers. |
-| Template time limit | 1 s | A slower template gets a warning on save. |
+| Template time limit | 1 s | A slower template gets a warning on save. HA Menu saves it, but does not render it on the watch. |
