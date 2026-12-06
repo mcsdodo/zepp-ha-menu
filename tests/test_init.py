@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
@@ -148,7 +150,7 @@ async def test_panel_registered_and_removed(hass: HomeAssistant, entry: MockConf
     assert registered.config_panel_domain == DOMAIN
     custom = registered.config["_panel_custom"]
     assert custom["name"] == "ha-menu-panel"
-    assert custom["module_url"] == "/ha_menu_static/1.0.0/ha-menu-panel.js" == panel.MODULE_URL
+    assert custom["module_url"] == f"/ha_menu_static/1.0.0-{panel.FRONTEND_HASH}/ha-menu-panel.js" == panel.MODULE_URL
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert "ha-menu" not in hass.data[DATA_PANELS]
@@ -161,7 +163,7 @@ async def test_static_path_and_its_guard(hass: HomeAssistant, entry: MockConfigE
     from custom_components.ha_menu import panel
 
     client = await hass_client()
-    resp = await client.get("/ha_menu_static/1.0.0/icons.json")
+    resp = await client.get(f"{panel.STATIC_URL}/icons.json")
     assert resp.status == 200
     assert "Cache-Control" not in resp.headers  # cache_headers=False
     # A second registration adds no second resource behind the first.
@@ -174,7 +176,7 @@ async def test_static_path_and_its_guard(hass: HomeAssistant, entry: MockConfigE
     with patch.object(hass.http, "async_register_static_paths", side_effect=RuntimeError("frozen")):
         with patch.object(panel, "STATIC_URL", "/ha_menu_static/test-guard"):
             await panel.async_register_static_path(hass)  # the RuntimeError guard
-    assert (await client.get("/ha_menu_static/1.0.0/icons.json")).status == 200
+    assert (await client.get(f"{panel.STATIC_URL}/icons.json")).status == 200
 
 
 async def test_static_path_with_no_frontend_folder(hass: HomeAssistant, entry: MockConfigEntry, tmp_path: Any) -> None:
@@ -326,3 +328,19 @@ async def test_remove_entry_with_a_save_in_flight(
     assert msg["success"] is False and msg["error"]["message"] == "not_installed"
     await hass.async_block_till_done()
     assert "ha_menu.menu" not in hass_storage
+
+
+def test_frontend_hash_changes_with_the_files(tmp_path: Any) -> None:
+    """A deploy that changes a panel file gives a new static URL (DESIGN.md 11.1)."""
+    from custom_components.ha_menu import panel
+
+    assert re.fullmatch(r"[0-9a-f]{8}", panel.FRONTEND_HASH)
+    assert panel.STATIC_URL == f"/ha_menu_static/1.0.0-{panel.FRONTEND_HASH}"
+    (tmp_path / "tabs").mkdir()
+    (tmp_path / "a.js").write_text("a")
+    (tmp_path / "tabs" / "b.js").write_text("b")
+    first = panel.frontend_hash(tmp_path)
+    assert panel.frontend_hash(tmp_path) == first
+    (tmp_path / "tabs" / "b.js").write_text("b2")
+    assert panel.frontend_hash(tmp_path) != first
+    assert panel.frontend_hash(tmp_path / "missing") == "00000000"
