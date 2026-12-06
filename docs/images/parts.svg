@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="250" viewBox="0 0 960 250" font-family="Helvetica, Arial, sans-serif">
+  <title>The parts of HA Menu: the watch app, the Zepp App on the phone, and the integration in Home Assistant</title>
+  <rect width="960" height="250" fill="#ffffff"/>
+  <g>
+    <rect x="10" y="30" width="250" height="190" rx="18" fill="#15171a"/>
+    <text x="30" y="68" font-size="22" font-weight="700" fill="#ffffff">Watch</text>
+    <text x="30" y="92" font-size="14" fill="#ff9933">Amazfit T-Rex 3 Pro (48mm)</text>
+    <text x="30" y="126" font-size="14" fill="#e6e8ea">HA Menu app: the screens</text>
+    <text x="30" y="150" font-size="14" fill="#e6e8ea">The shortcut card</text>
+    <text x="30" y="174" font-size="14" fill="#e6e8ea">The last menu and states (cache)</text>
+    <text x="30" y="198" font-size="14" fill="#e6e8ea">Sends only the id of an item</text>
+  </g>
+  <g>
+    <line x1="268" y1="125" x2="342" y2="125" stroke="#5f6368" stroke-width="3"/>
+    <polygon points="342,118 354,125 342,132" fill="#5f6368"/>
+    <polygon points="276,118 264,125 276,132" fill="#5f6368"/>
+    <text x="309" y="112" font-size="13" text-anchor="middle" fill="#3c4043">Bluetooth</text>
+  </g>
+  <g>
+    <rect x="360" y="30" width="250" height="190" rx="18" fill="#f1f3f4" stroke="#dadce0"/>
+    <text x="380" y="68" font-size="22" font-weight="700" fill="#202124">Phone</text>
+    <text x="380" y="92" font-size="14" fill="#5f6368">Zepp App</text>
+    <text x="380" y="126" font-size="14" fill="#202124">Side Service: all HTTP calls</text>
+    <text x="380" y="150" font-size="14" fill="#202124">Settings App: addresses, token,</text>
+    <text x="380" y="170" font-size="14" fill="#202124">options, Test</text>
+    <text x="380" y="198" font-size="14" fill="#202124">The token stays on the phone</text>
+  </g>
+  <g>
+    <line x1="618" y1="125" x2="692" y2="125" stroke="#5f6368" stroke-width="3"/>
+    <polygon points="692,118 704,125 692,132" fill="#5f6368"/>
+    <polygon points="626,118 614,125 626,132" fill="#5f6368"/>
+    <text x="659" y="105" font-size="13" text-anchor="middle" fill="#3c4043">HTTP(S)</text>
+    <text x="659" y="150" font-size="13" text-anchor="middle" fill="#3c4043">token</text>
+  </g>
+  <g>
+    <rect x="710" y="30" width="240" height="190" rx="18" fill="#e8f6fd" stroke="#18bcf2"/>
+    <text x="730" y="68" font-size="22" font-weight="700" fill="#202124">Home Assistant</text>
+    <text x="730" y="92" font-size="14" fill="#0b6e99">integration ha_menu</text>
+    <text x="730" y="126" font-size="14" fill="#202124">Keeps the menu</text>
+    <text x="730" y="150" font-size="14" fill="#202124">Renders the states</text>
+    <text x="730" y="174" font-size="14" fill="#202124">Checks and runs the action</text>
+    <text x="730" y="198" font-size="14" fill="#202124">HA Menu page: the editor</text>
+  </g>
+</svg>
