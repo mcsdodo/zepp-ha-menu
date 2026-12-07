@@ -72,7 +72,8 @@ def python_min():
 
 
 def state_folder():
-    raw = os.environ.get('HA_MENU_DEV')
+    # An empty value counts as not set, as in dev/setup.sh and the other tools.
+    raw = os.environ.get('HA_MENU_DEV') or None
     if raw is None:
         say('ok', 'HA_MENU_DEV is not set: the state folder is the default %s' % DEFAULT_DEV)
         return os.path.expanduser(DEFAULT_DEV)

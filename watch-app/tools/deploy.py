@@ -205,6 +205,15 @@ def main():
         if a.as_id not in ids:
             say('FAIL', '--as %r is not a screen id in %s. The ids: %s' % (a.as_id, SCREENS, ', '.join(ids)))
             sys.exit(1)
+    raw = os.environ.get('HA_MENU_DEV') or ''  # empty: the default, as in dev/setup.sh
+    if raw.startswith('/absolute/path/'):
+        say('FAIL', 'HA_MENU_DEV has the value of .claude/settings.local.json.example. Put your own absolute path '
+                    'there, or remove the line to use ~/.cache/zepp-ha-menu')
+        sys.exit(1)
+    if raw and not os.path.isabs(raw):
+        say('FAIL', 'HA_MENU_DEV=%r is not an absolute path. Set it to an absolute path (no ~), or remove it to '
+                    'use ~/.cache/zepp-ha-menu' % raw)
+        sys.exit(1)
     os.makedirs(LOGS, exist_ok=True)
     # A kill or a closed terminal also ends the session with `exit`.
     signal.signal(signal.SIGTERM, stop_on_term)
