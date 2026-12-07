@@ -26,6 +26,9 @@ STATE=${HA_MENU_DEV:-$HOME/.cache/zepp-ha-menu}
 PORT=${HA_MENU_PORT:-8123}
 DEV=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$DEV/.." && pwd)
+case "$STATE" in
+  /absolute/path/*) echo "HA_MENU_DEV has the value of .claude/settings.local.json.example: put your own path there"; exit 1 ;;
+esac
 export HA_MENU_DEV=$STATE HA_MENU_PORT=$PORT
 mkdir -p "$STATE"
 

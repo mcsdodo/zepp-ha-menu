@@ -72,6 +72,10 @@ def state_folder():
     if raw is None:
         say('ok', 'HA_MENU_DEV is not set: the state folder is the default %s' % DEFAULT_DEV)
         return os.path.expanduser(DEFAULT_DEV)
+    if raw.startswith('/absolute/path/'):
+        say('missing', 'HA_MENU_DEV has the value of .claude/settings.local.json.example',
+            'put your own absolute path there, or remove the line to use %s' % DEFAULT_DEV)
+        return raw
     if not os.path.isabs(raw):
         say('missing', 'HA_MENU_DEV=%r is not an absolute path' % raw,
             'set it to an absolute path (no ~), or remove it to use %s' % DEFAULT_DEV)
