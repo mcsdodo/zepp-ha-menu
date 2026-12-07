@@ -208,7 +208,7 @@ def open_room(stamp, wanted, app, logs):
         try:
             started = b.read_until(rb'bridge\$', 60)
             clients, end = None, time.time() + 20
-            while started and clients is None and time.time() < end:
+            while started and clients is None and time.time() < end and not b.eof:
                 b.read_until(NEVER, 0.5)
                 clients = b.clients()
             if n == 1:
