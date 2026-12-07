@@ -113,12 +113,21 @@ The tests are in [../tests/](../tests/), outside the Zeus project:
 
 ## Simulator
 
-The general setup: the Zepp OS Simulator runs on a PC (`<pc-address>`), and `zeus dev` runs on a machine on the same LAN (`<vm-address>`). See the Zepp OS docs for the simulator and the Developer Bridge.
+The general setup: the Zepp OS Simulator runs on a PC (`<pc-address>`), and `zeus dev` runs on a machine on the same LAN (`<vm-address>`), with the code and the `zeus login`. See the Zepp OS docs for the simulator and the Developer Bridge.
+
+The link between them is the direct port 7650 of the simulator, carried by an SSH reverse tunnel. On the PC, keep this session open while you work:
+
+```sh
+ssh -R 7650:127.0.0.1:7650 <user>@<vm-address>
+```
+
+`zeus dev` then reaches the simulator on `127.0.0.1:7650` of `<vm-address>`. The Developer Bridge did not reach the simulator in this setup (seen in the simulator).
 
 1. Start the fake HA ([sim_mock.mjs](../tests/sim_mock.mjs)). Never point the simulator at a real HA: a tap in the simulator can open a door.
    ```sh
    HOST=0.0.0.0 node watch-app/tests/sim_mock.mjs 8123     # from the repository root
    ```
+   If the test HA of [../../dev/](../../dev/README.md) also uses port 8123 on that machine, stop it first (`dev/hass.sh stop`), or give `sim_mock.mjs` another port and use that port in steps 2 and 4.
    It answers from the demo home of [shared/demo.js](./shared/demo.js). `SLOW_CALL=12000` makes it answer each call after 12 s (a test of "No answer"). It prints each request with its time: that is the only log of the Side Service on the VM.
 2. Open port 8123 for the Windows PC only: `ufw allow from <pc-address> to any port 8123 proto tcp`. Remove the rule after the test: `ufw delete allow from <pc-address> to any port 8123 proto tcp`.
 3. Start one `zeus dev` (from `watch-app/app`, log outside the project):

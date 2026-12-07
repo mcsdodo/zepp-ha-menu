@@ -19,6 +19,15 @@ HA Menu is not in the catalog of the Marketplace yet. Add its repository yoursel
 
 To remove the custom repository later: select **Add from link**, then the remove button next to HA Menu under **Added from links**.
 
+#### Update
+
+A new release of HA Menu comes as an update in the Marketplace. To look for it now:
+
+1. In HA, open Settings, Marketplace, HA Menu.
+2. In the menu at the top right, select **Refresh**.
+3. Install the update.
+4. Restart Home Assistant.
+
 #### When HA Menu is in the catalog
 
 Then you can find HA Menu by search in the Marketplace, or open it with this button:
