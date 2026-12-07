@@ -8,13 +8,24 @@ Install the integration first, then the watch app.
 
 From Home Assistant 2026.11, HACS is part of HA as the Marketplace (Settings, Marketplace).
 
-1. Open the HA Menu repository in the Marketplace. The button below opens it in your HA:
+HA Menu is not in the catalog of the Marketplace yet. Add its repository yourself, as a custom repository. The Marketplace then installs and updates HA Menu like any other repository.
 
-   [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mcsdodo&repository=zepp-ha-menu&category=integration)
+1. In HA, open Settings, Marketplace.
+2. In the upper-right corner, select **Add from link**.
+3. Under **GitHub link**, enter `https://github.com/mcsdodo/zepp-ha-menu` (or `mcsdodo/zepp-ha-menu`), then select **Add**. If you did not connect GitHub yet, the Marketplace asks you to do it first.
+4. If the Marketplace asks for the type, select "Integration", then select **Add** again.
+5. Open HA Menu in the list, and install it.
+6. Restart Home Assistant.
 
-   If HA Menu is not in the catalog, add `https://github.com/mcsdodo/zepp-ha-menu` as a custom repository of the type "Integration".
-2. Install HA Menu.
-3. Restart Home Assistant.
+To remove the custom repository later: select **Add from link**, then the remove button next to HA Menu under **Added from links**.
+
+#### When HA Menu is in the catalog
+
+Then you can find HA Menu by search in the Marketplace, or open it with this button:
+
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mcsdodo&repository=zepp-ha-menu&category=integration)
+
+A custom repository that the catalog lists later becomes a normal catalog repository in the Marketplace. You do not have to add HA Menu again.
 
 ### By hand
 

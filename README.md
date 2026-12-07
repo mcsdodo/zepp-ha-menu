@@ -52,7 +52,7 @@ More: [Requirements](https://github.com/mcsdodo/zepp-ha-menu/blob/main/docs/02-r
 
 The integration:
 
-1. Install HA Menu from the Marketplace (HACS). If it is not in the catalog, add this repository as a custom repository of the type "Integration". Or copy `custom_components/ha_menu/` to `/config/custom_components/ha_menu/`.
+1. Add this repository in the Marketplace (HACS): Settings, Marketplace, **Add from link**, enter `mcsdodo/zepp-ha-menu`, then install HA Menu. HA Menu is not in the catalog yet ([the steps](https://github.com/mcsdodo/zepp-ha-menu/blob/main/docs/03-install.md#from-the-marketplace-hacs)). Or copy `custom_components/ha_menu/` to `/config/custom_components/ha_menu/`.
 2. Restart Home Assistant.
 3. Add the integration: Settings, Devices and services, Add integration, "HA Menu". Then open "HA Menu" in the sidebar.
 
