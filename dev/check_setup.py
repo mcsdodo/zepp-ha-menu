@@ -252,8 +252,10 @@ def check_spec():
         if importlib.util.find_spec(mod) is not None:
             say('ok', 'python3 module %s (%s)' % (mod, what))
         elif need:
+            # python3 -I does not read the user site folder: a pip install --user is not seen.
             say('missing', 'python3 module %s (%s)' % (mod, what),
-                'python3 -m pip install --user %s, or the python3-%s package of your OS' % (pkg, pkg))
+                'the python3-%s package of your OS (for example apt install python3-%s), or pip install %s '
+                'into the python3 that runs the tools (not --user: python3 -I does not see it)' % (pkg, pkg, pkg))
         else:
             say('optional', 'no python3 module %s: only %s need it (install %s)' % (mod, what, pkg))
 

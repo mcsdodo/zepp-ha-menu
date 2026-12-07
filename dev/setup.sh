@@ -82,7 +82,8 @@ cd "$REPO/watch-app/app"
 if npm ls --depth=0 >/dev/null 2>&1; then
   echo "   node_modules match package.json"
 else
-  npm ci --no-audit --no-fund >/dev/null && echo "   npm ci done"
+  npm ci --no-audit --no-fund >/dev/null
+  echo "   npm ci done"
 fi
 
 echo "Ready: the test HA runs on 127.0.0.1:$PORT. Check: python3 -I dev/check_setup.py"
