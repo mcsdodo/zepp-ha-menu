@@ -27,6 +27,7 @@ const RUN = Date.now().toString(36)
 const raw = [] // every HTTP request: {path, status, body, ms}
 
 const a = await adminWs()
+const ADMIN_NAME = (await a.call('auth/current_user')).name // 'Admin' from dev/setup.sh, 'admin' in older state folders
 const events = []
 const evCtx = new Map() // request_id -> context
 const svc = [] // call_service events: {domain, service, data, user}
@@ -456,7 +457,7 @@ for (const m of ['MENU', 'STATES', 'CALL', 'HISTORY']) {
   check('errors', `user not allowed (admin), ${m}: NOT_ALLOWED 403 not_allowed`, !e.ok && e.e.code === 'NOT_ALLOWED' && lastRaw().status === 403 && lastRaw().body.code === 'not_allowed', [e, lastRaw()])
 }
 const atest = await adm.test()
-check('errors', 'not allowed, Settings Test: NOT_ALLOWED with user name; info allowed:false', !atest.last.ok && atest.last.code === 'NOT_ALLOWED' && atest.last.user === 'admin' && atest.info && atest.info.allowed === false, atest)
+check('errors', 'not allowed, Settings Test: NOT_ALLOWED with user name; info allowed:false', !atest.last.ok && atest.last.code === 'NOT_ALLOWED' && atest.last.user === ADMIN_NAME && atest.info && atest.info.allowed === false, atest)
 const oldApi = handlerFor(WATCH, { headerPatch: { 'X-HA-Menu-Api': '0' } }).handler
 e = await tryReq('MENU', {}, oldApi)
 check('errors', 'api 0 < api_min: UPDATE_APP, raw 426 app_too_old api/api_min', !e.ok && e.e.code === 'UPDATE_APP' && lastRaw().status === 426 && lastRaw().body.code === 'app_too_old' && lastRaw().body.api === 1 && lastRaw().body.api_min === 1, [e, lastRaw()])

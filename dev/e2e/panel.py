@@ -422,8 +422,10 @@ with sync_playwright() as p:
         check("watches", "harness phone row: Watch | T-Rex 3 Pro 48mm | 1.0.0 (API 1) | rev, current", any(r[0] == "Watch" and r[1] == "T-Rex 3 Pro 48mm" and r[2] == "1.0.0 (API 1)" and re.match(r"^[0-9a-f]{4}, (old|current)$", r[3]) for r in trs), trs)
         shot("10-watches")
 
-        # Watches tab: Forget the admin row, Download diagnostics
-        rowsw = pg.locator(f"{P} ha-menu-watches-tab tr", has_text="admin")
+        # Watches tab: Forget the admin row, Download diagnostics.
+        # The name of the admin user: "Admin" from dev/setup.sh, "admin" in older state folders.
+        admin_name = ev("window.__p.hass.user.name")
+        rowsw = pg.locator(f"{P} ha-menu-watches-tab tr", has_text=admin_name)
         n_admin = rowsw.count()
         if n_admin:
             rowsw.first.locator("text=Forget").click()
@@ -431,7 +433,7 @@ with sync_playwright() as p:
             pg.locator(f'{P} .dlg-actions >> text="Forget"').last.click()
             sleep(1.5)
         wl = ev("window.__p.hass.callWS({type: 'ha_menu/watches/list'})")["watches"]
-        check("watches", "Forget removes one admin record", n_admin and sum(1 for w in wl if w.get("user_name") == "admin") == n_admin - 1, [n_admin, [w["key"] for w in wl]])
+        check("watches", "Forget removes one admin record", n_admin and sum(1 for w in wl if w.get("user_name") == admin_name) == n_admin - 1, [admin_name, n_admin, [(w["key"], w.get("user_name")) for w in wl]])
         with pg.expect_download() as dl:
             pg.locator(f"{P} ha-menu-watches-tab >> text=Download diagnostics").first.click()
         dpath = dl.value.path()
