@@ -142,18 +142,12 @@ def entry():
     if any(e.get("domain") == "ha_menu" for e in entries):
         print("   ha_menu entry: present")
         return
-    flow = None
+    # A flow that an older run left open does not block a new one: ha_menu sets no unique_id,
+    # and HA refuses a new flow of a single_config_entry integration only when it has an entry.
     status, ans = http("/api/config/config_entries/flow", {"handler": "ha_menu"})
-    if status == 200 and isinstance(ans, dict) and ans.get("type") == "form":
-        flow = ans["flow_id"]
-    else:
-        # A flow that an older run left open: submit that one.
-        _, progress = http("/api/config/config_entries/flow")
-        open_flows = [f["flow_id"] for f in progress or [] if f.get("handler") == "ha_menu"]
-        if not open_flows:
-            sys.exit("ha_menu config flow: HTTP %s %s" % (status, json.dumps(ans)[:200]))
-        flow = open_flows[0]
-    status, ans = http("/api/config/config_entries/flow/" + flow, {})
+    if status != 200 or not isinstance(ans, dict) or ans.get("type") != "form":
+        sys.exit("ha_menu config flow: HTTP %s %s" % (status, json.dumps(ans)[:200]))
+    status, ans = http("/api/config/config_entries/flow/" + ans["flow_id"], {})
     if status != 200 or not isinstance(ans, dict) or ans.get("type") != "create_entry":
         sys.exit("ha_menu config flow, submit: HTTP %s %s" % (status, json.dumps(ans)[:200]))
     print("   ha_menu entry: added")
