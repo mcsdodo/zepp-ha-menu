@@ -10,7 +10,22 @@ A Home Assistant menu on your Amazfit T-Rex 3 Pro (48mm) watch. You make and edi
 
 ![The HA Menu page in Home Assistant, with the item list, the editor of the item Front door and the live preview of the watch. Beside it, the real watch shows the group Kitchen: Ceiling on, Coffee maker off, Close the window.](https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/hero.png)
 
-![The home screen of the watch in demo mode: the chips, and the rows Garage "closed", Front door "locked" and Goodnight.](https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-demo.png) ![The shortcut card of the watch in demo mode: the tiles Garage, Front door, Goodnight and More.](https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-card-demo.png)
+<table>
+<tr>
+<td align="center"><img src="https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-demo.png" width="160" alt="The home screen: two chips, and the rows Garage closed, Front door locked and Goodnight."><br>Home</td>
+<td align="center"><img src="https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-group.png" width="160" alt="The group Kitchen: Ceiling on, Coffee maker off, and Close the window."><br>Group</td>
+<td align="center"><img src="https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-cover.png" width="160" alt="The cover screen of Garage: closed, with Open, Stop and Close."><br>Cover</td>
+<td align="center"><img src="https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-level.png" width="160" alt="The level screen of Lamp: 60 %, a bar, and minus, OK and plus."><br>Level</td>
+</tr>
+<tr>
+<td align="center"><img src="https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-select.png" width="160" alt="The select screen of Fan speed: low, medium with a check, and high."><br>Select</td>
+<td align="center"><img src="https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-history.png" width="160" alt="The history of Outside: 15.6 degrees, the bars of the last 6 hours, min and max."><br>History</td>
+<td align="center"><img src="https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-card-demo.png" width="160" alt="The shortcut card: the tiles Garage, Front door, Goodnight and More."><br>Shortcut card</td>
+<td align="center"><img src="https://raw.githubusercontent.com/mcsdodo/zepp-ha-menu/main/docs/images/watch-card-confirm.png" width="160" alt="The action screen of the tile Front door: Tap 2x more, Unlock?, with a countdown ring."><br>Card action</td>
+</tr>
+</table>
+
+The watch pictures show the demo mode, with the sample home. More pictures and every step are in the [user manual](https://github.com/mcsdodo/zepp-ha-menu/blob/main/docs/README.md).
 
 HA Menu has two parts:
 
