@@ -1693,11 +1693,11 @@ Run, from the repository root: `"$HA_MENU_DEV/venv/bin/python" -m pytest tests`.
 4. Make a watch token with `ha_menu/token/create`. With that token: `GET /api/ha_menu/info`, `/menu`, `/states`, `POST /call` for each type, `/history`.
 5. Check that the answers match sections 4 and 7.
 
-**Port of the test HA.** The test HA uses the default port `127.0.0.1:8123`. Its `configuration.yaml` has no `http:` block, because HA 2026.11 reverts an HTTP config change that nobody confirms within 5 min (read, the HA log: "Pending HTTP config was not confirmed within 0:05:00"). `hass.sh` waits for port 8123.
+**Port of the test HA.** The test HA uses `127.0.0.1:$HA_MENU_PORT`, default 8123. Its `configuration.yaml` has no `http:` block, because HA 2026.11 reverts an HTTP config change that nobody confirms within 5 min (read, the HA log: "Pending HTTP config was not confirmed within 0:05:00"). HA keeps the port in `.storage/http`: `hass.sh` starts HA with `SETUP_PORT` (the port of a new config folder) and sets the stored port with `http_port.py`. `hass.sh` refuses a port that another server uses, and waits for the port.
 
 **Shared test HA rules** (3 builders use one test HA):
 
-1. **The port is fixed:** 8123.
+1. **The port is fixed:** one `HA_MENU_PORT` (default 8123) for all builders.
 2. **One owner of the restarts:** the orchestrator. A builder that needs a restart asks the orchestrator. No builder runs `hass.sh restart` or `stop`.
 3. **Panel spike (builder 2)** does not need builder 1 code: a `panel_custom:` entry in `hass-config/configuration.yaml` and a module under `hass-config/www/` (served as `/local/`). The orchestrator adds the entry and restarts once.
 4. **`hass-config/custom_components/ha_menu/`**: only builder 1 copies or links files there, and only when its pytest suite passes. After the copy, the orchestrator restarts. Builder 2 and builder 3 use the integration that builder 1 installed; they do not copy files there.

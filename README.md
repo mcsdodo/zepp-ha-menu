@@ -123,6 +123,8 @@ Open an issue on [GitHub](https://github.com/mcsdodo/zepp-ha-menu/issues). Attac
 <!-- ha-marketplace:exclude-start -->
 ## Development
 
+To set up a clone for development, follow [dev/README.md](./dev/README.md#set-up-for-development), "Set up for development". `python3 -I dev/check_setup.py` tells what is missing.
+
 | Path | What |
 |---|---|
 | [DESIGN.md](./DESIGN.md) | The binding design: scope, the phone HTTP API, the websocket API, the menu schema, rendering, auth, the panel, tests. |

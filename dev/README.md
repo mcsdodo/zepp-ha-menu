@@ -4,19 +4,77 @@ The tools to build, test and review HA Menu (the `ha_menu` integration, its pane
 
 Only code is here. The state goes to `$HA_MENU_DEV`, default `~/.cache/zepp-ha-menu/`: the venv, the test HA config and data, the tokens, the logs and the screenshots.
 
-## Start
+## Set up for development
+
+### What the machine needs
+
+- Linux with bash, git and curl.
+- Node.js 24 or later, with npm.
+- Python 3 for the tools of this repository (`dev/check_setup.py`, `watch-app/tools/`). The spec page also needs the Python modules `markdown` and `fontTools`. `dev/setup.sh` installs Python 3.14 for the test HA itself, with uv.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/). If it is not there, `dev/setup.sh` tries `pip install uv`.
+- Google Chrome at `/usr/bin/google-chrome`, only for the panel parts: [e2e/panel.py](./e2e/panel.py), [panel-checks/](./panel-checks/) and [docs/panel_shots.py](./docs/panel_shots.py).
+- For an install on a watch only: a Zepp developer account, the Zepp App with Developer Mode on, and a `zeus login` on this machine.
+
+### Steps from a fresh clone
 
 ```sh
-dev/setup.sh          # from zero, or to repair; idempotent
+git clone https://github.com/mcsdodo/zepp-ha-menu.git
+cd zepp-ha-menu
+export HA_MENU_DEV=$HOME/.cache/zepp-ha-menu   # the state folder (this is the default)
+python3 -I dev/check_setup.py              # what is missing, and the fix of each part
+dev/setup.sh                               # the venv, the test HA, the node packages of the watch app
+python3 -I dev/check_setup.py --task tests
+python3 -I dev/check_setup.py --task test-ha
 ```
 
-[setup.sh](./setup.sh) does these steps:
+Then run the tests ("Test commands" below). For an install on a watch:
+
+```sh
+(cd watch-app/app && npx zeus login)       # once; a Zepp developer account
+python3 -I dev/check_setup.py --task watch --bridge
+```
+
+The install steps are in the skill [deploying-ha-app](../.claude/skills/deploying-ha-app/SKILL.md).
+
+### What each task needs
+
+| Task | Command | Needs | Check |
+|---|---|---|---|
+| Backend tests | `"$HA_MENU_DEV/venv/bin/python" -m pytest -q tests` | The venv of `dev/setup.sh`: Python 3.14.2 or later, `homeassistant` and `pytest-homeassistant` of `HA_VERSION` | `--task tests` |
+| Panel tests | `node --test tests_js/*.test.mjs` | Node.js 24 | `--task tests` |
+| Watch app tests | `npm test` in `watch-app/app` | `npm ci` in `watch-app/app` | `--task tests` |
+| Watch app build | `npx zeus build` in `watch-app/app` | `npm ci` in `watch-app/app`, network access (it gets the device list) | `--task tests` |
+| Test HA, end to end | `dev/hass.sh start`, `dev/e2e/all.sh` | `dev/setup.sh` done; Chrome for the panel part | `--task test-ha` |
+| Pictures of the manual | `dev/docs/panel_shots.py` | The test HA, Chrome | `--task test-ha` |
+| Spec page | `python3 -I watch-app/tools/spec_page.py` | The Python modules `markdown` and `fontTools` | `--task spec` |
+| Install on a watch | `python3 -I watch-app/tools/deploy.py` | `npm ci` in `watch-app/app`, `zeus login`, Bridge on in the Zepp App | `--task watch --bridge` |
+| Publish the review pages | The skill [reviewing-ha-app-changes](../.claude/skills/reviewing-ha-app-changes/SKILL.md), [CLAUDE.md](../CLAUDE.md), "Design artefact" | Optional: `HA_MENU_SPEC_ARTIFACT`, `HA_MENU_DESIGN_ARTIFACT`. Without them the pages stay local | all tasks |
+
+[check_setup.py](./check_setup.py) prints `[ok]`, `[missing] ... fix: ...`, `[optional]` and `[note]` lines. Its exit code is 0 when the task has no `[missing]` line. It changes nothing and never prints a token or a login. Without `--bridge` it makes no network request.
+
+### Settings
+
+| Variable | Default | What |
+|---|---|---|
+| `HA_MENU_DEV` | `~/.cache/zepp-ha-menu` | The state folder: the venv, the test HA, the tokens, the logs, the screenshots, `installed.rev`. An absolute path. |
+| `HA_MENU_PORT` | `8123` | The port of the test HA. Another `HA_MENU_DEV` with another port is a second test HA next to the first one. |
+| `HA_VERSION` | the value in [setup.sh](./setup.sh) | The HA version of the venv and the test HA. |
+| `HA_MENU_SPEC_ARTIFACT` | not set | The slug of the artefact of the spec page. Not set or empty: the page stays local. |
+| `HA_MENU_DESIGN_ARTIFACT` | not set | The slug of the artefact of the design boards. Not set or empty: the boards stay in the repository. |
+
+For Claude Code, put them in `.claude/settings.local.json` (gitignored), key `env`. To start, copy [../.claude/settings.local.json.example](../.claude/settings.local.json.example) to that name. Then put your own absolute path into `HA_MENU_DEV`, or remove that line to use the default. Leave a slug empty if you have no artefact. A value there goes to the Claude Code sessions, not to your shell: export the same values in the shell, or run the scripts from a session.
+
+### What setup.sh does
+
+[setup.sh](./setup.sh) is idempotent: run it from zero, or to repair.
 
 1. It installs uv and Python 3.14. HA 2026.11 needs Python 3.14.2 or later.
 2. It makes the venv with `pytest-homeassistant==$HA_VERSION`, which pins `homeassistant` to the same version. It also installs the frontend, numpy (for the demo camera) and Playwright.
-3. It writes the test HA config from [hass-config/configuration.yaml](./hass-config/configuration.yaml), with the demo devices, a script and helpers. It marks the onboarding done, links `ha_menu` from this repository, and adds the user `admin` / `admin-test-pass`.
-4. It starts the test HA on `127.0.0.1:8123`, gets an admin token into `$HA_MENU_DEV/test-token`, and adds the `ha_menu` entry.
-5. It runs `npm install` in `watch-app/app`.
+3. It writes the test HA config from [hass-config/configuration.yaml](./hass-config/configuration.yaml), with the demo devices, a script and helpers. It links `ha_menu` from this repository, and marks the onboarding done except its user step.
+4. It starts the test HA on `127.0.0.1:$HA_MENU_PORT`. The user step of the onboarding makes the user `admin` / `admin-test-pass`, and HA makes it the owner ("Make a watch token" needs an owner). It gets an admin token into `$HA_MENU_DEV/test-token`, and adds the `ha_menu` entry: the config flow and its empty form. It stops with an error when a step fails.
+5. It runs `npm ci` in `watch-app/app` when `node_modules` does not match `package.json`.
+
+A state folder of an older `setup.sh` has a user `admin` that is not the owner: `setup.sh` makes it the owner in `.storage/auth`, with one restart.
 
 Keep `HA_VERSION` the same as the HA version that you test against. The version of an HA is in `/config/.HA_VERSION` on the HA host.
 
@@ -24,22 +82,25 @@ Keep `HA_VERSION` the same as the HA version that you test against. The version 
 
 | Path | What |
 |---|---|
+| [check_setup.py](./check_setup.py) | The setup check (above). |
 | [setup.sh](./setup.sh) | Builds the environment (above). |
-| [hass.sh](./hass.sh) | `start`, `stop`, `restart`, `status` of the test HA. It has a PID file. Do not use `pkill -f hass`: the pattern also matches the shell that runs it. |
+| [ha_setup.py](./ha_setup.py) | The HA steps of `setup.sh`: the owner through the onboarding, the guard (the HA on the port uses `$HA_MENU_DEV`), the owner repair, the `ha_menu` entry, the wait for `/api/ha_menu/info`. |
+| [hass.sh](./hass.sh) | `start`, `stop`, `restart`, `status` of the test HA on `127.0.0.1:$HA_MENU_PORT`. It has a PID file. It refuses to start when another server uses the port. Do not use `pkill -f hass`: the pattern also matches the shell that runs it. |
+| [http_port.py](./http_port.py) | Sets the port of a test HA in its `.storage/http`. `hass.sh` runs it before each start. |
 | [test_token.py](./test_token.py) | Gets a long-lived admin token through the login flow. Each token gets a new name, because HA refuses a second token with the same name. |
-| [hass-config/](./hass-config/) | The test HA config. It has no `http:` block: HA 2026.11 reverts an HTTP config change that nobody confirms within 5 min. |
+| [hass-config/](./hass-config/) | The test HA config. It has no `http:` block: HA 2026.11 reverts an HTTP config change that nobody confirms within 5 min. The port goes into `.storage/http` (`HA_MENU_PORT`). |
 | [e2e/all.sh](./e2e/all.sh) | The end-to-end run: the phone code against the real test HA, the panel in Chrome, the phone code again, and a scan of the HA log. Output goes to `$HA_MENU_DEV/e2e-out/`, screenshots to `$HA_MENU_DEV/shots/e2e/`. |
 | [e2e/run.mjs](./e2e/run.mjs) | The phone part: the real Side Service handler of `watch-app/app` under node. It checks each endpoint, each item type, the errors, the replay and the guard. It prints a pass and fail table. |
 | [e2e/panel.py](./e2e/panel.py) | The panel part: Playwright with `/usr/bin/google-chrome`, each tab, each item type, save, conflict, the import of a changed export file, "Import from a URL" (with `page.route`: the diff, HTTP 404, the refusal of another file), the import note for the removed field `emoji_marks`, the save warning `emoji` in the banner, token, no console errors. |
 | [e2e/menu_e2e.json](./e2e/menu_e2e.json) | A menu with every item type, on the demo entities. |
 | [pw/](./pw/) | Playwright helpers (`halogin.py` logs in) and `mock_all.py`, the panel run on the mock page. |
 | [mock/](./mock/) | The panel with a mocked `hass`, no HA needed: run `mock/serve.sh`, then `pw/mock_all.py`. `mock/frontend` is a link to the panel files. |
-| [docs/panel_shots.py](./docs/panel_shots.py) | The screenshots of the panel for the user manual, on the test HA with the sample menu [docs/menu_docs.json](./docs/menu_docs.json). It stops when the HA on `127.0.0.1:8123` does not use `$HA_MENU_DEV/hass-config`. Output: `$HA_MENU_DEV/shots/docs/`; `--write` copies them to [../docs/images/](../docs/images/). Look at each picture before a commit. |
+| [docs/panel_shots.py](./docs/panel_shots.py) | The screenshots of the panel for the user manual, on the test HA with the sample menu [docs/menu_docs.json](./docs/menu_docs.json). It stops when the HA on `127.0.0.1:$HA_MENU_PORT` does not use `$HA_MENU_DEV/hass-config`. Output: `$HA_MENU_DEV/shots/docs/`; `--write` copies them to [../docs/images/](../docs/images/). Look at each picture before a commit. |
 | [panel-checks/](./panel-checks/) | Extra panel checks on the test HA: contrast, drag order, keyboard, gaps, narrow width. |
 
 ## Test commands
 
-Run them from the repository root, with `HA_MENU_DEV` set (default `~/.cache/zepp-ha-menu`).
+Run them from the repository root, with `HA_MENU_DEV` set (default `~/.cache/zepp-ha-menu`), and `HA_MENU_PORT` if the test HA does not use 8123.
 
 ```sh
 "$HA_MENU_DEV/venv/bin/python" -m pytest -q tests     # backend
@@ -47,3 +108,28 @@ node --test tests_js/*.test.mjs                         # panel units
 (cd watch-app/app && npm test && npx zeus build)        # watch app
 dev/e2e/all.sh                                          # end to end
 ```
+
+## Release
+
+A release is a GitHub release of an annotated tag `vX.Y.Z`. The Marketplace (HACS) of each user shows it as an update. The maintainer decides when to push and when to release.
+
+1. Set `version` in [../custom_components/ha_menu/manifest.json](../custom_components/ha_menu/manifest.json) to `X.Y.Z`, and commit it.
+2. Run all the tests ("Test commands" above).
+3. Tag the commit, and push `main` and only that tag, by its name:
+   ```sh
+   git tag -a vX.Y.Z -m "HA Menu X.Y.Z"
+   git push origin main
+   git push origin vX.Y.Z
+   ```
+   Never use `git push --tags` or `git push --follow-tags`: they also push the local tag `ha-app-approved`.
+4. Make the GitHub release of the pushed tag. `--verify-tag` stops when the tag is not on GitHub, so the command never makes a new tag:
+   ```sh
+   gh release create vX.Y.Z --verify-tag --title "HA Menu X.Y.Z" --notes-file <notes file>
+   ```
+5. If the spec of the release is the approved spec, move the local tag `ha-app-approved` to the release:
+   ```sh
+   git tag -f -a ha-app-approved -m "approved: the spec of release vX.Y.Z" "vX.Y.Z^{commit}"
+   ```
+   The tag stays local. A fresh clone does the same once, with the latest release.
+
+A user gets the update in HA: Settings, Marketplace, HA Menu, the menu at the top right, Refresh, then the update. Then a restart of HA. The steps for users are in [../docs/03-install.md](../docs/03-install.md), "Update".

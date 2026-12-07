@@ -9,10 +9,12 @@ Read [README.md](./README.md) first.
 
 [DESIGN.md](./DESIGN.md) is the binding design of release 1: the scope, the contracts between the integration, the panel and the watch app, and the tests. Code follows DESIGN.md. A change of a contract (an endpoint, a field, a code) goes into DESIGN.md first. If DESIGN.md and a design board disagree, DESIGN.md wins (its section 16).
 
+- Set up: [dev/README.md](./dev/README.md), "Set up for development". Check it with `python3 -I dev/check_setup.py [--task tests|test-ha|spec|watch]`: it prints the fix of each gap. Run it first in a new clone or a new session.
 - Code: `custom_components/ha_menu/`. The panel is plain JS ES modules in `custom_components/ha_menu/frontend/`, with no build step.
 - State folder: `$HA_MENU_DEV`, default `~/.cache/zepp-ha-menu`. It holds the venv, the test HA config and data, the tokens, the logs and the screenshots. Never put them in the repository.
 - Tests, from the repository root: `"$HA_MENU_DEV/venv/bin/python" -m pytest tests` (Python 3.14, `pytest-homeassistant` 2026.11.2), `node --test tests_js/*.test.mjs`, and `npm test` in `watch-app/app`. [dev/README.md](./dev/README.md) has all the commands.
-- Test HA: `dev/hass.sh start|stop|status`, on `127.0.0.1:8123`, admin token in `$HA_MENU_DEV/test-token`. [dev/setup.sh](./dev/setup.sh) builds it from zero. Its config has no `http:` block: HA 2026.11 reverts an HTTP config change that nobody confirms within 5 min.
+- Test HA: `dev/hass.sh start|stop|status`, on `127.0.0.1:$HA_MENU_PORT` (default 8123), admin token in `$HA_MENU_DEV/test-token`. [dev/setup.sh](./dev/setup.sh) builds it from zero, with an owner and the `ha_menu` entry. Its config has no `http:` block: HA 2026.11 reverts an HTTP config change that nobody confirms within 5 min. `hass.sh` puts the port into `.storage/http`. A second test HA needs its own `HA_MENU_DEV` and `HA_MENU_PORT`.
+- Install on a watch: the skill [deploying-ha-app](./.claude/skills/deploying-ha-app/SKILL.md) (`watch-app/tools/deploy.py`).
 
 # Design artefact
 
@@ -20,7 +22,7 @@ The design boards of the panel are in [design/project/](./design/project/). [can
 
 To publish (run from the repository root):
 
-1. If `HA_MENU_DESIGN_ARTIFACT` is not set, do not publish. The boards stay in the repository only.
+1. If `HA_MENU_DESIGN_ARTIFACT` is not set or empty, do not publish. The boards stay in the repository only.
 2. Call `get_artifact` with the slug in `$HA_MENU_DESIGN_ARTIFACT`. It gives `base_version`.
 3. Call `publish_files` with the slug, `base_version`, `mode: "patch"`, and one entry for each changed file: `as` is `project/<file>`, `path` is the absolute path of `design/project/<file>`. Send [canvas.json](./design/project/canvas.json) only when the boards change (a new board, a new size, a note).
 
@@ -38,7 +40,8 @@ Format rules of a board (the canvas reads them, and a break fails with no error)
 - The watch sends only the id of an item. The integration takes the action and its data from the stored menu ([watch-app/spec/SPEC.md](./watch-app/spec/SPEC.md), "The watch sends no service names").
 - An `action` item sends only `tap.target`. Its `entity` gives the state line, not the target ([DESIGN.md](./DESIGN.md) 6.4, `resolve` in [actions.py](./custom_components/ha_menu/actions.py)). An entity service (for example `lock.unlock`, `button.press`) with no `tap.target` fails: HA 2026.11 refuses it with "at least one of ['entity_id', 'device_id', 'area_id', 'floor_id', 'label_id'] is required". The watch shows "action failed", the diagnostics count `call:action_failed`, and the HA log has no line, because `_execute` does not log a `vol.Invalid`. A GarminHomeAssistant `menu.json` puts the entity only in `entity`, so an item copied from it needs a `target`.
 - Keep agent logs and research output outside the repository, in `$HA_MENU_DEV`.
-- Personal files are not committed: `CLAUDE.local.md` and `.claude/settings.local.json`.
+- Personal files are not committed: `CLAUDE.local.md` and `.claude/settings.local.json`. [.claude/settings.local.json.example](./.claude/settings.local.json.example) shows the env keys; [dev/README.md](./dev/README.md), "Settings", explains them. The facts of a maintainer (an account, a device, a host, a path) go into `CLAUDE.local.md`, never into a committed file.
+- Push and tags: the maintainer decides when to push. Push release tags by name only (`git push origin vX.Y.Z`). Never `git push --tags` or `--follow-tags`: they push the local tag `ha-app-approved`, which stays local. Do not run `gh release create` or `gh repo edit` without the maintainer's yes. The release steps: [dev/README.md](./dev/README.md), "Release".
 
 # Development harness
 
