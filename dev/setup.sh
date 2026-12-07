@@ -5,66 +5,81 @@
 # State (venv, test HA config and data, tokens, logs, screenshots) goes to
 # $HA_MENU_DEV, default ~/.cache/zepp-ha-menu. Only code is in the repo.
 #
-#   HA_VERSION   the HA version of the test HA. Default below: the tested HA
-#                version (an HA host has it in /config/.HA_VERSION).
+#   HA_VERSION    the HA version of the test HA. Default below: the tested HA
+#                 version (an HA host has it in /config/.HA_VERSION).
+#   HA_MENU_PORT  the port of the test HA, default 8123. Another port lets a
+#                 second test HA (with another HA_MENU_DEV) run next to the first one.
 #
 # Steps:
 #   1. uv and a Python that the HA version needs (HA 2026.11 needs >= 3.14.2)
 #   2. the venv: pytest-homeassistant==$HA_VERSION (it pins homeassistant),
 #      the frontend, numpy (the demo camera), playwright (uses /usr/bin/google-chrome)
-#   3. the test HA config: dev/hass-config/configuration.yaml, onboarding done,
-#      ha_menu linked from this repository, user admin / admin-test-pass
-#   4. start the test HA on 127.0.0.1:8123, get the admin token, add the
-#      ha_menu config entry
-#   5. node packages of the watch app (watch-app/app)
+#   3. the test HA config: dev/hass-config/configuration.yaml, ha_menu linked
+#      from this repository, the onboarding done except its user step
+#   4. start the test HA on 127.0.0.1:$HA_MENU_PORT, make the owner admin /
+#      admin-test-pass, get the admin token, add the ha_menu config entry
+#   5. node packages of the watch app (watch-app/app), with npm ci
 set -euo pipefail
 HA_VERSION=${HA_VERSION:-2026.11.2}
 PY=${PY:-3.14}
 STATE=${HA_MENU_DEV:-$HOME/.cache/zepp-ha-menu}
+PORT=${HA_MENU_PORT:-8123}
 DEV=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$DEV/.." && pwd)
-export HA_MENU_DEV=$STATE
+export HA_MENU_DEV=$STATE HA_MENU_PORT=$PORT
 mkdir -p "$STATE"
 
 echo "== 1. uv and Python $PY"
-command -v uv >/dev/null || pip install -q uv
+if ! command -v uv >/dev/null; then
+  pip install -q uv || { echo "Install uv first: https://docs.astral.sh/uv/getting-started/installation/"; exit 1; }
+fi
 uv python install "$PY" >/dev/null
 
 echo "== 2. venv with pytest-homeassistant==$HA_VERSION"
 [ -x "$STATE/venv/bin/python" ] || uv venv -q --python "$PY" "$STATE/venv"
 VIRTUAL_ENV="$STATE/venv" uv pip install -q "pytest-homeassistant==$HA_VERSION" home-assistant-frontend numpy playwright
 "$STATE/venv/bin/python" -c "import homeassistant.const as c; print('   homeassistant', c.__version__)"
+PYV=$STATE/venv/bin/python
 
 echo "== 3. test HA config in $STATE/hass-config"
 C=$STATE/hass-config
 mkdir -p "$C/.storage" "$C/custom_components"
 cp "$DEV/hass-config/configuration.yaml" "$C/configuration.yaml"
-[ -f "$C/.storage/onboarding" ] || printf '%s\n' '{"version":4,"minor_version":1,"key":"onboarding","data":{"done":["user","core_config","analytics","integration"]}}' > "$C/.storage/onboarding"
-ln -sfn "$REPO/custom_components/ha_menu" "$C/custom_components/ha_menu"
-if ! grep -q '"username": "admin"' "$C/.storage/auth_provider.homeassistant" 2>/dev/null; then
+# A new config folder: all onboarding steps done except "user". Step 4 does the user
+# step through the onboarding API, so that the user admin is the owner of the test HA.
+[ -f "$C/.storage/onboarding" ] || printf '%s\n' '{"version":4,"minor_version":1,"key":"onboarding","data":{"done":["core_config","analytics","integration"]}}' > "$C/.storage/onboarding"
+# A config folder of an older setup.sh: the user step is done, and the user admin
+# comes from the auth script (step 4 then makes it the owner).
+if grep -q '"user"' "$C/.storage/onboarding" && ! grep -q '"username": "admin"' "$C/.storage/auth_provider.homeassistant" 2>/dev/null; then
   "$STATE/venv/bin/hass" --script auth -c "$C" add admin admin-test-pass
 fi
+ln -sfn "$REPO/custom_components/ha_menu" "$C/custom_components/ha_menu"
 
-echo "== 4. start the test HA, admin token, ha_menu entry"
+echo "== 4. start the test HA on port $PORT, owner, admin token, ha_menu entry"
 "$DEV/hass.sh" restart
-if [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $(cat "$STATE/test-token" 2>/dev/null)" http://127.0.0.1:8123/api/)" != "200" ]; then
-  "$STATE/venv/bin/python" "$DEV/test_token.py"
+"$PYV" "$DEV/ha_setup.py" onboard
+if [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $(cat "$STATE/test-token" 2>/dev/null)" "http://127.0.0.1:$PORT/api/")" != "200" ]; then
+  "$PYV" "$DEV/test_token.py"
 else
   echo "   admin token in $STATE/test-token still works"
 fi
-T=$(cat "$STATE/test-token")
-if ! curl -s -H "Authorization: Bearer $T" http://127.0.0.1:8123/api/config/config_entries/entry | grep -q '"domain":"ha_menu"'; then
-  curl -s -X POST -H "Authorization: Bearer $T" -H 'Content-Type: application/json' \
-    -d '{"handler":"ha_menu"}' http://127.0.0.1:8123/api/config/config_entries/flow | head -c 200; echo
+"$PYV" "$DEV/ha_setup.py" guard
+if ! "$PYV" "$DEV/ha_setup.py" owner; then
+  "$DEV/hass.sh" stop
+  "$PYV" "$DEV/ha_setup.py" owner-repair
+  "$DEV/hass.sh" start
+  "$PYV" "$DEV/ha_setup.py" owner
 fi
+"$PYV" "$DEV/ha_setup.py" entry
 # HA answers its API before the integrations are set up: a 404 until ha_menu is up.
-for _ in $(seq 1 30); do
-  code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T" http://127.0.0.1:8123/api/ha_menu/info)
-  [ "$code" = "200" ] && break; sleep 2
-done
-echo "   GET /api/ha_menu/info: HTTP $code"
+"$PYV" "$DEV/ha_setup.py" info
 
 echo "== 5. node packages of the watch app"
-(cd "$REPO/watch-app/app" && npm install --no-audit --no-fund >/dev/null && echo "   npm install done")
+cd "$REPO/watch-app/app"
+if npm ls --depth=0 >/dev/null 2>&1; then
+  echo "   node_modules match package.json"
+else
+  npm ci --no-audit --no-fund >/dev/null && echo "   npm ci done"
+fi
 
-echo "Ready. Tests: see dev/README.md"
+echo "Ready: the test HA runs on 127.0.0.1:$PORT. Check: python3 -I dev/check_setup.py"

@@ -1,7 +1,7 @@
 """Screenshots of the HA Menu panel and of its HA dialogs, for the user manual.
 
-Runs on the LOCAL test HA (127.0.0.1:8123) of $HA_MENU_DEV, never on a live HA.
-It stops when the HA on 127.0.0.1:8123 does not use $HA_MENU_DEV/hass-config.
+Runs on the LOCAL test HA (127.0.0.1:$HA_MENU_PORT, default 8123) of $HA_MENU_DEV, never on a
+live HA. It stops when the HA on that port does not use $HA_MENU_DEV/hass-config.
 
 Run from the repository root:
   "$HA_MENU_DEV/venv/bin/python" dev/docs/panel_shots.py [--write]
@@ -17,9 +17,7 @@ What it does:
      sidebar is not in it. The token in the token dialog is masked.
 
 The test HA needs an owner: "Make a watch token" refuses to run on an HA with
-no owner (DESIGN.md 9.3). The admin user of dev/setup.sh is not the owner.
-To make it the owner: dev/hass.sh stop, set "is_owner": true of the user
-"admin" in $HA_MENU_DEV/hass-config/.storage/auth, dev/hass.sh start.
+no owner (DESIGN.md 9.3). dev/setup.sh makes the user admin the owner.
 
 A run replaces the saved menu of that test HA with menu_docs.json, and makes a
 new HA Menu token for its user "Watch" (the old token of that test HA stops).
@@ -41,7 +39,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from halogin import login  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
-BASE = "http://127.0.0.1:8123"
+BASE = "http://127.0.0.1:%s" % (os.environ.get("HA_MENU_PORT") or "8123")
 DEV = os.environ.get("HA_MENU_DEV") or os.path.expanduser("~/.cache/zepp-ha-menu")
 OUT = os.path.join(DEV, "shots", "docs")
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
