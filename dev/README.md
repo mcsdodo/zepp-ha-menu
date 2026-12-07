@@ -9,7 +9,7 @@ Only code is here. The state goes to `$HA_MENU_DEV`, default `~/.cache/zepp-ha-m
 ### What the machine needs
 
 - Linux with bash, git and curl.
-- About 3 GB of free disk for the first `dev/setup.sh`. It uses about 2 GB: the venv about 1.2 GB in `$HA_MENU_DEV`, the uv cache and Python about 0.6 GB in `~/.cache/uv` and `~/.local/share/uv`, and the test HA data. When the disk of `$HA_MENU_DEV` has less free space and no venv is there yet, `dev/setup.sh` stops before it installs anything. A full disk stops uv with `No space left on device`.
+- About 3 GB of free disk for the first `dev/setup.sh`. It uses about 2 GB: the venv about 1.2 GB in `$HA_MENU_DEV`, the uv cache and Python about 0.6 GB in `~/.cache/uv` and `~/.local/share/uv`, and the test HA data. When the disk of `$HA_MENU_DEV` has less free space and the venv has no HA yet, `dev/setup.sh` stops before it installs anything. A full disk stops uv with `No space left on device`.
 - Node.js 24 or later, with npm.
 - Python 3 for the tools of this repository (`dev/check_setup.py`, `watch-app/tools/`). The spec page also needs the Python modules `markdown` and `fontTools`. `dev/setup.sh` installs Python 3.14 for the test HA itself, with uv.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/). If it is not there, `dev/setup.sh` tries `pip install uv`.
@@ -74,7 +74,7 @@ For Claude Code, put them in `.claude/settings.local.json` (gitignored), key `en
 
 ### What setup.sh does
 
-[setup.sh](./setup.sh) is idempotent: run it from zero, or to repair. Before a first setup (no venv yet), it checks the free disk (`HA_MENU_MIN_FREE_GB`).
+[setup.sh](./setup.sh) is idempotent: run it from zero, or to repair. Before a first setup (no venv with HA yet), it checks the free disk (`HA_MENU_MIN_FREE_GB`).
 
 1. It installs uv and Python 3.14. HA 2026.11 needs Python 3.14.2 or later.
 2. It makes the venv with `pytest-homeassistant==$HA_VERSION`, which pins `homeassistant` to the same version. It also installs the frontend, numpy (for the demo camera) and Playwright. Then it installs the requirements of the HA camera integration, at the version that this HA names: `PyTurboJPEG` for the demo camera. HA installs them itself when it starts, and can be too late: then the demo integration does not load, and the e2e checks fail with no demo entities.
