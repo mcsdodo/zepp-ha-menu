@@ -75,9 +75,13 @@ def onboard():
 
 
 def guard():
-    status, cfg = http("/api/config")
+    try:
+        status, cfg = http("/api/config")
+    except (urllib.error.URLError, OSError) as e:
+        sys.exit("stop: GET %s/api/config: %s. Is HA_MENU_PORT the port of the test HA of %s?" % (BASE, e, DEV))
     if status != 200 or not isinstance(cfg, dict):
-        sys.exit("stop: GET %s/api/config answered HTTP %s" % (BASE, status))
+        sys.exit("stop: GET %s/api/config answered HTTP %s. Is HA_MENU_PORT the port of the test HA of %s?"
+                 % (BASE, status, DEV))
     if os.path.realpath(cfg.get("config_dir", "")) != os.path.realpath(CONFIG):
         sys.exit("stop: the HA on %s uses %s, not %s" % (BASE, cfg.get("config_dir"), CONFIG))
 
