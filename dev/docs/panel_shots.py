@@ -216,8 +216,15 @@ def main():
         sleep(0.8)
 
         # Add from an area: a sample area with the device of the bed light.
-        ar = ws({"type": "config/area_registry/create", "name": "Living room", "icon": "mdi:sofa"})
+        # A fresh demo HA already has the area "Living Room" (with no devices): use it.
+        # HA refuses a second area whose name differs only in case or spaces.
+        ar = next((a for a in ws({"type": "config/area_registry/list"})
+                   if a["name"].casefold().replace(" ", "") == "livingroom"), None)
+        made_area = ar is None
+        if made_area:
+            ar = ws({"type": "config/area_registry/create", "name": "Living room", "icon": "mdi:sofa"})
         ent = ws({"type": "config/entity_registry/get", "entity_id": "light.bed_light"})
+        dev = next(d for d in ws({"type": "config/device_registry/list"}) if d["id"] == ent["device_id"])
         ws({"type": "config/device_registry/update", "device_id": ent["device_id"], "area_id": ar["area_id"]})
         try:
             pg.locator(f"{P} >> text=Add from an area").first.click()
@@ -228,8 +235,9 @@ def main():
             pg.locator(f'{P} .dlg-actions >> text="Cancel"').last.click()
             sleep(1)
         finally:
-            ws({"type": "config/device_registry/update", "device_id": ent["device_id"], "area_id": None})
-            ws({"type": "config/area_registry/delete", "area_id": ar["area_id"]})
+            ws({"type": "config/device_registry/update", "device_id": ent["device_id"], "area_id": dev.get("area_id")})
+            if made_area:
+                ws({"type": "config/area_registry/delete", "area_id": ar["area_id"]})
 
         # Import: an export file of the saved menu with one item renamed.
         exp = ws({"type": "ha_menu/export"})["data"]
