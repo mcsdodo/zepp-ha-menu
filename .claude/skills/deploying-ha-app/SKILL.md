@@ -19,7 +19,7 @@ Run all commands from the repository root.
    ```sh
    python3 -I dev/check_setup.py --task watch
    ```
-   If it prints a `[missing]` line, stop. Give the maintainer the line and its fix. A `zeus login` is for the maintainer to do (`cd watch-app/app && npx zeus login`): never ask for the password.
+   If it prints a `[missing]` line, stop. Give the maintainer the line and its fix. A `zeus login` is for the maintainer to do (`cd watch-app/app && npx zeus login --no-browser`; on a machine with a browser, without `--no-browser`): never ask for the password.
 2. Check the bridge room. This installs nothing:
    ```sh
    python3 -I watch-app/tools/deploy.py --check
@@ -65,7 +65,7 @@ The session ends with the bridge command `exit`, never with a kill. After a kill
 | Line | Meaning | Do |
 |---|---|---|
 | `[FAIL] no zeus in .../node_modules` | No `npm ci` in `watch-app/app` | `cd watch-app/app && npm ci` |
-| `[FAIL] zeus is not logged in` | No CLI login | The maintainer runs `cd watch-app/app && npx zeus login` |
+| `[FAIL] zeus is not logged in` | No CLI login | The maintainer runs `cd watch-app/app && npx zeus login --no-browser` (it prints a login URL; on a machine with a browser, without `--no-browser`) |
 | `[FAIL] uncommitted changes in watch-app/app/` | The build uses the working tree | Do not install. Ask the maintainer: commit, or `--allow-dirty` |
 | `[FAIL] a JWT-like string ... is in the source` | A token in the app source | Remove it. The HA token goes into the Settings App on the phone only |
 | `[info] no client in the room of ..., next relay address` | Normal. Each address of the relay host has its own room, and DNS gives a random one | Nothing |

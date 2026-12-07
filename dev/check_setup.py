@@ -310,7 +310,8 @@ def check_watch():
         say('ok', 'zeus login: %s has a login token (not checked with the Zepp server)' % path)
     else:
         say('missing', 'no zeus login (%s has no login token)' % path,
-            'cd watch-app/app && npx zeus login (a Zepp developer account; the same account as the Zepp App)')
+            'cd watch-app/app && npx zeus login --no-browser (a Zepp developer account; the same account as the '
+            'Zepp App. It prints a login URL; on a machine with a browser, leave out --no-browser)')
     say('note', 'the watch: Developer Mode in the Zepp App, and Bridge on there (Profile, the watch, Developer Mode). '
                 'The bridge room: --bridge.')
 

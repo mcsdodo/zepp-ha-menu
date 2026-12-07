@@ -53,7 +53,8 @@ def check_login(app):
                          stdin=subprocess.DEVNULL, timeout=60).stdout
     uid = re.search(r'userID:\s*(\S+)', out)
     if 'login status: logged' not in out:
-        say('FAIL', 'zeus is not logged in. In a terminal: `cd %s && npx zeus login`' % app)
+        say('FAIL', 'zeus is not logged in. In a terminal: `cd %s && npx zeus login --no-browser` (it prints a '
+                    'login URL; on a machine with a browser, leave out --no-browser)' % app)
         return None
     say('ok', 'zeus login, userID %s' % (uid.group(1) if uid else '?'))
     return uid.group(1) if uid else '?'

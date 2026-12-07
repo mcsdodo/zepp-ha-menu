@@ -31,9 +31,11 @@ python3 -I dev/check_setup.py --task test-ha
 Then run the tests ("Test commands" below). For an install on a watch:
 
 ```sh
-(cd watch-app/app && npx zeus login)       # once; a Zepp developer account
+(cd watch-app/app && npx zeus login --no-browser)   # once; a Zepp developer account
 python3 -I dev/check_setup.py --task watch --bridge
 ```
+
+`zeus login --no-browser` prints a login URL. Open it in a browser on any device, log in, then paste the final callback URL into the terminal. On a machine with a browser, you can leave out `--no-browser`: then the CLI opens the browser.
 
 The install steps are in the skill [deploying-ha-app](../.claude/skills/deploying-ha-app/SKILL.md).
 
