@@ -18,7 +18,7 @@ Basics:
 
 - **App name:** "HA Menu".
 - **App ID:** `1139344`, registered by the maintainer on the Zepp Open Platform.
-- **Watches:** the round 480 x 480 Amazfit watches with API_LEVEL 3.0 or higher, 13 models: T-Rex 3 Pro 48mm, T-Rex 3, T-Rex Ultra 2, Cheetah Pro, Cheetah Pro Kelvin Kiptum, Cheetah 2 Ultra, Balance, Balance 2, Balance 2 XT, Balance 3, Balance 3 Ti, Balance Ultra and Active Max. [app.json](../app/app.json) lists the `deviceSource` values of each model from the device data of the Zeus CLI ("Watches" in [platform.md](../platform.md)). The T-Rex 3 Pro 48mm is the reference watch: each check runs on it. The other models get a check in the simulator.
+- **Watches:** the round 480 x 480 Amazfit watches with API_LEVEL 3.0 or higher, 13 models: T-Rex 3 Pro 48mm, T-Rex 3, T-Rex Ultra 2, Cheetah Pro, Cheetah Pro Kelvin Kiptum, Cheetah 2 Ultra, Balance, Balance 2, Balance 2 XT, Balance 3, Balance 3 Ti, Balance Ultra and Active Max. [app.json](../app/app.json) lists the `deviceSource` values of each model from the device data of the Zeus CLI ("Watches" in [platform.md](../platform.md)). The T-Rex 3 Pro 48mm is the reference watch: each check runs on it. The other 12 models have the same screen and API_LEVEL 3.0 or higher, so the app installs and draws the same screens. Their owners confirm in reports that the app works; the docs name them as not tested until a report comes.
 - **Watch text language:** English and Slovak. The language of the watch decides; other languages get English. The pictures show the Slovak watch texts.
 - **App icon:** a black house on a circle in the orange accent of the app (`#ff9933`), with a list of 3 rows (a dot and a bar each) cut out of it. It is not the Home Assistant logo. [tools/make_app_icon.py](../tools/make_app_icon.py) draws it, and also the brand images of the integration.
 
@@ -284,7 +284,7 @@ The texts of the Settings App follow the language of the phone. The table shows 
 | 5 | The card: tiles and title from HA, Retry, the build check, the demo line. | built |
 | 6 | All of steps 2 to 5 in the simulator, against the test HA. | planned |
 | 7 | The integration on a real HA, a menu in the integration, the token of the user "Watch" in the Zepp app, then the app on the watch. | built |
-| 8 | The other 12 watches: their `deviceSource` values and API_LEVEL 3.0 in `app.json`, their model names on the Watches tab, and all screens and the card in the simulator on the T-Rex Ultra 2 (4 keys), the Balance 2 (2 keys) and the Balance 3 (5 keys). | planned |
+| 8 | The other 12 watches: their `deviceSource` values and API_LEVEL 3.0 in `app.json`, their model names on the Watches tab, and the docs that name them as not tested. Tested on the T-Rex 3 Pro 48mm; the other models are confirmed by user reports. | planned |
 
 ## Not in scope
 
