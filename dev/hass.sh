@@ -14,7 +14,10 @@ D=${HA_MENU_DEV:-$HOME/.cache/zepp-ha-menu}
 PORT=${HA_MENU_PORT:-8123}
 PID=$D/hass.pid
 DEV=$(cd "$(dirname "$0")" && pwd)
-running() { [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; }
+# The pid file can be stale: after a reboot or a crash, its pid can be another process.
+# A pid counts only when its command line has "-c $D/hass-config" (see start below).
+ours() { case " $(ps -ww -o args= -p "$1" 2>/dev/null) " in *" -c $D/hass-config "*) return 0 ;; esac; return 1; }
+running() { [ -f "$PID" ] && ours "$(cat "$PID")"; }
 port_used() { (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; }
 stop() {
   if running; then

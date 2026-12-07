@@ -95,7 +95,7 @@ Keep `HA_VERSION` the same as the HA version that you test against. The version 
 | [check_setup.py](./check_setup.py) | The setup check (above). |
 | [setup.sh](./setup.sh) | Builds the environment (above). |
 | [ha_setup.py](./ha_setup.py) | The HA steps of `setup.sh`: the owner through the onboarding, the guard (the HA on the port uses `$HA_MENU_DEV`), the owner repair, the `ha_menu` entry, the wait for `/api/ha_menu/info` and for the demo entities. |
-| [hass.sh](./hass.sh) | `start`, `stop`, `restart`, `status` of the test HA on `127.0.0.1:$HA_MENU_PORT`. It has a PID file. It refuses to start when another server uses the port. Do not use `pkill -f hass`: the pattern also matches the shell that runs it. |
+| [hass.sh](./hass.sh) | `start`, `stop`, `restart`, `status` of the test HA on `127.0.0.1:$HA_MENU_PORT`. It has a PID file, and a PID counts only when its process is the test HA of `$HA_MENU_DEV` (a stale file can name another process). It refuses to start when another server uses the port. Do not use `pkill -f hass`: the pattern also matches the shell that runs it. |
 | [http_port.py](./http_port.py) | Sets the port of a test HA in its `.storage/http`. `hass.sh` runs it before each start. |
 | [test_token.py](./test_token.py) | Gets a long-lived admin token through the login flow. Each token gets a new name, because HA refuses a second token with the same name. |
 | [hass-config/](./hass-config/) | The test HA config. It has no `http:` block: HA 2026.11 reverts an HTTP config change that nobody confirms within 5 min. The port goes into `.storage/http` (`HA_MENU_PORT`). |

@@ -172,6 +172,23 @@ def read_store(dev, key):
         return None
 
 
+def test_ha_pid(dev):
+    """The pid in dev/hass.pid when that process is the test HA of dev, else None. The pid file
+    can be stale: after a reboot or a crash, its pid can be another process (dev/hass.sh, ours)."""
+    try:
+        with open(os.path.join(dev, 'hass.pid'), encoding='utf-8') as fh:
+            pid = int(fh.read().strip())
+    except (OSError, ValueError):
+        return None
+    _, out = run(['ps', '-ww', '-o', 'args=', '-p', str(pid)])
+    args = out.split()
+    want = os.path.normpath(os.path.join(dev, 'hass-config'))
+    if any(a == '-c' and os.path.normpath(b) == want for a, b in zip(args, args[1:])):
+        return pid
+    say('note', '%s/hass.pid names pid %d, and that process is not the test HA of %s' % (dev, pid, dev))
+    return None
+
+
 def check_test_ha(dev):
     port = os.environ.get('HA_MENU_PORT') or '8123'
     if not os.access(os.path.join(dev, 'venv', 'bin', 'hass'), os.X_OK):
@@ -200,13 +217,7 @@ def check_test_ha(dev):
         say('ok', 'the admin token file %s/test-token' % dev)
     else:
         say('missing', 'no admin token file %s/test-token' % dev, 'dev/setup.sh')
-    pid = None
-    try:
-        with open(os.path.join(dev, 'hass.pid'), encoding='utf-8') as fh:
-            pid = int(fh.read().strip())
-        os.kill(pid, 0)
-    except (OSError, ValueError):
-        pid = None
+    pid = test_ha_pid(dev)
     check_camera_requirements(dev)
     if pid:
         say('ok', 'the test HA runs (pid %d), port %s' % (pid, port))
