@@ -17,6 +17,10 @@ The tag `ha-app-approved` marks the last spec that the maintainer approved. The 
 
 **Statuses:** `planned` (approved, no code yet), `built` (in the code, the tests pass, on the watch, the maintainer did not check it yet), `verified` (the maintainer saw it work on the watch). Code that runs only in the simulator is not `built`. An idea that the maintainer did not approve does not go into the spec.
 
+## Setup check
+
+Run `python3 -I dev/check_setup.py --task tests` first. If it prints a `[missing]` line, stop and give the maintainer the line and its fix. The `[optional]` lines of the artefacts tell if the page is published or stays local.
+
 ## The spec page
 
 Run all commands from the repository root. [spec_page.py](../../../watch-app/tools/spec_page.py) writes the page to `$HA_MENU_DEV/spec.html` (default `~/.cache/zepp-ha-menu/spec.html`). `--out <dir>` also writes `<dir>/index.html`: use the session scratchpad, because `publish_files` attaches only files from folders that the session can read.
@@ -29,7 +33,7 @@ The slug of the spec artefact is in the env variable `HA_MENU_SPEC_ARTIFACT` (se
 2. Call `get_artifact` with the slug in `$HA_MENU_SPEC_ARTIFACT` (the UUID, not the short id of the URL). It gives `base_version`.
 3. Call `publish_files` with `as: index.html`, the path of `<scratchpad dir>/index.html`, the slug and `base_version`.
 
-**If `HA_MENU_SPEC_ARTIFACT` is not set**, do not publish:
+**If `HA_MENU_SPEC_ARTIFACT` is not set or empty**, do not publish:
 
 1. Build the page as in step 1. It goes to `$HA_MENU_DEV/spec.html` and to `<scratchpad dir>/index.html`.
 2. Do not call `get_artifact` or `publish_files`. Do not make a new artefact.
@@ -66,9 +70,9 @@ In the steps below, "publish" means these steps: the publish when the slug is se
 ## Implement and update
 
 1. Write only what the approved spec says. App code is in [watch-app/app/](../../../watch-app/app/). The integration is in [custom_components/ha_menu/](../../../custom_components/ha_menu/), and a change of a contract goes into [DESIGN.md](../../../DESIGN.md) first. Run the tests ([dev/README.md](../../../dev/README.md), "Test commands"), and commit the code by path.
-2. Install the app on a watch or in the simulator ([watch-app/app/README.md](../../../watch-app/app/README.md)). If `CLAUDE.local.md` names a deploy skill or a deploy procedure, use it.
+2. Install the app on a watch with the skill [deploying-ha-app](../deploying-ha-app/SKILL.md), or in the simulator ([watch-app/app/README.md](../../../watch-app/app/README.md)). If `CLAUDE.local.md` names a deploy procedure, use it too.
 3. When the code is on the watch, set `built` in SPEC.md and screens.json. Set `verified` only when the maintainer says that it works on the watch.
-4. Ask the maintainer to open each built screen, and take its screenshot: a 480 x 480 PNG named `<screen id>.png` in `watch-app/spec/shots/`. A simulator screenshot is OK.
+4. Ask the maintainer to open each built screen, and take its screenshot: a 480 x 480 PNG named `<screen id>.png` in `watch-app/spec/shots/`. `watch-app/tools/deploy.py --screenshot --as <screen id>` writes it. A simulator screenshot is OK.
 5. Run `npm test --prefix watch-app/app`, commit by path, publish without `--compare`. A status change and a screenshot need no approval, and the tag does not move.
 6. In the report, list the new `built` items: these are the things for the maintainer to check on the watch.
 

@@ -15,7 +15,9 @@ const PLATFORM = join(APP, 'platform.md')
 const DOCS = [
   '.claude/skills/reviewing-ha-app-changes/SKILL.md',
   '.claude/skills/developing-ha-menu/SKILL.md',
+  '.claude/skills/deploying-ha-app/SKILL.md',
   'README.md',
+  'dev/README.md',
   'docs/README.md',
   'docs/01-what-it-is.md',
   'docs/02-requirements.md',
