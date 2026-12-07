@@ -2,7 +2,7 @@
 
 Status: each feature has one status. `planned`: approved, no code yet. `built`: in the code, the tests pass, on the watch, but the operator did not check it yet. `verified`: the operator saw it work on the watch. This file and [screens.json](./screens.json) are the source of truth. [tools/spec_page.py](../tools/spec_page.py) makes the artifact page from them. Do not edit the page by hand.
 
-HA Menu is a Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm). It shows a Home Assistant (HA) menu and sends its HA actions. The menu is in HA: the custom integration HA Menu (domain `ha_menu`) keeps it, renders its states and runs its actions. The operator edits the menu on the HA page "HA Menu". The integration is in [the repository root](../../). Its binding design, with all endpoints, fields and codes, is [DESIGN.md](../../DESIGN.md).
+HA Menu is a Zepp OS mini app for Amazfit watches with a round 480 x 480 screen. The reference watch is the T-Rex 3 Pro (48mm). It shows a Home Assistant (HA) menu and sends its HA actions. The menu is in HA: the custom integration HA Menu (domain `ha_menu`) keeps it, renders its states and runs its actions. The operator edits the menu on the HA page "HA Menu". The integration is in [the repository root](../../). Its binding design, with all endpoints, fields and codes, is [DESIGN.md](../../DESIGN.md).
 
 <!-- hero -->
 
@@ -18,7 +18,7 @@ Basics:
 
 - **App name:** "HA Menu".
 - **App ID:** `1139344`, registered by the maintainer on the Zepp Open Platform.
-- **Watch:** only the T-Rex 3 Pro 48mm. Milestone 3 limits [app.json](../app/app.json) to its 3 `deviceSource` values.
+- **Watches:** the round 480 x 480 Amazfit watches with API_LEVEL 3.0 or higher, 10 models: T-Rex 3 Pro 48mm, T-Rex 3, T-Rex Ultra 2, Cheetah Pro, Cheetah 2 Ultra, Balance, Balance 2, Balance 3, Balance Ultra and Active Max. [app.json](../app/app.json) lists the `deviceSource` values of each model from the Zepp device list. The T-Rex 3 Pro 48mm is the reference watch: each check runs on it. The other models get a check in the simulator.
 - **Watch text language:** English and Slovak. The language of the watch decides; other languages get English. The pictures show the Slovak watch texts.
 - **App icon:** a black house on a circle in the orange accent of the app (`#ff9933`), with a list of 3 rows (a dot and a bar each) cut out of it. It is not the Home Assistant logo. [tools/make_app_icon.py](../tools/make_app_icon.py) draws it, and also the brand images of the integration.
 
@@ -69,6 +69,7 @@ Each feature that the operator sees has one row here.
 | UC37 | See on the card that the app changed after the card started | the card | "Shortcut card", screen "Shortcut card, restart" | built |
 | UC38 | Open the app from the card with the SELECT key | the card | "Shortcut card", "Keys and gestures" | verified |
 | UC39 | Choose on the HA page what SELECT on the card does: open the app, or act on an item | `card.select` | "Shortcut card", "Keys and gestures" | built |
+| UC40 | Use HA Menu on another round 480 x 480 Amazfit watch, and see its model name on the Watches tab | all | "Goal" (Watches), "Keys and gestures" | planned |
 
 **To check on the watch.** Each `built` row is a check for the operator. These checks have a fixed step:
 
@@ -180,6 +181,8 @@ A card of the app in the card list of the watch (Zepp OS `AppWidget`). It is a f
 | SELECT key, held | read the states now, on the home screen and the group screen. It also starts the timed refresh again after a stop. A row has no hold action. |
 | Shortcut button (watch setting) | opens the app; set it in Settings > Preferences > Shortcut Buttons (to test: a third-party app may not be in the list) |
 
+A watch with fewer keys (2 on the Balance, Balance 2, Cheetah Pro and Active Max) works with touch. A key that the watch does not have does nothing. The extra keys of a watch with 5 keys (Balance 3, Balance Ultra) have their system action.
+
 Why a focus ring, and SELECT held for the refresh: this is the Zepp OS practice, in the design guide and in the open-source apps ZeppOS-zhue and ZeppOS-HTTP-Buttons.
 
 ## Architecture
@@ -190,7 +193,8 @@ Why a focus ring, and SELECT held for the refresh: this is the Zepp OS practice,
 - **Side Service** (Zepp App on the phone): all HTTP calls to the integration, with `Authorization: Bearer <token>`, on the first or the second address. It adds the glyph of each icon, and the phone options. It keeps no copy of the menu. In demo mode it answers from the demo data and sends nothing.
 - **Settings App** (Zepp App on the phone): the 2 addresses, the token and the options, in `settingsStorage`.
 - **HA Menu integration** (in HA): stores the menu, renders the states, checks each call and runs the action. The HA page "HA Menu" is its editor (admin users only).
-- Messages go over Bluetooth with the Zepp OS messaging API. Use `@zeppos/zml` (API_LEVEL 3.0 or higher). Target API_LEVEL 4.2.
+- Messages go over Bluetooth with the Zepp OS messaging API. Use `@zeppos/zml` (API_LEVEL 3.0 or higher).
+- **API_LEVEL 3.0.** The app needs 3.0: `@zeppos/zml` and `LocalStorage` need 3.0, each other API of the app needs 2.0 or 2.1. [app.json](../app/app.json) sets `compatible`, `target` and `minVersion` to 3.0.
 
 ### Messages
 
@@ -275,18 +279,19 @@ The texts of the Settings App follow the language of the phone. The table shows 
 |---|---|---|
 | 1 | The integration on the test HA: the stored menu, the phone endpoints, the render of the states, the call checks, the token button, the HA page. All tests pass. | built |
 | 2 | The Side Service and the Settings App on the new endpoints: 2 addresses, headers, error codes, demo, support text, the new options. | built |
-| 3 | The watch on the new menu: the 8 item types, records, request ids, cache version 2, English and Slovak texts, the timed refresh, the buzz and screen options, "Go to the watch face after", and `app.json` for the T-Rex 3 Pro 48mm only. | built |
+| 3 | The watch on the new menu: the 8 item types, records, request ids, cache version 2, English and Slovak texts, the timed refresh, the buzz and screen options, "Go to the watch face after", and `app.json`. | built |
 | 4 | The new watch screens: home chips, cover screen, level screen, select list, PIN pad, history screen, app rows, "Not set up", the demo line. | built |
 | 5 | The card: tiles and title from HA, Retry, the build check, the demo line. | built |
 | 6 | All of steps 2 to 5 in the simulator, against the test HA. | planned |
 | 7 | The integration on a real HA, a menu in the integration, the token of the user "Watch" in the Zepp app, then the app on the watch. | built |
+| 8 | The other 9 watches: their `deviceSource` values and API_LEVEL 3.0 in `app.json`, their model names on the Watches tab, and all screens and the card in the simulator on the T-Rex Ultra 2 (4 keys), the Balance 2 (2 keys) and the Balance 3 (5 keys). | planned |
 
 ## Not in scope
 
 - Watch sensor data to HA (heart rate, steps). Other apps do this.
 - The full entity list, media control, cameras, energy, notifications.
 - An editor for the menu on the watch or on the phone. The HA page is the only editor.
-- A second card, a card tile that sends a call with one tap, a hold action on a row, voice input, other watch models.
+- A second card, a card tile that sends a call with one tap, a hold action on a row, voice input, watches with a square screen or a round screen that is not 480 x 480.
 
 ## Open questions
 
