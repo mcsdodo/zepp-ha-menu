@@ -15,7 +15,7 @@ If `CLAUDE.local.md` exists, read it first: it has the maintainer's own facts (t
 
 Run all commands from the repository root.
 
-1. Check the setup:
+1. Check the setup with [dev/check_setup.py](../../../dev/check_setup.py):
    ```sh
    python3 -I dev/check_setup.py --task watch
    ```
@@ -58,7 +58,7 @@ The bridge shows the watch log (the `console.log` lines of the app and its error
 3. For a screenshot of a short screen (for example a confirm), run `touch "${HA_MENU_DEV:-$HOME/.cache/zepp-ha-menu}/shot-now"` while the session is open. A `--screenshot` run comes too late: it connects first.
 4. Read `$HA_MENU_DEV/watchlog-<time>.txt`: the terminal, then the relay messages.
 
-The session ends with the bridge command `exit`, never with a kill. After a kill, the phone app can leave the room until Bridge is turned off and on. Do not stop the script with `kill -9`. A plain `kill` (SIGTERM) or Ctrl-C ends it with `exit`.
+The session ends with the bridge command `exit`, never with a kill. After a kill, the phone app can leave the room until Bridge is turned off and on. Do not stop the script with `kill -9`. A plain `kill` (SIGTERM), a closed terminal (SIGHUP) or Ctrl-C ends it with `exit`.
 
 ## What the output means
 

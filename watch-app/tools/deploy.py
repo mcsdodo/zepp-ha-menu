@@ -206,7 +206,9 @@ def main():
             say('FAIL', '--as %r is not a screen id in %s. The ids: %s' % (a.as_id, SCREENS, ', '.join(ids)))
             sys.exit(1)
     os.makedirs(LOGS, exist_ok=True)
+    # A kill or a closed terminal also ends the session with `exit`.
     signal.signal(signal.SIGTERM, stop_on_term)
+    signal.signal(signal.SIGHUP, stop_on_term)
     stamp = time.strftime('%Y%m%d-%H%M%S')
 
     ok = bridge.check_login(APP) is not None

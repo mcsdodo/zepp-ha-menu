@@ -9,12 +9,12 @@ Read [README.md](./README.md) first.
 
 [DESIGN.md](./DESIGN.md) is the binding design of release 1: the scope, the contracts between the integration, the panel and the watch app, and the tests. Code follows DESIGN.md. A change of a contract (an endpoint, a field, a code) goes into DESIGN.md first. If DESIGN.md and a design board disagree, DESIGN.md wins (its section 16).
 
-- Set up: [dev/README.md](./dev/README.md), "Set up for development". Check it with `python3 -I dev/check_setup.py [--task tests|test-ha|spec|watch]`: it prints the fix of each gap. Run it first in a new clone or a new session.
+- Set up: [dev/README.md](./dev/README.md), "Set up for development". Check it with [dev/check_setup.py](./dev/check_setup.py): `python3 -I dev/check_setup.py [--task tests|test-ha|spec|watch]`: it prints the fix of each gap. Run it first in a new clone or a new session.
 - Code: `custom_components/ha_menu/`. The panel is plain JS ES modules in `custom_components/ha_menu/frontend/`, with no build step.
 - State folder: `$HA_MENU_DEV`, default `~/.cache/zepp-ha-menu`. It holds the venv, the test HA config and data, the tokens, the logs and the screenshots. Never put them in the repository.
 - Tests, from the repository root: `"$HA_MENU_DEV/venv/bin/python" -m pytest tests` (Python 3.14, `pytest-homeassistant` 2026.11.2), `node --test tests_js/*.test.mjs`, and `npm test` in `watch-app/app`. [dev/README.md](./dev/README.md) has all the commands.
 - Test HA: `dev/hass.sh start|stop|status`, on `127.0.0.1:$HA_MENU_PORT` (default 8123), admin token in `$HA_MENU_DEV/test-token`. [dev/setup.sh](./dev/setup.sh) builds it from zero, with an owner and the `ha_menu` entry. Its config has no `http:` block: HA 2026.11 reverts an HTTP config change that nobody confirms within 5 min. `hass.sh` puts the port into `.storage/http`. A second test HA needs its own `HA_MENU_DEV` and `HA_MENU_PORT`.
-- Install on a watch: the skill [deploying-ha-app](./.claude/skills/deploying-ha-app/SKILL.md) (`watch-app/tools/deploy.py`).
+- Install on a watch: the skill [deploying-ha-app](./.claude/skills/deploying-ha-app/SKILL.md) ([watch-app/tools/deploy.py](./watch-app/tools/deploy.py)).
 
 # Design artefact
 

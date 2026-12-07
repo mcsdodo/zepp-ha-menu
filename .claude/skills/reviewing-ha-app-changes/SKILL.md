@@ -19,7 +19,7 @@ The tag `ha-app-approved` marks the last spec that the maintainer approved. The 
 
 ## Setup check
 
-Run `python3 -I dev/check_setup.py --task tests` first. If it prints a `[missing]` line, stop and give the maintainer the line and its fix. The `[optional]` lines of the artefacts tell if the page is published or stays local.
+Run [dev/check_setup.py](../../../dev/check_setup.py) first: `python3 -I dev/check_setup.py --task spec`, and `--task tests` before the code. If it prints a `[missing]` line, stop and give the maintainer the line and its fix. The `[optional]` lines of the artefacts tell if the page is published or stays local.
 
 ## The spec page
 
