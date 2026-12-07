@@ -1,4 +1,4 @@
-// End-to-end harness of HA Menu on the LOCAL test HA (127.0.0.1:8123 only).
+// End-to-end harness of HA Menu on the LOCAL test HA only (127.0.0.1:$HA_MENU_PORT, default 8123).
 // The real Side Service handler (watch-app/app/shared/side-handler.js) runs
 // under node against the running ha_menu integration with a watch token.
 // Run: node dev/e2e/run.mjs (or all.sh). Output goes to $HA_MENU_DEV/e2e-out.

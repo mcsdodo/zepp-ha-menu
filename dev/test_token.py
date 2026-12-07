@@ -1,4 +1,4 @@
-"""Get a long-lived access token from the LOCAL test HA (127.0.0.1:8123).
+"""Get a long-lived access token from the LOCAL test HA (127.0.0.1:$HA_MENU_PORT, default 8123).
 
 Logs in with the test user through the normal login flow, then asks the
 websocket API for a long-lived token (a new name each time: HA refuses a
@@ -13,7 +13,7 @@ import time
 
 import aiohttp
 
-BASE = "http://127.0.0.1:8123"
+BASE = "http://127.0.0.1:%s" % (os.environ.get("HA_MENU_PORT") or "8123")
 CLIENT = BASE + "/"
 OUT = os.path.join(os.environ.get("HA_MENU_DEV") or os.path.expanduser("~/.cache/zepp-ha-menu"), "test-token")
 

@@ -1,9 +1,9 @@
-// Helpers of the e2e harness. LOCAL test HA only (127.0.0.1:8123).
+// Helpers of the e2e harness. LOCAL test HA only (127.0.0.1:$HA_MENU_PORT, default 8123).
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-export const U = 'http://127.0.0.1:8123'
+export const U = 'http://127.0.0.1:' + (process.env.HA_MENU_PORT || '8123')
 // The state folder of the harness (dev/README.md).
 export const DEV = process.env.HA_MENU_DEV || join(homedir(), '.cache', 'zepp-ha-menu')
 export const ADMIN = readFileSync(join(DEV, 'test-token'), 'utf8').trim()

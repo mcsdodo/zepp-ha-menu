@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const DEV = process.env.HA_MENU_DEV || join(homedir(), '.cache', 'zepp-ha-menu')
-const U = 'http://127.0.0.1:8123'
+const U = 'http://127.0.0.1:' + (process.env.HA_MENU_PORT || '8123')
 const TOK = readFileSync(join(DEV, 'e2e-out', 'watch-token'), 'utf8').trim()
 const seq = []
 let last = null

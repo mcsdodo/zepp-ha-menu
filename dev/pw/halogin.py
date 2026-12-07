@@ -1,7 +1,7 @@
-"""Log in to the LOCAL test HA (127.0.0.1:8123) in a Playwright page. Not committed."""
-import json, time, urllib.request, urllib.parse
+"""Log in to the LOCAL test HA (127.0.0.1:$HA_MENU_PORT, default 8123) in a Playwright page."""
+import json, os, time, urllib.request, urllib.parse
 
-BASE = "http://127.0.0.1:8123"
+BASE = "http://127.0.0.1:%s" % (os.environ.get("HA_MENU_PORT") or "8123")
 CLIENT = BASE + "/"
 
 

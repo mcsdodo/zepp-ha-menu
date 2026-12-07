@@ -4,7 +4,7 @@ Run: "$HA_MENU_DEV/venv/bin/python" dev/e2e/panel.py (or all.sh)
 Screenshots: $HA_MENU_DEV/shots/e2e/. Not committed."""
 import json, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pw"))
-from halogin import login
+from halogin import BASE, login
 from playwright.sync_api import sync_playwright
 
 DEV = os.environ.get("HA_MENU_DEV") or os.path.expanduser("~/.cache/zepp-ha-menu")
@@ -79,7 +79,7 @@ with sync_playwright() as p:
     ev = lambda js, arg=None: pg.evaluate(js, arg) if arg is not None else pg.evaluate(js)
 
     try:
-        pg.goto("http://127.0.0.1:8123/ha-menu")
+        pg.goto(BASE + "/ha-menu")
         pg.wait_for_selector(f"{P} .irow", timeout=60000)
         sleep(3)
         ev(FIND)
@@ -485,7 +485,7 @@ with sync_playwright() as p:
         pg.screenshot(path=f"{OUT}/12-token.png")
         pg.locator(f'{P} .dlg-actions >> text="Close"').last.click()
         sleep(1)
-        info = pg.request.get("http://127.0.0.1:8123/api/ha_menu/info", headers={"Authorization": "Bearer " + tok}).json() if tok else {}
+        info = pg.request.get(BASE + "/api/ha_menu/info", headers={"Authorization": "Bearer " + tok}).json() if tok else {}
         check("settings", "new token: /info allowed, user Watch", info.get("allowed") is True and info.get("user") == "Watch", info)
 
         # Add from an area (a real area, with the device of light.bed_light)
