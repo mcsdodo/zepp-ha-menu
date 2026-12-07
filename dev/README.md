@@ -43,12 +43,18 @@ The install steps are in the skill [deploying-ha-app](../.claude/skills/deployin
 | Backend tests | `"$HA_MENU_DEV/venv/bin/python" -m pytest -q tests` | The venv of `dev/setup.sh`: Python 3.14.2 or later, `homeassistant` and `pytest-homeassistant` of `HA_VERSION` | `--task tests` |
 | Panel tests | `node --test tests_js/*.test.mjs` | Node.js 24 | `--task tests` |
 | Watch app tests | `npm test` in `watch-app/app` | `npm ci` in `watch-app/app` | `--task tests` |
-| Watch app build | `npx zeus build` in `watch-app/app` | `npm ci` in `watch-app/app`, network access (it gets the device list) | `--task tests` |
+| Watch app build | `npx zeus build` in `watch-app/app` | `npm ci` in `watch-app/app`, network access (it gets the device list). No `zeus login` | `--task tests` |
 | Test HA, end to end | `dev/hass.sh start`, `dev/e2e/all.sh` | `dev/setup.sh` done; Chrome for the panel part | `--task test-ha` |
-| Pictures of the manual | `dev/docs/panel_shots.py` | The test HA, Chrome | `--task test-ha` |
+| Pictures of the manual | `"$HA_MENU_DEV/venv/bin/python" dev/docs/panel_shots.py` | The test HA, Chrome | `--task test-ha` |
 | Spec page | `python3 -I watch-app/tools/spec_page.py` | The Python modules `markdown` and `fontTools` | `--task spec` |
 | Install on a watch | `python3 -I watch-app/tools/deploy.py` | `npm ci` in `watch-app/app`, `zeus login`, Bridge on in the Zepp App | `--task watch --bridge` |
 | Publish the review pages | The skill [reviewing-ha-app-changes](../.claude/skills/reviewing-ha-app-changes/SKILL.md), [CLAUDE.md](../CLAUDE.md), "Design artefact" | Optional: `HA_MENU_SPEC_ARTIFACT`, `HA_MENU_DESIGN_ARTIFACT`. Without them the pages stay local | all tasks |
+
+Only the install on a watch needs a `zeus login`. The tests, the build, the test HA and the spec page work without it. `npx zeus build` prints a long license notice first.
+
+The Python scripts that use Playwright need the venv of `dev/setup.sh`, not the system Python: [e2e/panel.py](./e2e/panel.py), [pw/](./pw/), [panel-checks/](./panel-checks/) and [docs/panel_shots.py](./docs/panel_shots.py). Run them with `"$HA_MENU_DEV/venv/bin/python"`. `dev/e2e/all.sh` does this.
+
+Run times on a fresh machine (an empty uv cache): `dev/setup.sh` about 1.5 min, `dev/e2e/all.sh` about 4.5 min.
 
 [check_setup.py](./check_setup.py) prints `[ok]`, `[missing] ... fix: ...`, `[optional]` and `[note]` lines. Its exit code is 0 when the task has no `[missing]` line. It changes nothing and never prints a token or a login. Without `--bridge` it makes no network request.
 
@@ -71,10 +77,10 @@ For Claude Code, put them in `.claude/settings.local.json` (gitignored), key `en
 1. It installs uv and Python 3.14. HA 2026.11 needs Python 3.14.2 or later.
 2. It makes the venv with `pytest-homeassistant==$HA_VERSION`, which pins `homeassistant` to the same version. It also installs the frontend, numpy (for the demo camera) and Playwright.
 3. It writes the test HA config from [hass-config/configuration.yaml](./hass-config/configuration.yaml), with the demo devices, a script and helpers. It links `ha_menu` from this repository, and marks the onboarding done except its user step.
-4. It starts the test HA on `127.0.0.1:$HA_MENU_PORT`. The user step of the onboarding makes the user `admin` / `admin-test-pass`, and HA makes it the owner ("Make a watch token" needs an owner). It gets an admin token into `$HA_MENU_DEV/test-token`, and adds the `ha_menu` entry: the config flow and its empty form. It stops with an error when a step fails.
+4. It starts the test HA on `127.0.0.1:$HA_MENU_PORT`. The user step of the onboarding makes the user `admin` / `admin-test-pass` (display name `Admin`), and HA makes it the owner ("Make a watch token" needs an owner). It gets an admin token into `$HA_MENU_DEV/test-token`, and adds the `ha_menu` entry: the config flow and its empty form. It stops with an error when a step fails.
 5. It runs `npm ci` in `watch-app/app` when `node_modules` does not match `package.json`.
 
-A state folder of an older `setup.sh` has a user `admin` that is not the owner: `setup.sh` makes it the owner in `.storage/auth`, with one restart.
+The e2e checks read the display name of this user from the test HA, so an older state folder with the name `admin` also passes. A state folder of an older `setup.sh` has a user `admin` that is not the owner: `setup.sh` makes it the owner in `.storage/auth`, with one restart.
 
 Keep `HA_VERSION` the same as the HA version that you test against. The version of an HA is in `/config/.HA_VERSION` on the HA host.
 
@@ -94,7 +100,7 @@ Keep `HA_VERSION` the same as the HA version that you test against. The version 
 | [e2e/panel.py](./e2e/panel.py) | The panel part: Playwright with `/usr/bin/google-chrome`, each tab, each item type, save, conflict, the import of a changed export file, "Import from a URL" (with `page.route`: the diff, HTTP 404, the refusal of another file), the import note for the removed field `emoji_marks`, the save warning `emoji` in the banner, token, no console errors. |
 | [e2e/menu_e2e.json](./e2e/menu_e2e.json) | A menu with every item type, on the demo entities. |
 | [pw/](./pw/) | Playwright helpers (`halogin.py` logs in) and `mock_all.py`, the panel run on the mock page. |
-| [mock/](./mock/) | The panel with a mocked `hass`, no HA needed: run `mock/serve.sh`, then `pw/mock_all.py`. `mock/frontend` is a link to the panel files. |
+| [mock/](./mock/) | The panel with a mocked `hass`, no HA needed: from the repository root, run `dev/mock/serve.sh`, then `"$HA_MENU_DEV/venv/bin/python" dev/pw/mock_all.py`. `mock/frontend` is a link to the panel files. |
 | [docs/panel_shots.py](./docs/panel_shots.py) | The screenshots of the panel for the user manual, on the test HA with the sample menu [docs/menu_docs.json](./docs/menu_docs.json). It stops when the HA on `127.0.0.1:$HA_MENU_PORT` does not use `$HA_MENU_DEV/hass-config`. Output: `$HA_MENU_DEV/shots/docs/`; `--write` copies them to [../docs/images/](../docs/images/). Look at each picture before a commit. |
 | [panel-checks/](./panel-checks/) | Extra panel checks on the test HA: contrast, drag order, keyboard, gaps, narrow width. |
 
