@@ -1,6 +1,6 @@
 # HA Menu user manual
 
-HA Menu puts a Home Assistant menu on the Amazfit T-Rex 3 Pro (48mm) watch. You make and edit the menu in Home Assistant. The watch shows it and runs its actions.
+HA Menu puts a Home Assistant menu on an Amazfit watch with a round 480 x 480 screen. It is tested on the T-Rex 3 Pro (48mm). You make and edit the menu in Home Assistant. The watch shows it and runs its actions.
 
 1. [What HA Menu is](./01-what-it-is.md)
 2. [Requirements](./02-requirements.md)

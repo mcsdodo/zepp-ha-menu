@@ -1,6 +1,6 @@
 # HA Menu
 
-A Home Assistant menu on your Amazfit T-Rex 3 Pro (48mm) watch. You make and edit the menu in Home Assistant. The watch shows it and runs its actions.
+A Home Assistant menu on your Amazfit watch with a round 480 x 480 screen, tested on the T-Rex 3 Pro (48mm). You make and edit the menu in Home Assistant. The watch shows it and runs its actions.
 
 <!-- ha-marketplace:exclude-start -->
 [![Latest release](https://img.shields.io/github/release/mcsdodo/zepp-ha-menu.svg)](https://github.com/mcsdodo/zepp-ha-menu/releases)
@@ -30,7 +30,7 @@ The watch pictures show the demo mode, with the sample home. More pictures and e
 HA Menu has two parts:
 
 - **The integration** `ha_menu`: a Home Assistant custom integration. It keeps the menu inside HA and adds the page "HA Menu" to the HA sidebar to edit it. It renders the states and runs the actions.
-- **The watch app**: a Zepp OS app for the T-Rex 3 Pro (48mm), with a shortcut card. Its phone part (the Side Service in the Zepp App) talks to HA.
+- **The watch app**: a Zepp OS app for 13 Amazfit watches with a round 480 x 480 screen, with a shortcut card. Its phone part (the Side Service in the Zepp App) talks to HA.
 
 ## What it does
 
@@ -54,7 +54,7 @@ HA Menu has two parts:
 ## Requirements
 
 - Home Assistant 2026.11.0 or newer.
-- An Amazfit T-Rex 3 Pro (48mm), paired with the Zepp App on the phone.
+- An Amazfit T-Rex 3 Pro (48mm), paired with the Zepp App on the phone. The app also installs on 12 other watches with the same screen, not tested yet: T-Rex 3, T-Rex Ultra 2, Cheetah Pro, Cheetah Pro Kelvin Kiptum, Cheetah 2 Ultra, Balance, Balance 2, Balance 2 XT, Balance 3, Balance 3 Ti, Balance Ultra and Active Max. If you own one, please report if it works.
 - The phone must reach the HA address.
 
 More: [Requirements](https://github.com/mcsdodo/zepp-ha-menu/blob/main/docs/02-requirements.md).

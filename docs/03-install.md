@@ -78,6 +78,8 @@ The watch app is not in the Zepp store. Install it as a developer with the Zeus 
    npx zeus preview -t "Amazfit T-Rex 3 Pro (48mm)"
    ```
 
+   For another watch, use its name in the Zeus CLI, for example `"Amazfit Balance 2"` or `"Amazfit T-Rex Ultra 2"`. Without `-t`, the CLI asks for the watch.
+
 5. In the Zepp App: Profile, your watch, Developer Mode, scan. Scan the QR code. A phone camera app does not work. A QR code is valid for 7 days.
 
 The Zepp App then installs HA Menu on the watch. `zeus build` and `zeus preview` need network access.

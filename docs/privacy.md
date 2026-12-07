@@ -1,6 +1,6 @@
 # HA Menu: privacy statement
 
-This statement is for the HA Menu watch app for the Amazfit T-Rex 3 Pro (48mm), its Side Service and its Settings App in the Zepp App.
+This statement is for the HA Menu watch app for Amazfit watches, its Side Service and its Settings App in the Zepp App.
 
 ## What the app collects
 

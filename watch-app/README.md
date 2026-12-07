@@ -1,4 +1,4 @@
-# HA Menu -- Home Assistant menu for the Amazfit T-Rex 3 Pro (48mm)
+# HA Menu -- Home Assistant menu for Amazfit watches with a round 480 x 480 screen
 
 A Zepp OS mini app (`appType: app`). It shows a Home Assistant menu and sends its actions. The menu is in HA: the custom integration HA Menu ([../](../)) keeps it, renders its states and runs its actions. The user edits it on the HA page "HA Menu". The contracts between the app and the integration are in [../DESIGN.md](../DESIGN.md).
 

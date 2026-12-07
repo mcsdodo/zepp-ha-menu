@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "HA Menu: a Home Assistant menu for the Amazfit T-Rex 3 Pro (48mm)",
+  "description": "HA Menu: a Home Assistant menu for Amazfit watches with a round 480 x 480 screen",
   "scripts": {
     "build": "zeus build",
     "test": "node --test ../tests/*.test.mjs"

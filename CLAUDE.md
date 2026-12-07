@@ -3,7 +3,7 @@
 HA Menu has two parts in this repository:
 
 - The Home Assistant custom integration `ha_menu`, to install through HACS: [custom_components/ha_menu/](./custom_components/ha_menu/). It keeps the watch menu inside HA, gives HA a page (the panel) to edit it, renders the templates and runs the actions.
-- The Zepp OS watch app for the Amazfit T-Rex 3 Pro (48mm): [watch-app/](./watch-app/). Read [watch-app/CLAUDE.md](./watch-app/CLAUDE.md) before you work on it.
+- The Zepp OS watch app for 13 Amazfit watches with a round 480 x 480 screen (reference watch: the T-Rex 3 Pro (48mm)): [watch-app/](./watch-app/). Read [watch-app/CLAUDE.md](./watch-app/CLAUDE.md) before you work on it.
 
 Read [README.md](./README.md) first.
 

@@ -1,6 +1,6 @@
 # HA Menu watch app
 
-A Zepp OS mini app for the Amazfit T-Rex 3 Pro (48mm): a Home Assistant menu. The menu is in HA: the custom integration HA Menu ([../](../)) keeps it, renders its states and runs its actions. Read [README.md](./README.md) first. The status of each feature is in the spec, so on the spec page.
+A Zepp OS mini app for 13 Amazfit watches with a round 480 x 480 screen, with the T-Rex 3 Pro (48mm) as the reference watch: a Home Assistant menu. The menu is in HA: the custom integration HA Menu ([../](../)) keeps it, renders its states and runs its actions. Read [README.md](./README.md) first. The status of each feature is in the spec, so on the spec page.
 
 # Specification page
 

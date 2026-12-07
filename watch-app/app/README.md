@@ -1,6 +1,6 @@
 # HA Menu -- Zeus project
 
-The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3 Pro (48mm). This file tells how the code is built. What the app does, and the status of each feature, is in the specification: [../spec/SPEC.md](../spec/SPEC.md).
+The code of HA Menu, a Zepp OS mini app (`appType: app`) for 13 Amazfit watches with a round 480 x 480 screen (DESIGN.md 8.11). The reference watch is the T-Rex 3 Pro (48mm). This file tells how the code is built. What the app does, and the status of each feature, is in the specification: [../spec/SPEC.md](../spec/SPEC.md).
 
 ## Layout
 

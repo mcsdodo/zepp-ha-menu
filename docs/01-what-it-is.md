@@ -9,7 +9,7 @@ HA Menu is a Home Assistant (HA) menu on your watch. One menu is kept in HA. You
 HA Menu has 3 parts:
 
 - **The integration** `ha_menu`, a custom integration in Home Assistant. It keeps the menu, renders the state of each item, checks each call and runs the action. It adds the page "HA Menu" to the HA sidebar. Only HA administrators see this page.
-- **The watch app** "HA Menu" for the Amazfit T-Rex 3 Pro (48mm). It shows the menu, the item screens and a shortcut card. It keeps the last menu and states, so the home screen shows at once. It never talks to HA directly.
+- **The watch app** "HA Menu" for 13 Amazfit watches with a round 480 x 480 screen ([Requirements](./02-requirements.md)). It shows the menu, the item screens and a shortcut card. It keeps the last menu and states, so the home screen shows at once. It never talks to HA directly.
 - **The phone part**, in the Zepp App. The Side Service does all HTTP calls to HA. The Settings App holds the HA address, a second address, the token and the options. The token stays on the phone.
 
 The watch talks to the phone over Bluetooth. The phone talks to HA over HTTP or HTTPS, with the token of an HA user.
