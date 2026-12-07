@@ -491,10 +491,16 @@ with sync_playwright() as p:
         check("settings", "new token: /info allowed, user Watch", info.get("allowed") is True and info.get("user") == "Watch", info)
 
         # Add from an area (a real area, with the device of light.bed_light)
+        # A run that stopped in this part left the area: delete it, else the create fails in each later run.
+        for a in ev("window.__p.hass.callWS({type: 'config/area_registry/list'})"):
+            if a.get("name") == "E2E panel room":
+                ev("(a) => window.__p.hass.callWS({type: 'config/area_registry/delete', area_id: a})", a["area_id"])
         ar = ev("window.__p.hass.callWS({type: 'config/area_registry/create', name: 'E2E panel room', icon: 'mdi:sofa'})")
-        ent = ev("window.__p.hass.callWS({type: 'config/entity_registry/get', entity_id: 'light.bed_light'})")
-        ev("([d, a]) => window.__p.hass.callWS({type: 'config/device_registry/update', device_id: d, area_id: a})", [ent["device_id"], ar["area_id"]])
+        ent = None
         try:
+            # light.bed_light is a demo entity: without the demo integration this call fails.
+            ent = ev("window.__p.hass.callWS({type: 'config/entity_registry/get', entity_id: 'light.bed_light'})")
+            ev("([d, a]) => window.__p.hass.callWS({type: 'config/device_registry/update', device_id: d, area_id: a})", [ent["device_id"], ar["area_id"]])
             pg.click(f"{P} .tab >> text=Menu")
             sleep(1)
             pg.locator(f"{P} >> text=Add from an area").first.click()
@@ -513,8 +519,11 @@ with sync_playwright() as p:
             sleep(1)
             check("area", "Discard: draft clean", not ev("window.__p.store.dirty"))
         finally:
-            ev("([d]) => window.__p.hass.callWS({type: 'config/device_registry/update', device_id: d, area_id: null})", [ent["device_id"]])
-            ev("(a) => window.__p.hass.callWS({type: 'config/area_registry/delete', area_id: a})", ar["area_id"])
+            try:
+                if ent:
+                    ev("([d]) => window.__p.hass.callWS({type: 'config/device_registry/update', device_id: d, area_id: null})", [ent["device_id"]])
+            finally:
+                ev("(a) => window.__p.hass.callWS({type: 'config/area_registry/delete', area_id: a})", ar["area_id"])
 
         # import the export file and Save, then open each top-level item
         pg.click(f"{P} .tab >> text=Menu")
