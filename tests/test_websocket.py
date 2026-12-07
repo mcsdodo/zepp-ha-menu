@@ -18,7 +18,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.template import Template
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ha_menu.const import EVENT_ACTION, LIMITS
+from custom_components.ha_menu.const import EVENT_ACTION, INTEGRATION_VERSION, LIMITS
 from custom_components.ha_menu.domains import TOGGLE_DOMAINS
 from custom_components.ha_menu.runtime import HaMenuRuntime
 from custom_components.ha_menu.schema import walk
@@ -95,7 +95,7 @@ async def test_info(ws: Any, runtime: HaMenuRuntime, entry: MockConfigEntry) -> 
         "integration", "api", "api_min", "rev", "saved_at", "entry_id", "toggle_domains", "level_domains",
         "select_domains", "cover_domains", "system_apps", "limits",
     }
-    assert info["integration"] == "1.0.0" and info["api"] == 1 and info["api_min"] == 1
+    assert info["integration"] == INTEGRATION_VERSION and info["api"] == 1 and info["api_min"] == 1
     assert info["rev"] == runtime.menu_store.rev and info["entry_id"] == entry.entry_id
     assert isinstance(info["saved_at"], int)
     assert info["toggle_domains"]["lock"] == {"on_states": ["locked"], "turn_on": "lock.lock", "turn_off": "lock.unlock"}
@@ -241,7 +241,7 @@ async def test_import_and_export(ws: Any, runtime: HaMenuRuntime, example_menu: 
     exported = await result(ws, "ha_menu/export")
     assert exported == {
         "file_name": "ha-menu.json",
-        "data": {"format": "ha_menu", "version": 1, "integration": "1.0.0", "menu": example_menu},
+        "data": {"format": "ha_menu", "version": 1, "integration": INTEGRATION_VERSION, "menu": example_menu},
     }
     res = await result(ws, "ha_menu/import", data=exported["data"])
     assert set(res) == {"menu", "format", "notes", "diff", "warnings"}

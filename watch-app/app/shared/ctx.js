@@ -5,8 +5,8 @@
 // The version of the app. tests/app-json.test.mjs checks that app.json has
 // the same values. The cache keeps APP_BUILD, and the card compares it with
 // its own (card-model.js, "Restart the watch").
-export const APP_VERSION = '1.0.0'
-export const APP_BUILD = 2
+export const APP_VERSION = '1.0.1'
+export const APP_BUILD = 3
 
 // The watch key: FNV-1a 32 bit of the uuid of the watch, 8 hex characters.
 // It separates 2 watches of one user. It is not the uuid.

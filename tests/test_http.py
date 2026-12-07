@@ -7,6 +7,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.ha_menu.const import INTEGRATION_VERSION
 from custom_components.ha_menu.runtime import HaMenuRuntime
 
 from .conftest import load_fixture
@@ -45,7 +46,7 @@ async def test_info_shape(phone: Any, runtime: HaMenuRuntime) -> None:
     assert resp.status == 200
     body = await resp.json()
     assert body == {
-        "integration": "1.0.0", "api": 1, "api_min": 1, "rev": runtime.menu_store.rev, "allowed": True, "user": "Watch",
+        "integration": INTEGRATION_VERSION, "api": 1, "api_min": 1, "rev": runtime.menu_store.rev, "allowed": True, "user": "Watch",
     }
 
 

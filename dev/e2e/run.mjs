@@ -13,7 +13,7 @@ mkdirSync(OUT_DIR, { recursive: true })
 
 const R = fileURLToPath(new URL('../../watch-app', import.meta.url))
 const { createRequestHandler } = await import(R + '/app/shared/side-handler.js')
-const { makeCtx, makeRequestId } = await import(R + '/app/shared/ctx.js')
+const { makeCtx, makeRequestId, APP_VERSION } = await import(R + '/app/shared/ctx.js')
 const { makeZeppFetch } = await import(R + '/tests/zepp_fetch.mjs')
 const { glyphOf } = await import(R + '/app/shared/icons.js')
 
@@ -143,7 +143,7 @@ check('menu', 'MENU 200 under 1 s', menuRaw.status === 200 && menuRaw.ms < 1000,
 check('menu', 'MENU top level 4.5 (+phone)', sameKeys(menu, ['api', 'api_min', 'integration', 'rev', 'title', 'opts', 'chips', 'card', 'items', 'phone']) && menu.title === 'E2E home' && menu.opts.hold_ms === 10000, Object.keys(menu))
 check('menu', 'phone block 8.1', JSON.stringify(menu.phone) === JSON.stringify({ demo: false, haptics: false, screen_on: false, reset: '' }), menu.phone)
 check('menu', 'raw MENU has no glyph/phone; handler adds them', !('phone' in menuRaw.body) && !('glyph' in menuRaw.body.items[0]) && typeof menu.items[0].glyph === 'number', menu.items[0])
-check('menu', 'headers sent: Api, App, Device, Watch', menuRaw.headers['X-HA-Menu-Api'] === '1' && menuRaw.headers['X-HA-Menu-App'] === '1.0.0' && menuRaw.headers['X-HA-Menu-Device'] === '10551552' && menuRaw.headers['X-HA-Menu-Watch'] === ctx.wid, menuRaw.headers)
+check('menu', 'headers sent: Api, App, Device, Watch', menuRaw.headers['X-HA-Menu-Api'] === '1' && menuRaw.headers['X-HA-Menu-App'] === APP_VERSION && menuRaw.headers['X-HA-Menu-Device'] === '10551552' && menuRaw.headers['X-HA-Menu-Watch'] === ctx.wid, menuRaw.headers)
 const byId = {}
 const walk = (list) => { for (const it of list) { byId[it.id] = it; if (it.items) walk(it.items) } }
 walk(menu.items)
@@ -546,7 +546,7 @@ check('errors', 'no events from refused calls', events.length === evCount, event
 const wl = (await a.call('ha_menu/watches/list')).watches
 const mine = wl.find((w) => w.key === tok2.user_id + ':' + ctx.wid)
 check('watches', 'harness watch record (key user:wid)', !!mine, wl.map((w) => w.key))
-if (mine) check('watches', 'record: app 1.0.0, api 1, user name, rev_current', mine.app === '1.0.0' && mine.api === 1 && mine.user_name === wu.name && mine.rev_current === true, mine)
+if (mine) check('watches', 'record: app version, api 1, user name, rev_current', mine.app === APP_VERSION && mine.api === 1 && mine.user_name === wu.name && mine.rev_current === true, mine)
 const diag = await a.call('ha_menu/diagnostics')
 check('diag', 'diagnostics: no token, no entity id, no PIN', !JSON.stringify(diag).includes(WATCH) && !JSON.stringify(diag).includes('lock.front_door') && !JSON.stringify(diag).includes(PIN + '"'), null)
 

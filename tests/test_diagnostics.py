@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
+from custom_components.ha_menu.const import INTEGRATION_VERSION
 from custom_components.ha_menu.runtime import HaMenuRuntime
 from custom_components.ha_menu.schema import template_fields, walk
 
@@ -39,7 +40,7 @@ async def test_content_and_redaction(
     msg = await ws.receive_json()
     assert msg["result"] == data  # the same JSON
 
-    assert data["versions"]["integration"] == "1.0.0" and data["versions"]["api"] == 1
+    assert data["versions"]["integration"] == INTEGRATION_VERSION and data["versions"]["api"] == 1
     assert data["versions"]["home_assistant"]
     assert data["options"] == {
         "hold_s": 10, "toggle_wait_s": 2, "template_limit_s": 1, "allowed_users": 1, "allowed_admin": False,

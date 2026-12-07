@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.ha_menu import http_api
-from custom_components.ha_menu.const import DATA_ENTRY, DATA_REGISTERED, DOMAIN
+from custom_components.ha_menu.const import DATA_ENTRY, DATA_REGISTERED, DOMAIN, INTEGRATION_VERSION
 from custom_components.ha_menu.runtime import get_runtime
 
 from .conftest import save_menu
@@ -111,7 +111,6 @@ async def test_manifest_version_is_the_integration_version() -> None:
     import json
     from pathlib import Path
 
-    from custom_components.ha_menu.const import INTEGRATION_VERSION
 
     manifest = json.loads((Path(__file__).parent.parent / "custom_components/ha_menu/manifest.json").read_text())
     assert manifest["version"] == INTEGRATION_VERSION
@@ -150,7 +149,7 @@ async def test_panel_registered_and_removed(hass: HomeAssistant, entry: MockConf
     assert registered.config_panel_domain == DOMAIN
     custom = registered.config["_panel_custom"]
     assert custom["name"] == "ha-menu-panel"
-    assert custom["module_url"] == f"/ha_menu_static/1.0.0-{panel.FRONTEND_HASH}/ha-menu-panel.js" == panel.MODULE_URL
+    assert custom["module_url"] == f"/ha_menu_static/{INTEGRATION_VERSION}-{panel.FRONTEND_HASH}/ha-menu-panel.js" == panel.MODULE_URL
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert "ha-menu" not in hass.data[DATA_PANELS]
@@ -335,7 +334,7 @@ def test_frontend_hash_changes_with_the_files(tmp_path: Any) -> None:
     from custom_components.ha_menu import panel
 
     assert re.fullmatch(r"[0-9a-f]{8}", panel.FRONTEND_HASH)
-    assert panel.STATIC_URL == f"/ha_menu_static/1.0.0-{panel.FRONTEND_HASH}"
+    assert panel.STATIC_URL == f"/ha_menu_static/{INTEGRATION_VERSION}-{panel.FRONTEND_HASH}"
     (tmp_path / "tabs").mkdir()
     (tmp_path / "a.js").write_text("a")
     (tmp_path / "tabs" / "b.js").write_text("b")

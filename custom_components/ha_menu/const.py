@@ -9,7 +9,7 @@ DOMAIN: Final = "ha_menu"
 NAME: Final = "HA Menu"
 
 # Versions (DESIGN.md 14.1). The integration version is the manifest version.
-INTEGRATION_VERSION: Final = "1.0.0"
+INTEGRATION_VERSION: Final = "1.0.1"
 API: Final = 1
 API_MIN: Final = 1
 
