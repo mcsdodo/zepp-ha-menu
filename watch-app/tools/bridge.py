@@ -76,23 +76,26 @@ class Bridge:
                    NODE_OPTIONS=(os.environ.get('NODE_OPTIONS', '') + ' --require ' + HOOK).strip())
         self.buf = b''
         self.ended = self.closed = False
+        self.eof = False  # True when the terminal of zeus bridge closed: the session has ended
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(app)
             os.execve(zeus, [zeus, 'bridge'], env)
 
     def read_until(self, pattern, timeout):
-        """Read the terminal until pattern (bytes regex, on text without ANSI codes) or timeout."""
+        """Read the terminal until pattern (bytes regex, on text without ANSI codes) or timeout.
+        None at once when the session has ended (self.eof): the callers must not wait in a loop then."""
         end = time.time() + timeout
-        while time.time() < end:
+        while time.time() < end and not self.eof:
             r, _, _ = select.select([self.fd], [], [], 0.5)
             if not r:
                 continue
             try:
                 d = os.read(self.fd, 65536)
             except OSError:
-                return None
+                d = b''
             if not d:
+                self.eof = True
                 return None
             self.buf += d
             self.out.write(d)
@@ -155,6 +158,8 @@ class Bridge:
                 self.ended = True
                 break
             self.read_until(NEVER, 0.5)
+            if self.eof:
+                time.sleep(0.2)
         if self.ended:
             os.close(self.fd)
         else:
@@ -263,6 +268,8 @@ def install(b, device, timeout=300):
             c = str(p.get('content', '')) if isinstance(p, dict) else ''
             if re.match(r'Install [\w ]+ result:', c):
                 line = c.strip()
+        if line is None and b.eof:
+            break
     for msg in b.messages()[n0:]:
         if msg.get('method') in ('sysMessagePush', 'sysSettingPush') or msg.get('error'):
             say('relay', json.dumps(msg)[:400])
@@ -272,8 +279,12 @@ def install(b, device, timeout=300):
 def screenshot(b, dst):
     """A screenshot of the watch screen (Zepp OS 2.0 or later) to dst. dst, or the path where the
     CLI left the file if the move failed, or None if no screenshot came in 30 s."""
-    b.send('screenshot')
+    if not b.eof:
+        b.send('screenshot')
     m = b.read_until(rb'screenShot path:[^\r\n]*|screenShot error[^\r\n]*', 30)
+    if b.eof and not m:
+        say('FAIL', 'no screenshot: the bridge session ended; see %s' % b.out.name)
+        return None
     if not (m and b'path:' in m.group(0)):
         say('note', 'no screenshot in 30 s. Look at the watch.')
         return None

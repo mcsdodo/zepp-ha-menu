@@ -116,11 +116,12 @@ def record_log(b, secs, stamp, n0):
         os.remove(TRIGGER)
     say('info', 'recording the watch log for %d s. Use the app on the watch now. A screenshot: create %s'
         % (secs, TRIGGER))
-    end, k = time.time() + secs, 0
+    start = time.time()
+    end, k = start + secs, 0
     try:
-        while time.time() < end:
+        while time.time() < end and not b.eof:
             b.read_until(bridge.NEVER, 1)
-            if os.path.exists(TRIGGER):
+            if os.path.exists(TRIGGER) and not b.eof:
                 os.remove(TRIGGER)
                 k += 1
                 shot(b, '%s-%d' % (stamp, k))
@@ -134,7 +135,12 @@ def record_log(b, secs, stamp, n0):
             fh.write('== terminal ==\n' + term + '\n== relay ==\n')
             for m in b.messages()[n0:]:
                 fh.write(json.dumps(m, ensure_ascii=False)[:2000] + '\n')
-        say('ok', 'watch log: %s' % out)
+        say('note' if b.eof else 'ok', 'watch log: %s' % out)
+    if b.eof:
+        say('FAIL', 'the bridge session ended after %d of %d s; the watch log has only that part. See %s'
+            % (int(time.time() - start), secs, b.out.name))
+        return False
+    return True
 
 
 def run(stamp, a):
@@ -164,7 +170,7 @@ def run(stamp, a):
         if a.screenshot:
             return shot(b, stamp, a.as_id) is not None
         n0 = len(b.messages())
-        line = bridge.install(b, a.device) or 'no result in 300 s'
+        line = bridge.install(b, a.device) or ('the bridge session ended' if b.eof else 'no result in 300 s')
         if not re.match(r'Install [\w ]+ result: success', line):
             say('FAIL', 'install: %s; see %s and %s' % (line, b.out.name, b.wslog))
             return False
@@ -172,7 +178,7 @@ def run(stamp, a):
         record_install(a.allow_dirty)
         shot(b, stamp, a.as_id)
         if a.log:
-            record_log(b, a.log, stamp, n0)
+            return record_log(b, a.log, stamp, n0)
         return True
     finally:
         b.close()

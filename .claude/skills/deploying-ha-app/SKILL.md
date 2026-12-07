@@ -75,6 +75,7 @@ The session ends with the bridge command `exit`, never with a kill. After a kill
 | `[FAIL] connect: 1006: Client already bound` | Another bridge session holds the phone | Wait until it ends, then run again |
 | `[ok] installed on the watch through ...` | The relay reported success | Look at the screenshot |
 | `[FAIL] install: ...` | No success in 300 s, or an error | Give the maintainer the `[relay]` lines and the log paths |
+| `[FAIL] install: the bridge session ended`, `[FAIL] no screenshot: the bridge session ended`, `[FAIL] the bridge session ended after N of M s` | `zeus bridge` ended in the middle. With `--log`, the watch log has only the part before the end, and the exit code is 2 | Read the `bridge-*.log` that the line names. Run `--check`, then run again |
 | `[note] zeus bridge (pid N) did not end in 20 s after exit` | The CLI did not end | If the phone app leaves the room, turn Bridge off and on |
 
 ## Files
