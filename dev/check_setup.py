@@ -13,8 +13,9 @@ Output: "[ok] ...", "[missing] ... fix: ..." (the task needs it), "[optional] ..
 works without it), "[note] ...". Exit code 0 when the asked task has no "[missing]" line, else 1.
 
 It reads only: it changes nothing in the repository or the state folder, and it never prints a
-token or a login. Without --bridge it makes no network request. Standard library only: it runs
-with the system python3.
+token or a login. When the test HA runs, --task test-ha sends GET requests to it on 127.0.0.1.
+Without --bridge, no request leaves this machine. Standard library only: it runs with the
+system python3.
 """
 import argparse
 import json
@@ -23,6 +24,9 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(REPO, 'watch-app', 'app')
@@ -203,13 +207,79 @@ def check_test_ha(dev):
         os.kill(pid, 0)
     except (OSError, ValueError):
         pid = None
+    check_camera_requirements(dev)
     if pid:
         say('ok', 'the test HA runs (pid %d), port %s' % (pid, port))
+        check_demo(dev, port)
     else:
-        say('note', 'the test HA does not run. Start it: dev/hass.sh start (port %s)' % port)
+        say('note', 'the test HA does not run. Start it: dev/hass.sh start (port %s). The check of the demo '
+                    'entities needs it' % port)
     if not os.path.exists('/usr/bin/google-chrome'):
         say('optional', 'no /usr/bin/google-chrome: dev/e2e/panel.py, dev/panel-checks and dev/docs/panel_shots.py '
                         'need it (Playwright uses it)')
+
+
+def check_camera_requirements(dev):
+    """The demo camera imports turbojpeg. Without it the demo integration fails (no demo entities)."""
+    code, out = run([os.path.join(dev, 'venv', 'bin', 'python'), '-I', '-c',
+                     'import json, os, importlib.metadata as m, homeassistant as h\n'
+                     'p = os.path.join(os.path.dirname(h.__file__), "components", "camera", "manifest.json")\n'
+                     'for r in json.load(open(p))["requirements"]:\n'
+                     '    n, _, v = r.partition("==")\n'
+                     '    try: got = m.version(n)\n'
+                     '    except m.PackageNotFoundError: got = "none"\n'
+                     '    print(r, got, v)'])
+    rows = [line.split() for line in out.splitlines()] if code == 0 else []
+    if not rows or any(len(r) != 3 for r in rows):
+        say('missing', 'cannot read the camera requirements of the HA in the venv', 'dev/setup.sh')
+        return
+    bad = ['%s (venv: %s)' % (req, got) for req, got, want in rows if got != want]
+    if bad:
+        say('missing', 'the venv does not have the requirements of the HA camera integration: %s. The demo integration '
+                       'of the test HA then fails, and the demo entities of the e2e checks are missing' % ', '.join(bad),
+            'dev/setup.sh (it installs them and restarts the test HA)')
+    else:
+        say('ok', 'the camera requirements of the demo integration: %s' % ', '.join(r[0] for r in rows))
+
+
+def check_demo(dev, port):
+    """GET a demo entity from the test HA on 127.0.0.1. HA loads its integrations after its API is up:
+    wait up to 30 s."""
+    try:
+        with open(os.path.join(dev, 'test-token'), encoding='utf-8') as fh:
+            token = fh.read().strip()
+    except OSError:
+        return
+    url = 'http://127.0.0.1:%s/api/states/sensor.outside_temperature' % port
+    status = None
+    for _ in range(15):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={'Authorization': 'Bearer ' + token}),
+                                        timeout=5) as r:
+                status = r.status
+                # An entity of the registry whose integration did not load: state "unavailable", restored.
+                if json.load(r).get('state') == 'unavailable':
+                    status = 'unavailable'
+        except urllib.error.HTTPError as e:
+            status = e.code
+        except (OSError, ValueError):
+            status = None
+        if status in (200, 401, 403):
+            break
+        time.sleep(2)
+    log = os.path.join(dev, 'hass-config', 'home-assistant.log')
+    if status == 200:
+        say('ok', 'the demo entities of the test HA (sensor.outside_temperature)')
+    elif status in (401, 403):
+        say('missing', 'the HA on 127.0.0.1:%s does not accept the token in %s/test-token' % (port, dev),
+            'set HA_MENU_PORT to the port of this test HA, or run dev/setup.sh')
+    elif status in (404, 'unavailable'):
+        say('missing', 'no demo entities on the test HA (sensor.outside_temperature): the demo integration did not '
+                       'load, and the e2e checks fail',
+            "read the lines 'Error setting up entry Demo' and 'No module named' in %s, then dev/setup.sh" % log)
+    else:
+        say('missing', 'the test HA does not answer on 127.0.0.1:%s (HTTP %s)' % (port, status),
+            'dev/hass.sh restart, and read %s/hass.log' % dev)
 
 
 def check_watch():

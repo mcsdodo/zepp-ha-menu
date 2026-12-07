@@ -56,7 +56,7 @@ The Python scripts that use Playwright need the venv of `dev/setup.sh`, not the 
 
 Run times on a fresh machine (an empty uv cache): `dev/setup.sh` about 1.5 min, `dev/e2e/all.sh` about 4.5 min.
 
-[check_setup.py](./check_setup.py) prints `[ok]`, `[missing] ... fix: ...`, `[optional]` and `[note]` lines. Its exit code is 0 when the task has no `[missing]` line. It changes nothing and never prints a token or a login. Without `--bridge` it makes no network request.
+[check_setup.py](./check_setup.py) prints `[ok]`, `[missing] ... fix: ...`, `[optional]` and `[note]` lines. Its exit code is 0 when the task has no `[missing]` line. It changes nothing and never prints a token or a login. When the test HA runs, `--task test-ha` sends GET requests to it on `127.0.0.1`: it checks that the demo entities are there. Without `--bridge`, no request leaves this machine.
 
 ### Settings
 
@@ -75,10 +75,12 @@ For Claude Code, put them in `.claude/settings.local.json` (gitignored), key `en
 [setup.sh](./setup.sh) is idempotent: run it from zero, or to repair.
 
 1. It installs uv and Python 3.14. HA 2026.11 needs Python 3.14.2 or later.
-2. It makes the venv with `pytest-homeassistant==$HA_VERSION`, which pins `homeassistant` to the same version. It also installs the frontend, numpy (for the demo camera) and Playwright.
+2. It makes the venv with `pytest-homeassistant==$HA_VERSION`, which pins `homeassistant` to the same version. It also installs the frontend, numpy (for the demo camera) and Playwright. Then it installs the requirements of the HA camera integration, at the version that this HA names: `PyTurboJPEG` for the demo camera. HA installs them itself when it starts, and can be too late: then the demo integration does not load, and the e2e checks fail with no demo entities.
 3. It writes the test HA config from [hass-config/configuration.yaml](./hass-config/configuration.yaml), with the demo devices, a script and helpers. It links `ha_menu` from this repository, and marks the onboarding done except its user step.
-4. It starts the test HA on `127.0.0.1:$HA_MENU_PORT`. The user step of the onboarding makes the user `admin` / `admin-test-pass` (display name `Admin`), and HA makes it the owner ("Make a watch token" needs an owner). It gets an admin token into `$HA_MENU_DEV/test-token`, and adds the `ha_menu` entry: the config flow and its empty form. It stops with an error when a step fails.
+4. It starts the test HA on `127.0.0.1:$HA_MENU_PORT`. The user step of the onboarding makes the user `admin` / `admin-test-pass` (display name `Admin`), and HA makes it the owner ("Make a watch token" needs an owner). It gets an admin token into `$HA_MENU_DEV/test-token`, and adds the `ha_menu` entry: the config flow and its empty form. Then it waits for `ha_menu` and for the demo entity `sensor.outside_temperature`. It stops with an error when a step fails.
 5. It runs `npm ci` in `watch-app/app` when `node_modules` does not match `package.json`.
+
+The HA log of the test HA has the error `Error loading libturbojpeg; Camera snapshot performance will be sub-optimal` when the OS library `libturbojpeg` is not there. This error does no harm: only the snapshots of the demo camera are slower. The test HA needs no OS package. An error `Error setting up entry Demo for demo` is a real problem: run `python3 -I dev/check_setup.py --task test-ha`.
 
 The e2e checks read the display name of this user from the test HA, so an older state folder with the name `admin` also passes. A state folder of an older `setup.sh` has a user `admin` that is not the owner: `setup.sh` makes it the owner in `.storage/auth`, with one restart.
 
@@ -90,14 +92,14 @@ Keep `HA_VERSION` the same as the HA version that you test against. The version 
 |---|---|
 | [check_setup.py](./check_setup.py) | The setup check (above). |
 | [setup.sh](./setup.sh) | Builds the environment (above). |
-| [ha_setup.py](./ha_setup.py) | The HA steps of `setup.sh`: the owner through the onboarding, the guard (the HA on the port uses `$HA_MENU_DEV`), the owner repair, the `ha_menu` entry, the wait for `/api/ha_menu/info`. |
+| [ha_setup.py](./ha_setup.py) | The HA steps of `setup.sh`: the owner through the onboarding, the guard (the HA on the port uses `$HA_MENU_DEV`), the owner repair, the `ha_menu` entry, the wait for `/api/ha_menu/info` and for the demo entities. |
 | [hass.sh](./hass.sh) | `start`, `stop`, `restart`, `status` of the test HA on `127.0.0.1:$HA_MENU_PORT`. It has a PID file. It refuses to start when another server uses the port. Do not use `pkill -f hass`: the pattern also matches the shell that runs it. |
 | [http_port.py](./http_port.py) | Sets the port of a test HA in its `.storage/http`. `hass.sh` runs it before each start. |
 | [test_token.py](./test_token.py) | Gets a long-lived admin token through the login flow. Each token gets a new name, because HA refuses a second token with the same name. |
 | [hass-config/](./hass-config/) | The test HA config. It has no `http:` block: HA 2026.11 reverts an HTTP config change that nobody confirms within 5 min. The port goes into `.storage/http` (`HA_MENU_PORT`). |
 | [e2e/all.sh](./e2e/all.sh) | The end-to-end run: the phone code against the real test HA, the panel in Chrome, the phone code again, and a scan of the HA log. Output goes to `$HA_MENU_DEV/e2e-out/`, screenshots to `$HA_MENU_DEV/shots/e2e/`. |
 | [e2e/run.mjs](./e2e/run.mjs) | The phone part: the real Side Service handler of `watch-app/app` under node. It checks each endpoint, each item type, the errors, the replay and the guard. It prints a pass and fail table. |
-| [e2e/panel.py](./e2e/panel.py) | The panel part: Playwright with `/usr/bin/google-chrome`, each tab, each item type, save, conflict, the import of a changed export file, "Import from a URL" (with `page.route`: the diff, HTTP 404, the refusal of another file), the import note for the removed field `emoji_marks`, the save warning `emoji` in the banner, token, no console errors. |
+| [e2e/panel.py](./e2e/panel.py) | The panel part: Playwright with `/usr/bin/google-chrome`, each tab, each item type, save, conflict, the import of a changed export file, "Import from a URL" (with `page.route`: the diff, HTTP 404, the refusal of another file), the import note for the removed field `emoji_marks`, the save warning `emoji` in the banner, token, no console errors. It makes the area `E2E panel room` and deletes it at the end. It also deletes the area that a stopped run left. |
 | [e2e/menu_e2e.json](./e2e/menu_e2e.json) | A menu with every item type, on the demo entities. |
 | [pw/](./pw/) | Playwright helpers (`halogin.py` logs in) and `mock_all.py`, the panel run on the mock page. |
 | [mock/](./mock/) | The panel with a mocked `hass`, no HA needed: from the repository root, run `dev/mock/serve.sh`, then `"$HA_MENU_DEV/venv/bin/python" dev/pw/mock_all.py`. `mock/frontend` is a link to the panel files. |

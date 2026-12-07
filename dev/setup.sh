@@ -13,11 +13,13 @@
 # Steps:
 #   1. uv and a Python that the HA version needs (HA 2026.11 needs >= 3.14.2)
 #   2. the venv: pytest-homeassistant==$HA_VERSION (it pins homeassistant),
-#      the frontend, numpy (the demo camera), playwright (uses /usr/bin/google-chrome)
+#      the frontend, numpy (the demo camera), playwright (uses /usr/bin/google-chrome),
+#      and the requirements of the HA camera integration (PyTurboJPEG, the demo camera)
 #   3. the test HA config: dev/hass-config/configuration.yaml, ha_menu linked
 #      from this repository, the onboarding done except its user step
 #   4. start the test HA on 127.0.0.1:$HA_MENU_PORT, make the owner admin /
-#      admin-test-pass, get the admin token, add the ha_menu config entry
+#      admin-test-pass, get the admin token, add the ha_menu config entry,
+#      wait for ha_menu and for the demo entities
 #   5. node packages of the watch app (watch-app/app), with npm ci
 set -euo pipefail
 HA_VERSION=${HA_VERSION:-2026.11.2}
@@ -43,6 +45,14 @@ echo "== 2. venv with pytest-homeassistant==$HA_VERSION"
 VIRTUAL_ENV="$STATE/venv" uv pip install -q "pytest-homeassistant==$HA_VERSION" home-assistant-frontend numpy playwright
 "$STATE/venv/bin/python" -c "import homeassistant.const as c; print('   homeassistant', c.__version__)"
 PYV=$STATE/venv/bin/python
+# The demo camera imports turbojpeg when the demo integration loads. HA installs the camera
+# requirements itself when it starts, and can be too late: then the demo integration fails
+# and the demo entities of the e2e checks are missing. Install them now, at the version of
+# this HA. HA logs "Error loading libturbojpeg" when the OS library is not there: that only
+# makes camera snapshots slower, the test HA needs no OS package.
+CAMERA_REQ=$("$PYV" -c 'import json, os, homeassistant as h; print(" ".join(json.load(open(os.path.join(os.path.dirname(h.__file__), "components", "camera", "manifest.json")))["requirements"]))')
+VIRTUAL_ENV="$STATE/venv" uv pip install -q $CAMERA_REQ
+echo "   camera requirements: $CAMERA_REQ"
 
 echo "== 3. test HA config in $STATE/hass-config"
 C=$STATE/hass-config
@@ -76,6 +86,7 @@ fi
 "$PYV" "$DEV/ha_setup.py" entry
 # HA answers its API before the integrations are set up: a 404 until ha_menu is up.
 "$PYV" "$DEV/ha_setup.py" info
+"$PYV" "$DEV/ha_setup.py" demo
 
 echo "== 5. node packages of the watch app"
 cd "$REPO/watch-app/app"

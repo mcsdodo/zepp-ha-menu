@@ -6,6 +6,7 @@
     python ha_setup.py owner-repair   make the user admin the owner, in .storage/auth (the HA must be stopped)
     python ha_setup.py entry          add the ha_menu config entry: start the config flow, submit its empty form
     python ha_setup.py info           wait until GET /api/ha_menu/info answers 200
+    python ha_setup.py demo           wait until the demo entity sensor.outside_temperature is there
 
 Run it with the venv python ($HA_MENU_DEV/venv/bin/python). All steps except onboard use the
 admin token in $HA_MENU_DEV/test-token (dev/test_token.py). The token is never printed.
@@ -165,9 +166,27 @@ def info():
         sys.exit("ha_menu did not answer; see %s" % os.path.join(DEV, "hass.log"))
 
 
+def demo():
+    """The e2e checks and the manual pictures use the demo entities. The demo integration fails
+    when a module of a demo platform is missing (for example turbojpeg of the camera)."""
+    status, state = None, None
+    for _ in range(30):
+        status, ans = http("/api/states/sensor.outside_temperature")
+        # An entity of the registry whose integration did not load has the state "unavailable".
+        state = ans.get("state") if status == 200 and isinstance(ans, dict) else None
+        if state not in (None, "unavailable"):
+            break
+        time.sleep(2)
+    print("   GET /api/states/sensor.outside_temperature: HTTP %s, state %s" % (status, state))
+    if state in (None, "unavailable"):
+        sys.exit("the demo integration did not load (no demo entities). Read the lines 'Error setting up entry Demo'"
+                 " and 'No module named' in %s, then run dev/setup.sh again"
+                 % os.path.join(CONFIG, "home-assistant.log"))
+
+
 if __name__ == "__main__":
     steps = {"onboard": onboard, "guard": guard, "owner": owner, "owner-repair": owner_repair,
-             "entry": entry, "info": info}
+             "entry": entry, "info": info, "demo": demo}
     if len(sys.argv) != 2 or sys.argv[1] not in steps:
         sys.exit(__doc__)
     sys.exit(steps[sys.argv[1]]() or 0)
