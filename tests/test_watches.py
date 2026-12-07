@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
@@ -10,7 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from pytest_homeassistant.common import MockConfigEntry, MockUser
 
-from custom_components.ha_menu.const import SIGNAL_WATCH
+from custom_components.ha_menu.const import MODELS, SIGNAL_WATCH
 from custom_components.ha_menu.runtime import HaMenuRuntime, get_runtime
 from custom_components.ha_menu.watches import Headers, model_name, parse_headers
 
@@ -119,7 +120,29 @@ def test_parse_headers_and_model() -> None:
     assert parse_headers({"X-HA-Menu-App": "1.0.0-beta+2"}).app == "1.0.0-beta+2"
     assert parse_headers({"X-HA-Menu-App": "x" * 25}).app == ""
     assert model_name(10551552) == model_name(10551553) == "T-Rex 3 Pro 48mm"
+    assert model_name(8716545) == "T-Rex 3"
+    assert model_name(10879233) == "T-Rex Ultra 2"
+    assert model_name(8126721) == "Cheetah Pro"
+    assert model_name(9978113) == "Cheetah 2 Ultra"
+    assert model_name(9961729) == "Zepp OS watch 9961729"  # a code of the docs list, unknown to Zeus
+    assert model_name(8126727) == "Cheetah Pro Kelvin Kiptum"
+    assert model_name(10486017) == "Balance 2 XT"
+    assert model_name(11145473) == "Balance 3 Ti"
+    assert model_name(11092225) == "Balance Ultra"
+    assert model_name(8519937) == "Balance"
+    assert model_name(9568513) == "Balance 2"
+    assert model_name(11141377) == "Balance 3"
+    assert model_name(11075841) == "Balance Ultra"
+    assert model_name(10813699) == "Active Max"
+    assert model_name(10682625) == "Zepp OS watch 10682625"  # T-Rex 3 Pro 44mm: not supported
     assert model_name(42) == "Zepp OS watch 42"
+
+
+def test_models_match_app_json() -> None:
+    # The Watches tab names every watch that the app installs on, and no other.
+    app_json = json.loads((Path(__file__).parents[1] / "watch-app/app/app.json").read_text())
+    (target,) = app_json["targets"].values()
+    assert sorted(p["deviceSource"] for p in target["platforms"]) == sorted(MODELS)
 
 
 async def test_event_times_do_not_grow(hass: HomeAssistant, runtime: HaMenuRuntime) -> None:

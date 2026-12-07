@@ -141,4 +141,21 @@ WATCHES_MAX_AGE_S: Final = 90 * 24 * 3600
 WATCHES_SAVE_DELAY_S: Final = 60
 WATCH_EVENT_MIN_S: Final = 10.0
 WATCH_UNKNOWN: Final = "unknown"
-T_REX_3_PRO_48: Final = (10551552, 10551553, 10551555)
+# The watch model of each deviceSource: the 13 round 480 x 480 watches of
+# app.json (DESIGN.md 8.11 and 12). tests/test_watches.py checks that the
+# codes are the same as in app.json.
+MODELS: Final[dict[int, str]] = {
+    10551552: "T-Rex 3 Pro 48mm", 10551553: "T-Rex 3 Pro 48mm", 10551555: "T-Rex 3 Pro 48mm",
+    8716544: "T-Rex 3", 8716545: "T-Rex 3", 8716547: "T-Rex 3",
+    10879232: "T-Rex Ultra 2", 10879233: "T-Rex Ultra 2", 10879235: "T-Rex Ultra 2",
+    8126720: "Cheetah Pro", 8126721: "Cheetah Pro",
+    8126727: "Cheetah Pro Kelvin Kiptum",
+    9978112: "Cheetah 2 Ultra", 9978113: "Cheetah 2 Ultra",
+    8519936: "Balance", 8519937: "Balance", 8519939: "Balance",
+    9568512: "Balance 2", 9568513: "Balance 2", 9568515: "Balance 2",
+    10486016: "Balance 2 XT", 10486017: "Balance 2 XT", 10486019: "Balance 2 XT",
+    11141376: "Balance 3", 11141377: "Balance 3", 11141379: "Balance 3",
+    11145472: "Balance 3 Ti", 11145473: "Balance 3 Ti", 11145475: "Balance 3 Ti",
+    11075840: "Balance Ultra", 11075841: "Balance Ultra", 11092224: "Balance Ultra", 11092225: "Balance Ultra",
+    10813697: "Active Max", 10813699: "Active Max",
+}

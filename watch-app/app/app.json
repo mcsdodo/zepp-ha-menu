@@ -14,9 +14,9 @@
   },
   "runtime": {
     "apiVersion": {
-      "compatible": "4.2",
-      "target": "4.2",
-      "minVersion": "4.2"
+      "compatible": "3.0",
+      "target": "3.0",
+      "minVersion": "3.0"
     }
   },
   "targets": {
@@ -70,6 +70,198 @@
         {
           "name": "trex3pro48",
           "deviceSource": 10551555,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "trex3",
+          "deviceSource": 8716544,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "trex3",
+          "deviceSource": 8716545,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "trex3",
+          "deviceSource": 8716547,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "trexultra2",
+          "deviceSource": 10879232,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "trexultra2",
+          "deviceSource": 10879233,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "trexultra2",
+          "deviceSource": 10879235,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "cheetahpro",
+          "deviceSource": 8126720,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "cheetahpro",
+          "deviceSource": 8126721,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "cheetahprokk",
+          "deviceSource": 8126727,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "cheetah2ultra",
+          "deviceSource": 9978112,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "cheetah2ultra",
+          "deviceSource": 9978113,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance",
+          "deviceSource": 8519936,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance",
+          "deviceSource": 8519937,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance",
+          "deviceSource": 8519939,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance2",
+          "deviceSource": 9568512,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance2",
+          "deviceSource": 9568513,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance2",
+          "deviceSource": 9568515,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance2xt",
+          "deviceSource": 10486016,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance2xt",
+          "deviceSource": 10486017,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance2xt",
+          "deviceSource": 10486019,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance3",
+          "deviceSource": 11141376,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance3",
+          "deviceSource": 11141377,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance3",
+          "deviceSource": 11141379,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance3ti",
+          "deviceSource": 11145472,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance3ti",
+          "deviceSource": 11145473,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balance3ti",
+          "deviceSource": 11145475,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balanceultra",
+          "deviceSource": 11075840,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balanceultra",
+          "deviceSource": 11075841,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balanceultra",
+          "deviceSource": 11092224,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "balanceultra",
+          "deviceSource": 11092225,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "activemax",
+          "deviceSource": 10813697,
+          "st": "r",
+          "dw": 480
+        },
+        {
+          "name": "activemax",
+          "deviceSource": 10813699,
           "st": "r",
           "dw": 480
         }

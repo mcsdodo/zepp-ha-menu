@@ -38,18 +38,38 @@ test('makeRequestId: <wid>-<now base 36>-<6 characters>, within the pattern of D
   assert.match(makeRequestId('bad', 1, Math.random), /^00000000-/)
 })
 
-test('app.json: version, the 3 deviceSource values, apiVersion, i18n (DESIGN.md 8.11)', () => {
+// The 13 round 480 x 480 watches with API_LEVEL 3.0 or higher (SPEC.md
+// "Goal", DESIGN.md 8.11), with the deviceSource values of the Zeus CLI
+// device data. The T-Rex 3 Pro 48mm is first: the reference watch.
+const MODELS = [
+  ['trex3pro48', [10551552, 10551553, 10551555]],
+  ['trex3', [8716544, 8716545, 8716547]],
+  ['trexultra2', [10879232, 10879233, 10879235]],
+  ['cheetahpro', [8126720, 8126721]],
+  ['cheetahprokk', [8126727]],
+  ['cheetah2ultra', [9978112, 9978113]],
+  ['balance', [8519936, 8519937, 8519939]],
+  ['balance2', [9568512, 9568513, 9568515]],
+  ['balance2xt', [10486016, 10486017, 10486019]],
+  ['balance3', [11141376, 11141377, 11141379]],
+  ['balance3ti', [11145472, 11145473, 11145475]],
+  ['balanceultra', [11075840, 11075841, 11092224, 11092225]],
+  ['activemax', [10813697, 10813699]]
+]
+
+test('app.json: version, the deviceSource values of the 13 watches, apiVersion 3.0, i18n (DESIGN.md 8.11)', () => {
   assert.equal(APP_JSON.app.version.name, APP_VERSION)
   assert.equal(APP_JSON.app.version.code, APP_BUILD)
   assert.ok(!/Private use/.test(APP_JSON.app.description))
   const api = APP_JSON.runtime.apiVersion
+  assert.equal(api.minVersion, '3.0')
   assert.equal(api.compatible, api.minVersion)
   assert.equal(api.target, api.minVersion)
   const targets = Object.values(APP_JSON.targets)
   assert.equal(targets.length, 1)
   assert.deepEqual(
-    targets[0].platforms.map((p) => [p.deviceSource, p.st, p.dw]),
-    [[10551552, 'r', 480], [10551553, 'r', 480], [10551555, 'r', 480]]
+    targets[0].platforms.map((p) => [p.name, p.deviceSource, p.st, p.dw]),
+    MODELS.flatMap(([name, codes]) => codes.map((c) => [name, c, 'r', 480]))
   )
   assert.deepEqual(APP_JSON.i18n, { 'en-US': { appName: 'HA Menu' }, 'sk-SK': { appName: 'HA Menu' } })
   assert.equal(APP_JSON.defaultLanguage, 'en-US')

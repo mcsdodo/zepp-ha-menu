@@ -87,7 +87,7 @@ Each fix of the review `critique.md` (a research report, not in the repository) 
 
 | Fix | What this design does | Section |
 |---|---|---|
-| I1 | `app.json` `platforms` lists only the T-Rex 3 Pro 48mm `deviceSource` values, each with `st` and `dw`. `apiVersion` agrees with `minVersion`. | 8.11 |
+| I1 | `app.json` `platforms` lists the `deviceSource` values of the 13 round 480 x 480 watches, each with `st` and `dw`. `apiVersion` agrees with `minVersion`. | 8.11 |
 | I2 | No demo by itself. "Not set up" screen with "Try the demo". A demo line on every screen and on the card. An address turns demo off. | 8.10 |
 | I3 | The watch keeps its no-call hold. The integration adds a per-item in-flight guard (taken before any await, with a maximum life; a cover `stop` has its own guard) and `request_id` replay. | 4.6, 8.5 |
 | I4 | Background read: no clear of results, no cancel of a confirm, a strip only after 2 failures, next read 8 s after the answer, a CALL answer wins over an older STATES answer, stop on 401, 403, 404. | 8.4 |
@@ -1317,19 +1317,27 @@ The Settings App keys (`haAddress`, `secondAddress`, `token`, `tokenHidden`, `to
 
 ### 8.11 `app.json` (critique I1)
 
-- `targets.default.platforms`: the 3 `deviceSource` values of the T-Rex 3 Pro 48mm: `10551552`, `10551553`, `10551555` (read, `device-list.mdx` line 21 of the Zepp OS docs, `docs/reference/related-resources/`). Each entry keeps the `st` and `dw` of the current single entry `{"st": "r", "dw": 480}` (read, [app.json](watch-app/app/app.json)):
+- `targets.default.platforms`: the `deviceSource` values of the 13 round 480 x 480 watches with API_LEVEL 3.0 or higher, from the device data of the Zeus CLI ([platform.md](watch-app/platform.md), "Watches"). The T-Rex 3 Pro 48mm is first. Each entry has a `name` for the model, and the `st` and `dw` of the first single entry `{"st": "r", "dw": 480}`:
 
-  ```json
-  [
-    {"name": "trex3pro48", "deviceSource": 10551552, "st": "r", "dw": 480},
-    {"name": "trex3pro48", "deviceSource": 10551553, "st": "r", "dw": 480},
-    {"name": "trex3pro48", "deviceSource": 10551555, "st": "r", "dw": 480}
-  ]
-  ```
+  | `name` | Model | `deviceSource` |
+  |---|---|---|
+  | `trex3pro48` | T-Rex 3 Pro 48mm | `10551552`, `10551553`, `10551555` |
+  | `trex3` | T-Rex 3 | `8716544`, `8716545`, `8716547` |
+  | `trexultra2` | T-Rex Ultra 2 | `10879232`, `10879233`, `10879235` |
+  | `cheetahpro` | Cheetah Pro | `8126720`, `8126721` |
+  | `cheetahprokk` | Cheetah Pro Kelvin Kiptum | `8126727` |
+  | `cheetah2ultra` | Cheetah 2 Ultra | `9978112`, `9978113` |
+  | `balance` | Balance | `8519936`, `8519937`, `8519939` |
+  | `balance2` | Balance 2 | `9568512`, `9568513`, `9568515` |
+  | `balance2xt` | Balance 2 XT | `10486016`, `10486017`, `10486019` |
+  | `balance3` | Balance 3 | `11141376`, `11141377`, `11141379` |
+  | `balance3ti` | Balance 3 Ti | `11145472`, `11145473`, `11145475` |
+  | `balanceultra` | Balance Ultra | `11075840`, `11075841`, `11092224`, `11092225` |
+  | `activemax` | Active Max | `10813697`, `10813699` |
 
-  `deviceSource` and `st` are allowed in v3 (read, `app-json.mdx` lines 291 to 293). The assets are in [assets/default.r/](watch-app/app/assets/default.r/), and the screen qualifier `r` selects that folder (read, `screen-adaption.md` lines 79 to 93). `dw` is not in the platforms table of `app-json.mdx`; it stays because the current build uses it. That the list limits the store is inferred: check the device list after the first upload.
+  `deviceSource` and `st` are allowed in v3 (read, `app-json.mdx` lines 291 to 293). The assets are in [assets/default.r/](watch-app/app/assets/default.r/), and the screen qualifier `r` selects that folder (read, `screen-adaption.md` lines 79 to 93). `dw` is not in the platforms table of `app-json.mdx`; it stays because the build uses it. That the list limits the store is inferred: check the device list after the first upload. `tests/test_watches.py` checks that `MODELS` of `const.py` has the same codes.
 - **Check after the change:** run `zeus build`. Then confirm that the build output holds `fonts/mdi.ttf` and the row icons, and that the simulator draws the glyphs.
-- `runtime.apiVersion`: `compatible` `4.2`, `target` `4.2`, `minVersion` `4.2`, so the 3 values agree (critique I1; inferred that a review can stop on a mismatch).
+- `runtime.apiVersion`: `compatible` `3.0`, `target` `3.0`, `minVersion` `3.0`, so the 3 values agree (critique I1; inferred that a review can stop on a mismatch). 3.0 is the highest API_LEVEL that the app needs ([platform.md](watch-app/platform.md), "Watches").
 - New pages: `page/setup/index.page`, `page/cover/index.page`, `page/level/index.page`, `page/select/index.page`, `page/pin/index.page`, `page/history/index.page`.
 - `description`: generic English text, no "Private use.". `appId` `1139344` (registered for this app) and `vender` `mcsdodo`.
 
@@ -1531,7 +1539,7 @@ The panel never computes `rev`, `arev` or records. The backend validates each sa
 
 - **Key:** the string `"<phone user id>:<watch key>"`, for example `"9b2c...e1:9f03a1c2"`. A request with no valid `X-HA-Menu-Watch` (the format check of 4.1) uses the watch key `unknown`. The `watch` event, `ha_menu/watches/list` (field `key`) and `ha_menu/watches/forget` use this string.
 - Header values that fail the format check of 4.1 are stored as unknown: `device_source` and `api` `null`, `app` `""`.
-- **Record:** `user_id`, `device_source` (integer), `model` (a name from a table of the integration: `10551552`, `10551553`, `10551555` give "T-Rex 3 Pro 48mm"; else "Zepp OS watch <number>"), `app`, `api`, `rev_seen` (the `rev` of the last `menu` or the `rev` param of the last `states`; a `rev` param that is not 12 hex characters does not change it), `first_seen`, `last_seen`, `last_call` (Unix seconds), `last_error` (`{code, at}`, the HA Menu error code of the last refused request, or `null`), `counts` (`calls`, `errors`).
+- **Record:** `user_id`, `device_source` (integer), `model` (the name of the model from `MODELS` of `const.py`, the table of 8.11, for example "T-Rex 3 Pro 48mm" or "Balance 2"; else "Zepp OS watch <number>"), `app`, `api`, `rev_seen` (the `rev` of the last `menu` or the `rev` param of the last `states`; a `rev` param that is not 12 hex characters does not change it), `first_seen`, `last_seen`, `last_call` (Unix seconds), `last_error` (`{code, at}`, the HA Menu error code of the last refused request, or `null`), `counts` (`calls`, `errors`).
 - The user name is read from `hass.auth` when the list is read. It is not stored.
 - **Not recorded:** the IP address, the HA address, the token, the uuid of the watch, item names, PIN digits.
 - **Store:** in memory, and in `ha_menu.watches` with `Store.async_delay_save` (60 s). Max 20 records; the oldest `last_seen` goes first. A user that is not in the allowed users keeps at most 3 records: when it gets a new one, its own oldest record goes first. So a user that sends many watch keys to `info` cannot push the records of the real watches out of the 20. Its records stay, because `last_error` `not_allowed` helps the admin. A record with no request for 90 days is removed. A removed record also leaves the table of the last event times (the 10 s limit below), so that table has no more than 20 keys.

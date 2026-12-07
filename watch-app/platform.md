@@ -20,6 +20,16 @@ Each fact has a source label:
 - A watch face cannot call HA itself: the watch face docs describe no fetch and no messaging (summary).
 - The text renderer ignores the left side bearing of a glyph of an app font: it draws the left ink edge at the pen position, but it centers a text by the advance width (seen on the watch: with the MDI metrics, each row icon sat left of the center of its circle by its own left bearing, the garage 7 px, the door 8.5 px). So [tools/make_icon_font.py](./tools/make_icon_font.py) gives each icon glyph x = 0 and an advance of its ink width.
 
+## Watches
+
+- **The source of the `deviceSource` values is the device data of the Zeus CLI**, not the device list of the docs. `zeus build` reads this data, and it keeps only the `platforms` entries whose `deviceSource` it knows. It drops an unknown code with no warning (seen in the build: the 2 codes of the Cheetah 2 Ultra in the docs). Zeus keeps a copy of the data in `~/.zepp/.zeus_devices` (JSON: `devices[]`, each with `deviceSource`, `productName`, `value.screen.size`, `value.os.apiLevel`, `value.chip.type`). The copy expires after about a day, and Zeus then loads it again.
+- The docs list (read, [Zepp device list](https://docs.zepp.com/docs/reference/related-resources/device-list/)) differs from the Zeus data (read, data version 1.10.3): the Cheetah 2 Ultra is `9961728`, `9961729` in the docs and `9978112`, `9978113` in Zeus; the Balance Ultra has 2 more codes in Zeus (`11092224`, `11092225`); the Balance 2 XT, the Balance 3 Ti and the Cheetah Pro Kelvin Kiptum are only in Zeus. In the docs list, a code with `*` is the Mainland China version.
+- **API_LEVEL.** The app needs 3.0: `@zeppos/zml` and `LocalStorage` need 3.0. The other APIs of the app need 2.0 (`@zos/router`, `@zos/ui` and its widgets, `onKey`, `Vibrator`, `getDeviceInfo`, `getLanguage`, `px`, `setPageBrightTime`, `connectStatus`, the app widget) or 2.1 (`pauseDropWristScreenOff`) (read, the `Start from API_LEVEL` line of each API doc).
+- **The 13 watches of `app.json`:** all round 480 x 480 watches in the Zeus data with API_LEVEL 3.0 or higher. Not in it: the GTR 3 Pro and the "GTR 4 new" (480 x 480, API_LEVEL 1.0), the round 466 and 454 px watches (T-Rex 3 Pro 44mm, GTR 4, Cheetah 2 Pro, T-Rex Ultra, Cheetah Round), and the square watches.
+- `zeus build` puts the watches into 2 packages (`.zpk`) in one `.zab`: one for the Balance, the Cheetah Pro and the Cheetah Pro Kelvin Kiptum (API_LEVEL 3.7 in the Zeus data), one for the others (seen in the `manifest.json` of the `.zab`).
+- **Keys.** The Balance, Balance 2, Cheetah Pro and Active Max have 2 keys, the Balance 3 and Balance Ultra 5 (read, docs list). `onKey` gives `KEY_UP` and `KEY_DOWN` only on a watch that has them; touch works on all.
+- The card has a fixed width of 400 px (`app-widget/index.js`), and it reads the margin from `getAppWidgetSize()`. That the card is 400 px wide on the other watches is not checked.
+
 ## Zepp OS mini app parts
 
 - A Zepp OS mini app has 3 parts (summary, [architecture page](https://docs.zepp.com/docs/guides/architecture/arc/)): the Device App on the watch, the Side Service in the Zepp App on the phone, and the Settings App on the phone. "BLE is used for communication between Device App and Side Service." Only the Side Service has `fetch`.

@@ -6,7 +6,7 @@ The code of HA Menu, a Zepp OS mini app (`appType: app`) for the Amazfit T-Rex 3
 
 | Path | Part | What |
 |---|---|---|
-| [app.json](./app.json) | all | App config: the 9 pages, the Side Service, the Settings App and the app widget (the shortcut card). One target, `default.r`, with the 3 `deviceSource` values of the T-Rex 3 Pro 48mm, each with `st` `r` and `dw` 480. API `4.2` / `4.2` / minVersion `4.2`. `i18n`: `en-US` and `sk-SK`. appId `1139344`, registered by the maintainer on the Zepp Open Platform. |
+| [app.json](./app.json) | all | App config: the 9 pages, the Side Service, the Settings App and the app widget (the shortcut card). One target, `default.r`, with the `deviceSource` values of the 13 round 480 x 480 watches (DESIGN.md 8.11), each with `st` `r` and `dw` 480. API `3.0` / `3.0` / minVersion `3.0`. `i18n`: `en-US` and `sk-SK`. appId `1139344`, registered by the maintainer on the Zepp Open Platform. |
 | [app.js](./app.js) | Device App | `App(BaseApp(...))`. zml needs it for messaging. |
 | [page/home/](./page/home/) | Device App | The home screen, with the chips. It calls `listPage` of [page/common/](./page/common/). |
 | [page/group/](./page/group/) | Device App | The group screen. It calls `listPage` of [page/common/](./page/common/). |

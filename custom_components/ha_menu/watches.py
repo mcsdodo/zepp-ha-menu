@@ -19,12 +19,12 @@ from .const import (
     HEADER_APP,
     HEADER_DEVICE,
     HEADER_WATCH,
+    MODELS,
     RE_HEADER_APP,
     RE_HEADER_INT,
     RE_HEADER_WATCH,
     RE_REV,
     SIGNAL_WATCH,
-    T_REX_3_PRO_48,
     WATCH_EVENT_MIN_S,
     WATCH_UNKNOWN,
     WATCHES_MAX,
@@ -70,8 +70,8 @@ def parse_headers(headers: Any) -> Headers:
 
 def model_name(device_source: int | None) -> str:
     """The watch model of a deviceSource."""
-    if device_source in T_REX_3_PRO_48:
-        return "T-Rex 3 Pro 48mm"
+    if device_source in MODELS:
+        return MODELS[device_source]
     if device_source is None:
         return "Zepp OS watch"
     return f"Zepp OS watch {device_source}"
