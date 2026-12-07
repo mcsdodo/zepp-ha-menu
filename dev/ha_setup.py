@@ -4,7 +4,8 @@
     python ha_setup.py guard          stop when the HA on the port does not use $HA_MENU_DEV/hass-config
     python ha_setup.py owner          exit 0 if the test HA has an owner, else 3
     python ha_setup.py owner-repair   make the user admin the owner, in .storage/auth (the HA must be stopped)
-    python ha_setup.py entry          add the ha_menu config entry: start the config flow, submit its empty form
+    python ha_setup.py entry          add the ha_menu config entry: start the config flow, submit its empty form,
+                                      wait until HA writes the entry to .storage/core.config_entries
     python ha_setup.py info           wait until GET /api/ha_menu/info answers 200
     python ha_setup.py demo           wait until the demo entity sensor.outside_temperature is there
 
@@ -152,6 +153,17 @@ def entry():
     if status != 200 or not isinstance(ans, dict) or ans.get("type") != "create_entry":
         sys.exit("ha_menu config flow, submit: HTTP %s %s" % (status, json.dumps(ans)[:200]))
     print("   ha_menu entry: added")
+    # HA writes .storage/core.config_entries some seconds later. dev/check_setup.py reads that file.
+    path = os.path.join(CONFIG, ".storage", "core.config_entries")
+    for _ in range(30):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                if any(e.get("domain") == "ha_menu" for e in json.load(fh)["data"]["entries"]):
+                    return
+        except (OSError, ValueError, KeyError):
+            pass
+        time.sleep(1)
+    sys.exit("ha_menu entry: HA did not write it to %s in 30 s" % path)
 
 
 def info():
