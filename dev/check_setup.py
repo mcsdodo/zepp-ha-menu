@@ -3,6 +3,7 @@
     python3 -I dev/check_setup.py                    all tasks
     python3 -I dev/check_setup.py --task tests       the 4 test suites and the watch app build
     python3 -I dev/check_setup.py --task test-ha     the local test HA of dev/setup.sh
+    python3 -I dev/check_setup.py --task spec        the spec page and the icon tools of watch-app/tools
     python3 -I dev/check_setup.py --task watch       an install on a watch (watch-app/tools/deploy.py)
     python3 -I dev/check_setup.py --task watch --bridge
                                                      also look into the bridge room (deploy.py --check:
@@ -12,7 +13,8 @@ Output: "[ok] ...", "[missing] ... fix: ..." (the task needs it), "[optional] ..
 works without it), "[note] ...". Exit code 0 when the asked task has no "[missing]" line, else 1.
 
 It reads only: it changes nothing in the repository or the state folder, and it never prints a
-token or a login. Without --bridge it makes no network request. Standard library only: it runs with the system python3.
+token or a login. Without --bridge it makes no network request. Standard library only: it runs
+with the system python3.
 """
 import argparse
 import json
@@ -25,7 +27,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(REPO, 'watch-app', 'app')
 DEFAULT_DEV = '~/.cache/zepp-ha-menu'
-TASKS = ('tests', 'test-ha', 'watch')
+TASKS = ('tests', 'test-ha', 'spec', 'watch')
 NODE_MAJOR = 24  # the tested Node.js version
 missing = []
 done = set()
@@ -237,6 +239,21 @@ def check_bridge():
         say('missing', 'the bridge room check failed (exit code %d)' % code, 'read the [FAIL] line above')
 
 
+def check_spec():
+    """The Python modules of watch-app/tools, in the python3 that runs this check (as `python3 -I`)."""
+    import importlib.util
+    for mod, pkg, what, need in (('markdown', 'markdown', 'spec_page.py', True),
+                                 ('fontTools', 'fonttools', 'spec_page.py and make_icon_font.py', True),
+                                 ('PIL', 'pillow', 'make_icons.py and make_app_icon.py', False)):
+        if importlib.util.find_spec(mod) is not None:
+            say('ok', 'python3 module %s (%s)' % (mod, what))
+        elif need:
+            say('missing', 'python3 module %s (%s)' % (mod, what),
+                'python3 -m pip install --user %s, or the python3-%s package of your OS' % (pkg, pkg))
+        else:
+            say('optional', 'no python3 module %s: only %s need it (install %s)' % (mod, what, pkg))
+
+
 def check_artefacts():
     for key, what in (('HA_MENU_SPEC_ARTIFACT', 'the spec page (skill reviewing-ha-app-changes)'),
                       ('HA_MENU_DESIGN_ARTIFACT', 'the design boards (CLAUDE.md, "Design artefact")')):
@@ -262,6 +279,9 @@ def main():
     if 'test-ha' in tasks:
         print('== test-ha: the local test HA of dev/setup.sh, dev/e2e/all.sh', flush=True)
         check_test_ha(dev)
+    if 'spec' in tasks:
+        print('== spec: the spec page (watch-app/tools/spec_page.py) and the icon tools', flush=True)
+        check_spec()
     if 'watch' in tasks:
         print('== watch: an install on a watch (watch-app/tools/deploy.py)', flush=True)
         check_watch()
