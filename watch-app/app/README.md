@@ -141,6 +141,7 @@ Facts seen in the simulator:
 - The Side Service of the simulator cannot reach `127.0.0.1` of the Windows PC. Its fetch hangs with no error, and the watch shows "Telefón nedostupný" or "Bez odpovede". An SSH `-L 8123:...` forward does not help. Use the LAN address of the VM (step 1 to 4).
 - Run one `zeus dev` only. Before you start one, check with `ps -eo pid,cmd | grep bin/zeus`. Two of them rebuild into the same `dist/` at each change, and one build fails with `ENOENT`.
 - `zeus dev` stops when the simulator disconnects (for example, when the operator restarts the SSH session). Then start it again.
+- Each start of `zeus dev` rewrites `.gitignore` in this folder with its default list. That list ignores the tracked `package-lock.json`, and `deploy.py` then refuses to install (`uncommitted changes`). Do not commit the change. Restore the file: `git checkout -- watch-app/app/.gitignore`. `zeus dev` does not watch `.gitignore`, so a restore does not start a rebuild.
 - If the fake HA gets no request at all after the app starts (the Side Service hangs), only a full restart of the simulator helps.
 - The simulator Console log does not reach the VM. The operator copies the lines (`ha-menu` is the log tag).
 - Do not stop processes with `pkill -f <pattern>` from the agent shell: the pattern also matches the shell itself, and the shell dies (exit code 144). Use the PID.

@@ -66,6 +66,9 @@ def check_tree(allow_dirty):
         return True
     say('FAIL', 'uncommitted changes in watch-app/app/; the build would take them to the watch. '
                 'Commit them, or install them on purpose with --allow-dirty:\n' + out)
+    if re.search(r'(^|\s)watch-app/app/\.gitignore$', out, re.M):
+        say('note', 'zeus dev rewrites watch-app/app/.gitignore (then git ignores package-lock.json). '
+                    'Do not commit that change. Restore the file: git checkout -- watch-app/app/.gitignore')
     return False
 
 

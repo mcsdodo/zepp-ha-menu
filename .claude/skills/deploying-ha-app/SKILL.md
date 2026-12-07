@@ -67,6 +67,7 @@ The session ends with the bridge command `exit`, never with a kill. After a kill
 | `[FAIL] no zeus in .../node_modules` | No `npm ci` in `watch-app/app` | `cd watch-app/app && npm ci` |
 | `[FAIL] zeus is not logged in` | No CLI login | The maintainer runs `cd watch-app/app && npx zeus login --no-browser` (it prints a login URL; on a machine with a browser, without `--no-browser`) |
 | `[FAIL] uncommitted changes in watch-app/app/` | The build uses the working tree | Do not install. Ask the maintainer: commit, or `--allow-dirty` |
+| `[note] zeus dev rewrites watch-app/app/.gitignore` after that line | `zeus dev` rewrites `.gitignore` with its default list, which ignores the tracked `package-lock.json` | Do not commit it. Restore it: `git checkout -- watch-app/app/.gitignore`. Each start of `zeus dev` writes it again |
 | `[FAIL] a JWT-like string ... is in the source` | A token in the app source | Remove it. The HA token goes into the Settings App on the phone only |
 | `[info] no client in the room of ..., next relay address` | Normal. Each address of the relay host has its own room, and DNS gives a random one | Nothing |
 | Only `name='CLI' ... (this CLI)`, then `[FAIL] no phone app and no simulator in the room` | The phone app is not in the room of this login | Ask the maintainer to compare the account ID in the Zepp App (Profile) with the `userID` of the first line. Different: log in the CLI again with the account of the app. Same: Zepp App, Profile, the watch, Developer Mode, turn Bridge off and on. Then run `--check` again |
