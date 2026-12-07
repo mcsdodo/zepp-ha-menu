@@ -8,6 +8,10 @@ Default OUT: $HA_MENU_DEV/spec.html (outside the repository; HA_MENU_DEV default
               A status change is not a proposed change: a screen with only a new status or a new
               screenshot is not listed, and a SPEC.md line that differs only in a status cell is
               not listed. If nothing else differs, the page has no "Proposed changes" section.
+              Only design and use cases are proposals: the section lists the screens and the
+              SPEC.md sections of DESIGN_SECTIONS. A change of a documentation section (DOC_SECTIONS:
+              the top text, Goal, Architecture, Milestones, Not in scope, Open questions) is not
+              listed. A section with another heading counts as design.
 --out DIR     also writes DIR/index.html (the same page), for example the session scratchpad.
 --check       makes the page in memory and writes nothing. Exit 0 if the page builds.
 
@@ -643,6 +647,11 @@ def git(*args):
     return subprocess.run(['git', '-C', APP] + list(args), capture_output=True, text=True, check=True).stdout
 
 
+# The SPEC.md sections that are documentation, not design or use cases. --compare does not
+# list a change in them (watch-app/CLAUDE.md, "Doc rules"). Each other section is design.
+DOC_SECTIONS = ('Top of the page', 'Goal', 'Architecture', 'Milestones', 'Not in scope', 'Open questions')
+
+
 def sections(md):
     """SPEC.md split at each '## ' heading: [(heading, text)], the part above the first heading first."""
     parts = re.split(r'(?m)^## ', md)
@@ -709,6 +718,8 @@ def compare_html(ref):
     new_s = dict(new_secs)
     text_parts = []
     for h in names:
+        if h in DOC_SECTIONS:
+            continue
         a, b = old_s.get(h, ''), new_s.get(h, '')
         what = 'new section' if h not in old_s else ('removed section' if h not in new_s else 'changed')
         rows = text_diff(without_status_changes(a, b), b)

@@ -55,6 +55,8 @@ In the steps below, "publish" means these steps: the publish when the slug is se
    - The section "Proposed changes" must show your change. A mockup shows only rows 1 to 4: put a changed row in the first 4, or the picture does not show it.
 4. **Stop.** Send the link with `#proposed-changes` (or the path of the local page), the changes in one list, and the choices that you made and the maintainer did not name (times, positions, texts) in a second list. Do not write code.
 
+**Only design and use cases are proposals.** The section "Proposed changes" shows the screens, and the SPEC.md sections that say what the operator sees or does. Documentation never goes there: the README, the manual, platform.md, DESIGN.md, and the documentation sections of SPEC.md (the top text, "Goal", "Architecture", "Milestones", "Not in scope", "Open questions"). `spec_page.py --compare` does not list those sections ([watch-app/CLAUDE.md](../../../watch-app/CLAUDE.md), "Doc rules", rule 5). A change that has a design part and a documentation part is a proposal for the design part only; commit the documentation part directly, and do not list it in your report as a proposed change.
+
 **Only product changes are proposals.** The spec page is about the product, not about the work. A spec edit that does not change what the app does or how it looks (wording, structure, a moved section, a doc rule) is not a proposal. Do not show it under "Proposed changes". Run the tests, commit it by path, move the tag (`-m "editorial YYYY-MM-DD: <change>"`), and publish without `--compare`. If a product proposal is open at the same time, commit the editorial edit, but do not move the tag until the maintainer answers the proposal.
 
 **One open proposal at a time.** The compare shows everything since the tag, and one "ok" approves all of it. If a second request that is not related comes while a proposal is open, finish the first. Or add the second to the page and tell the maintainer that one "ok" approves both.
@@ -63,7 +65,7 @@ In the steps below, "publish" means these steps: the publish when the slug is se
 
 | Answer | Do |
 |---|---|
-| Approved ("ok", "approved", "go ahead") | `git diff ha-app-approved HEAD -- watch-app/spec/`: it must hold only what the page showed, plus status changes and screenshots in `shots/` (the page does not show them, and they need no approval). Then `git tag -f -a ha-app-approved -m "approved YYYY-MM-DD: <change>"`. Publish without `--compare`. Then implement. |
+| Approved ("ok", "approved", "go ahead") | `git diff ha-app-approved HEAD -- watch-app/spec/`: it must hold only what the page showed, plus status changes, screenshots in `shots/` and edits of the documentation sections (the page does not show them, and they need no approval). Then `git tag -f -a ha-app-approved -m "approved YYYY-MM-DD: <change>"`. Publish without `--compare`. Then implement. |
 | A new change ("also X", "a bit more") | Steps 1 to 4 again. The tag stays: the maintainer approved nothing yet. |
 | Rejected | `git revert` the proposal commits. Publish without `--compare`. |
 

@@ -29,6 +29,7 @@ To check the page at phone width, do not use `google-chrome --headless --window-
    - `verified`: the maintainer saw it work on the watch.
 
    An idea that is not approved does not go on the spec.
+5. A proposal on the spec page is for design and use cases only: the screens, and the SPEC.md sections that say what the operator sees or does. Documentation is never a proposal: the README, the manual in `docs/`, [platform.md](./platform.md), [DESIGN.md](../DESIGN.md), and the documentation sections of SPEC.md (the top text, "Goal", "Architecture", "Milestones", "Not in scope", "Open questions"). Commit a documentation edit directly. `tools/spec_page.py --compare` does not list a change in these sections (`DOC_SECTIONS`).
 
 # Rules
 
