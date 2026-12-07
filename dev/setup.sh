@@ -9,6 +9,8 @@
 #                 version (an HA host has it in /config/.HA_VERSION).
 #   HA_MENU_PORT  the port of the test HA, default 8123. Another port lets a
 #                 second test HA (with another HA_MENU_DEV) run next to the first one.
+#   HA_MENU_MIN_FREE_GB  the free disk (GB) that a first setup needs in the state
+#                 folder, default 3. A setup with no venv yet stops below it. 0: no check.
 #
 # Steps:
 #   1. uv and a Python that the HA version needs (HA 2026.11 needs >= 3.14.2)
@@ -33,6 +35,21 @@ case "$STATE" in
 esac
 export HA_MENU_DEV=$STATE HA_MENU_PORT=$PORT
 mkdir -p "$STATE"
+
+# A first setup uses about 2 GB: the venv about 1.2 GB, the uv cache and Python about
+# 0.6 GB, the test HA data. On a full disk uv stops in the middle with "No space left
+# on device". A repair run (the venv is there) needs much less, so it is not checked.
+MIN_GB=${HA_MENU_MIN_FREE_GB:-3}
+case "$MIN_GB" in ''|*[!0-9]*) echo "HA_MENU_MIN_FREE_GB must be a whole number of GB (0: no check)"; exit 1 ;; esac
+if [ ! -x "$STATE/venv/bin/python" ] && [ "$MIN_GB" -gt 0 ]; then
+  FREE_KB=$(df -Pk "$STATE" | awk 'NR == 2 { print $4 }')
+  if [ "$FREE_KB" -lt $((MIN_GB * 1024 * 1024)) ]; then
+    echo "Stop: the disk of $STATE has $((FREE_KB / 1024)) MB free. A first setup needs about $MIN_GB GB."
+    echo "Free disk space, or set HA_MENU_DEV to a folder on another disk. If the uv cache on this disk has"
+    echo "the packages (an earlier setup on this machine), uv links them and needs less: HA_MENU_MIN_FREE_GB=0."
+    exit 1
+  fi
+fi
 
 echo "== 1. uv and Python $PY"
 if ! command -v uv >/dev/null; then

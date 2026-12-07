@@ -9,6 +9,7 @@ Only code is here. The state goes to `$HA_MENU_DEV`, default `~/.cache/zepp-ha-m
 ### What the machine needs
 
 - Linux with bash, git and curl.
+- About 3 GB of free disk for the first `dev/setup.sh`. It uses about 2 GB: the venv about 1.2 GB in `$HA_MENU_DEV`, the uv cache and Python about 0.6 GB in `~/.cache/uv` and `~/.local/share/uv`, and the test HA data. When the disk of `$HA_MENU_DEV` has less free space and no venv is there yet, `dev/setup.sh` stops before it installs anything. A full disk stops uv with `No space left on device`.
 - Node.js 24 or later, with npm.
 - Python 3 for the tools of this repository (`dev/check_setup.py`, `watch-app/tools/`). The spec page also needs the Python modules `markdown` and `fontTools`. `dev/setup.sh` installs Python 3.14 for the test HA itself, with uv.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/). If it is not there, `dev/setup.sh` tries `pip install uv`.
@@ -65,6 +66,7 @@ Run times on a fresh machine (an empty uv cache): `dev/setup.sh` about 1.5 min, 
 | `HA_MENU_DEV` | `~/.cache/zepp-ha-menu` | The state folder: the venv, the test HA, the tokens, the logs, the screenshots, `installed.rev`. An absolute path. |
 | `HA_MENU_PORT` | `8123` | The port of the test HA. Another `HA_MENU_DEV` with another port is a second test HA next to the first one. |
 | `HA_VERSION` | the value in [setup.sh](./setup.sh) | The HA version of the venv and the test HA. |
+| `HA_MENU_MIN_FREE_GB` | `3` | The free disk (GB) that a first `dev/setup.sh` needs in `$HA_MENU_DEV`. `0`: no check, for example when the uv cache on the same disk already has the packages (uv then links them). |
 | `HA_MENU_SPEC_ARTIFACT` | not set | The slug of the artefact of the spec page. Not set or empty: the page stays local. |
 | `HA_MENU_DESIGN_ARTIFACT` | not set | The slug of the artefact of the design boards. Not set or empty: the boards stay in the repository. |
 
@@ -72,7 +74,7 @@ For Claude Code, put them in `.claude/settings.local.json` (gitignored), key `en
 
 ### What setup.sh does
 
-[setup.sh](./setup.sh) is idempotent: run it from zero, or to repair.
+[setup.sh](./setup.sh) is idempotent: run it from zero, or to repair. Before a first setup (no venv yet), it checks the free disk (`HA_MENU_MIN_FREE_GB`).
 
 1. It installs uv and Python 3.14. HA 2026.11 needs Python 3.14.2 or later.
 2. It makes the venv with `pytest-homeassistant==$HA_VERSION`, which pins `homeassistant` to the same version. It also installs the frontend, numpy (for the demo camera) and Playwright. Then it installs the requirements of the HA camera integration, at the version that this HA names: `PyTurboJPEG` for the demo camera. HA installs them itself when it starts, and can be too late: then the demo integration does not load, and the e2e checks fail with no demo entities.
