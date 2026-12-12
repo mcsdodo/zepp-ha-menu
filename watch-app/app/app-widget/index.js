@@ -26,7 +26,8 @@ import { ICON_FONT, LOGO_GLYPH, glyphText } from '../shared/assets.js'
 //
 // Measured on the T-Rex 3 Pro: w 400, h 264, margin 40,
 // radius 36 (the fallback). The card takes w, margin and radius from
-// getAppWidgetSize(): a firmware can give a wider card, and a card of fixed
+// getAppWidgetSize() (December 2026 on the T-Rex 3 Pro: w 436, margin 22):
+// a firmware can give a wider card, and a card of fixed
 // width then leaves the right part of the system card empty. x counts from
 // the screen edge (not from the card edge, as the docs say), y from the top
 // of the card. The system draws a grey card; the
