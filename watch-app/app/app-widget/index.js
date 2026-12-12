@@ -25,8 +25,11 @@ import { ICON_FONT, LOGO_GLYPH, glyphText } from '../shared/assets.js'
 // that getText works in an app widget is not verified).
 //
 // Measured on the T-Rex 3 Pro: w 400, h 264, margin 40,
-// radius 36. x counts from the screen edge (not from the card edge, as the
-// docs say), y from the top of the card. The system draws a grey card; the
+// radius 36 (the fallback). The card takes w, margin and radius from
+// getAppWidgetSize(): a firmware can give a wider card, and a card of fixed
+// width then leaves the right part of the system card empty. x counts from
+// the screen edge (not from the card edge, as the docs say), y from the top
+// of the card. The system draws a grey card; the
 // card fills it with its own color.
 
 const logger = Logger.getLogger('ha-menu')
@@ -205,10 +208,17 @@ AppWidget({
       } catch (e) {
         // the measured sizes
       }
+      if (size && !this.sizeLogged) {
+        this.sizeLogged = true
+        logger.log('card size: w ' + size.w + ' h ' + size.h + ' margin ' + size.margin + ' radius ' + size.radius)
+      }
       const x0 = size && typeof size.margin === 'number' ? size.margin : CARD.margin
       const radius = size && size.radius ? size.radius : CARD.radius
+      // The width of the system card, in design px (px() scales it).
+      this.w = size && typeof size.w === 'number' && size.w > 200 ? size.w : CARD.w
+      this.tileW = Math.floor((this.w - 2 * TILE.x - TILE.gap) / 2)
       // The card itself is the button of the title and of the empty card.
-      this.button(x0, 0, CARD.w, CARD.h, radius, C.card, C.card, () => open(HOME_PAGE))
+      this.button(x0, 0, this.w, CARD.h, radius, C.card, C.card, () => open(HOME_PAGE))
       if (!card) this.drawEmpty(x0)
       else this.drawTiles(x0, card)
     } catch (e) {
@@ -218,9 +228,9 @@ AppWidget({
 
   drawEmpty(x0) {
     const center = { align_h: align.CENTER_H }
-    this.text(x0, 40, CARD.w, 72, 64, C.title, glyphText(LOGO_GLYPH), Object.assign({ font: ICON_FONT }, center))
-    this.text(x0 + 16, 132, CARD.w - 32, 36, 26, C.text, this.t('cardEmpty'), center)
-    this.text(x0 + 16, 172, CARD.w - 32, 30, 21, C.muted, this.t('cardEmptyHint'), center)
+    this.text(x0, 40, this.w, 72, 64, C.title, glyphText(LOGO_GLYPH), Object.assign({ font: ICON_FONT }, center))
+    this.text(x0 + 16, 132, this.w - 32, 36, 26, C.text, this.t('cardEmpty'), center)
+    this.text(x0 + 16, 172, this.w - 32, 30, 21, C.muted, this.t('cardEmptyHint'), center)
   },
 
   // The title line: the card title from HA, else "HA Menu", with the age
@@ -230,9 +240,9 @@ AppWidget({
   drawTiles(x0, card) {
     const ageW = 150
     if (card.restart) {
-      this.text(x0 + 30, 14, CARD.w - 60 - ageW, 30, 20, TONES.bad, this.t('restartWatch'))
+      this.text(x0 + 30, 14, this.w - 60 - ageW, 30, 20, TONES.bad, this.t('restartWatch'))
     } else {
-      const titleW = CARD.w - 60 - ageW - (card.demo ? 72 : 0)
+      const titleW = this.w - 60 - ageW - (card.demo ? 72 : 0)
       this.text(x0 + 30, 14, titleW, 30, 20, C.title, card.title)
       if (card.demo) {
         const pw = 62
@@ -241,16 +251,17 @@ AppWidget({
         this.text(px0, 15, pw, 28, 16, 0x000000, this.t('cardDemo'), { align_h: align.CENTER_H })
       }
     }
-    this.text(x0 + CARD.w - 30 - ageW, 14, ageW, 30, 20, card.old ? C.text : C.muted, card.age, { align_h: align.RIGHT })
+    this.text(x0 + this.w - 30 - ageW, 14, ageW, 30, 20, card.old ? C.text : C.muted, card.age, { align_h: align.RIGHT })
+    const tw = this.tileW
     card.tiles.forEach((t, i) => {
-      const x = x0 + TILE.x + (i % 2) * (TILE.w + TILE.gap)
+      const x = x0 + TILE.x + (i % 2) * (tw + TILE.gap)
       const y = TILE.y + Math.floor(i / 2) * (TILE.h + TILE.gap)
       const tone = TONES[t.tone] || TONES.muted
-      this.button(x, y, TILE.w, TILE.h, TILE.radius, t.bad ? C.bad : C.tile, C.press, () => openTile(t, this.cache))
+      this.button(x, y, tw, TILE.h, TILE.radius, t.bad ? C.bad : C.tile, C.press, () => openTile(t, this.cache))
       this.text(x + 14, y + 12, 36, 36, 34, t.tone === 'muted' ? C.title : tone, glyphText(t.glyph), { font: ICON_FONT })
-      this.text(x + 56, y + 15, TILE.w - 64, 30, 19, tone, t.sub)
+      this.text(x + 56, y + 15, tw - 64, 30, 19, tone, t.sub)
       // A tile whose row is not shown now is grey (DESIGN.md 8.7).
-      this.text(x + 14, y + 53, TILE.w - 22, 32, 21, t.grey ? C.muted : C.text, t.name)
+      this.text(x + 14, y + 53, tw - 22, 32, 21, t.grey ? C.muted : C.text, t.name)
     })
   }
 })

@@ -28,7 +28,7 @@ Each fact has a source label:
 - **The 13 watches of `app.json`:** all round 480 x 480 watches in the Zeus data with API_LEVEL 3.0 or higher. Not in it: the GTR 3 Pro and the "GTR 4 new" (480 x 480, API_LEVEL 1.0), the round 466 and 454 px watches (T-Rex 3 Pro 44mm, GTR 4, Cheetah 2 Pro, T-Rex Ultra, Cheetah Round), and the square watches.
 - `zeus build` puts the watches into 2 packages (`.zpk`) in one `.zab`: one for the Balance, the Cheetah Pro and the Cheetah Pro Kelvin Kiptum (API_LEVEL 3.7 in the Zeus data), one for the others (seen in the `manifest.json` of the `.zab`).
 - **Keys.** The Balance, Balance 2, Cheetah Pro and Active Max have 2 keys, the Balance 3 and Balance Ultra 5 (read, docs list). `onKey` gives `KEY_UP` and `KEY_DOWN` only on a watch that has them; touch works on all.
-- The card has a fixed width of 400 px (`app-widget/index.js`), and it reads the margin from `getAppWidgetSize()`. That the card is 400 px wide on the other watches is not checked.
+- The card reads its width, margin and radius from `getAppWidgetSize()` (`app-widget/index.js`), with 400 px, 40 and 36 as the fallback. A card of fixed width 400 px left the right part of the system card empty on the T-Rex 3 Pro (seen on the watch, December 2026): the system card was wider than 400 px. The card logs the values once (`card size:`).
 
 ## Zepp OS mini app parts
 
