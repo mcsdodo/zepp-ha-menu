@@ -53,7 +53,7 @@ def test_other_tables() -> None:
     [
         ("light.x", "on", {"brightness": 128}, {"value": 50, "min": 0, "max": 100, "step": 10, "unit": "%"}),
         ("light.x", "off", {}, {"value": 0, "min": 0, "max": 100, "step": 10, "unit": "%"}),
-        ("fan.x", "on", {"percentage": 33, "percentage_step": 33.333333}, {"value": 33, "min": 0, "max": 100, "step": 33.333333, "unit": "%"}),
+        ("fan.x", "on", {"percentage": 33, "percentage_step": 33.333333}, {"value": 33, "min": 0, "max": 100, "step": 33.4, "unit": "%"}),
         ("fan.x", "off", {"percentage": 50}, {"value": 0, "min": 0, "max": 100, "step": 10, "unit": "%"}),
         ("cover.x", "open", {"current_position": 30}, {"value": 30, "min": 0, "max": 100, "step": 10, "unit": "%"}),
         ("valve.x", "open", {}, {"value": None, "min": 0, "max": 100, "step": 10, "unit": "%"}),

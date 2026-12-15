@@ -166,6 +166,43 @@ def whole(value: Any) -> int | None:
     return int(value)
 
 
+def fan_step(step: float) -> float:
+    """The step of a fan for the level screen (DESIGN.md 6.6, "Fan steps").
+
+    HA gives 100 / speeds, for example 33.333333. HA cuts the decimals of a
+    percentage, and the watch rounds to the decimals of the step (max 4). So:
+    100 / speeds, rounded up to the fewest decimals with which HA gets the
+    percentage of speed k from k * step. Whole numbers, so no float error.
+    """
+    speeds = round(100 / step) if step > 0 else 0
+    if speeds > 100:
+        return 1  # HA takes only whole percents
+    if speeds < 1 or abs(100 / speeds - step) > 0.005:
+        return step  # not 100 / a whole number
+    for scale in (1, 10, 100, 1000, 10000):
+        units = -(-100 * scale // speeds)
+        if all(k * units // scale == 100 * k // speeds for k in range(1, speeds)):
+            return units / scale
+    return step  # pragma: no cover - 4 decimals work for 1 to 100 speeds
+
+
+def watch_level(item: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
+    """The `level` of the record: the value of a fan moves onto its step.
+
+    HA reports 33 for speed 1 of 3, and the step is 33.4. With the value 33,
+    the first UP goes to 33.4, which is the same speed. An own step or an own
+    minimum is another grid: the value stays.
+    """
+    value, step, over = spec["value"], spec["step"], item.get("level") or {}
+    if domain_of(item.get("entity")) != "fan" or not value or not step or over.get("step") or spec["min"] != 0:
+        return spec
+    # HA rounds up to a speed (homeassistant/util/percentage.py), so that first.
+    for k in (math.ceil(value / step), math.floor(value / step)):
+        if abs(k * step - value) < 1:
+            return {**spec, "value": tidy(min(round(k * step, 4), 100))}
+    return spec
+
+
 def level_spec(hass: HomeAssistant, item: dict[str, Any], state: State | None) -> dict[str, Any]:
     """Return {"value", "min", "max", "step", "unit"} of a level item.
 
@@ -188,7 +225,7 @@ def level_spec(hass: HomeAssistant, item: dict[str, Any], state: State | None) -
             else:
                 value = 0
     elif domain == "fan":
-        step = _num(attrs.get("percentage_step")) or 10
+        step = fan_step(_num(attrs.get("percentage_step")) or 10)
         if available:
             value = 0 if state.state == "off" else _num(attrs.get("percentage"))
     elif domain in ("cover", "valve"):

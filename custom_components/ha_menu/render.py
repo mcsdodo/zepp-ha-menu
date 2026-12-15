@@ -25,6 +25,7 @@ from .domains import (
     is_on,
     level_spec,
     select_options,
+    watch_level,
     whole,
 )
 from .schema import is_hidden, item_arev, walk
@@ -332,7 +333,7 @@ class Renderer:
             if left:
                 record["pin_locked"] = left
         if itype == "level" and level is not None:
-            record["level"] = level
+            record["level"] = watch_level(item, level)
         if itype == "select":
             options = select_options(state)
             record["options"] = options[: LIMITS["select_options"]]

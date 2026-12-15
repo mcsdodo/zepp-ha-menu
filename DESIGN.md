@@ -658,7 +658,7 @@ All service calls send `{"entity_id": "<entity>"}` as `target`. A toggle on anot
 | Domain | Value | Default min, max, step, unit | Service and data | Current value |
 |---|---|---|---|---|
 | `light` | brightness in % | 0, 100, 10, `%` | `light.turn_on` `{"brightness_pct": v}`; `v = 0`: `light.turn_off` | `round(brightness * 100 / 255)`, 0 when off |
-| `fan` | speed in % | 0, 100, attribute `percentage_step` or 10, `%` | `fan.set_percentage` `{"percentage": v}` | attribute `percentage`, 0 when off |
+| `fan` | speed in % | 0, 100, one speed of the fan ("Fan steps" below) or 10, `%` | `fan.set_percentage` `{"percentage": v}` | attribute `percentage`, 0 when off |
 | `cover` | position | 0, 100, 10, `%` | `cover.set_cover_position` `{"position": v}` | attribute `current_position` |
 | `valve` | position | 0, 100, 10, `%` | `valve.set_valve_position` `{"position": v}` | attribute `current_position` |
 | `climate` | target temperature | attributes `min_temp`, `max_temp`, `target_temp_step` or 0.5, unit of HA | `climate.set_temperature` `{"temperature": v}` | attribute `temperature` |
@@ -667,6 +667,14 @@ All service calls send `{"entity_id": "<entity>"}` as `target`. A toggle on anot
 | `media_player` | volume in % | 0, 100, 5, `%` | `media_player.volume_set` `{"volume_level": v / 100}` | `round(volume_level * 100)` |
 
 `level` overrides in the item win over the defaults. The call checks `min <= value <= max`, and that `(value - min) / step` is a whole number (tolerance 1e-6) or that `value == max` (so `max` is reachable when it is not on the step grid, for example min 5, max 100, step 10). Else 422 `bad_value`.
+
+**Fan steps.** HA gives `percentage_step` = 100 / speeds, for example 33.333333 (read, `ha/components/fan/entity.py`), and `fan.set_percentage` cuts the decimals of its value (read, `ha/components/fan/services.py`: `Coerce(int)`). The watch rounds a value to the decimals of the step, at most 4. So the integration does not send `percentage_step` as it is:
+
+- `step` is 100 / speeds, rounded up to the fewest decimals with which HA gets its own percentage of speed k from `k * step`: 33.4 for 3 speeds, 16.7 for 6, 12.5 for 8. 4 decimals work for 1 to 100 speeds. More than 100 speeds: step 1.
+- `level.value` of the record moves onto this step when the percentage of HA is less than 1 from it (33 gives 33.4). Else the first UP changes nothing. The state line of the row keeps the percentage of HA ("33 %").
+- A `percentage_step` that is not 100 / a whole number stays as it is. A `step` override gives the value and the step as they are. A `min` override that is not 0 gives the value as it is.
+
+`tests/test_fan_steps.py` runs the step code of the watch for 1 to 100 speeds: each press is one speed, and the call takes each value.
 
 **Select domains** (M5): `select` (`select.select_option`) and `input_select` (`input_select.select_option`), data `{"option": "<option>"}`. The options come from the attribute `options` (max 20 sent to the watch; more is a warning on save). An option that is not in the list now: 422 `bad_value`.
 
@@ -969,7 +977,7 @@ A record is a JSON object. The fields `state`, `raw`, `color`, `mark` and `icon`
 | `confirm` | string | action, toggle, cover | the confirm text when a confirm is needed now, else `""` |
 | `pin` | `true` | action, toggle, cover | the item needs a PIN |
 | `pin_locked` | integer | action, toggle, cover | seconds until the PIN lock ends |
-| `level` | object | level | `{"value": 60, "min": 0, "max": 100, "step": 10, "unit": "%"}`; `value` is `null` when not known |
+| `level` | object | level | `{"value": 60, "min": 0, "max": 100, "step": 10, "unit": "%"}`; `value` is `null` when not known. A fan: the value is on the step (6.6, "Fan steps") |
 | `options` | list of strings | select | max 20 |
 | `option` | string | select | the current option |
 | `position` | integer or null | cover | `current_position`, when the entity has it |
@@ -1156,7 +1164,7 @@ Tone and lead come from the record `color` and `mark`. A record with `visible: f
 
 **Cover screen (M3).** The state in large type (the text of `state` or `raw`, and `position` when known). Buttons from `buttons`, in this order. UP and DOWN move the ring, SELECT or a tap presses: CALL with `button`. Confirm and PIN apply before the press. The screen stays open and shows the new state from the answer.
 
-**Level screen (M4).** The value in large type with the unit, and a bar. UP and DOWN (and + and - buttons for touch) change a local value by `step` between `min` and `max`. A step that passes `max` stops at `max` (when `max` is not on the step grid). SELECT or the OK button sends CALL with `value`. BACK leaves with no call. The screen shows the new value from the answer. If `level.value` is `null`, the screen shows `levelUnknown` ("--") and the local value starts at `min`; SELECT sends only after UP or DOWN changed the value. `level.value` is the real value and can be off the step grid (a light at brightness 110 of 255 is 43 %). The call refuses such a value (6.6), so SELECT sends a value with no change only when it is on the step grid or `max`; else SELECT sends only after UP or DOWN.
+**Level screen (M4).** The value in large type with the unit, and a bar. UP and DOWN (and + and - buttons for touch) change a local value by `step` between `min` and `max`. A step that passes `max` stops at `max` (when `max` is not on the step grid). SELECT or the OK button sends CALL with `value`. BACK leaves with no call. The screen shows the new value from the answer. If `level.value` is `null`, the screen shows `levelUnknown` ("--") and the local value starts at `min`; SELECT sends only after UP or DOWN changed the value. `level.value` is the real value (a fan: the value on its step, 6.6, "Fan steps") and can be off the step grid (a light at brightness 110 of 255 is 43 %). The call refuses such a value (6.6), so SELECT sends a value with no change only when it is on the step grid or `max`; else SELECT sends only after UP or DOWN.
 
 **Select screen (M5).** A list of `options` with a check mark on `option`. A tap or SELECT sends CALL with `option`. The mark moves after the answer.
 

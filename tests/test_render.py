@@ -241,6 +241,11 @@ async def test_default_state_lines(renderer: Renderer, hass: HomeAssistant) -> N
     ]
     assert recs["aaaaa6"]["level"] == {"value": 60, "min": 0, "max": 100, "step": 10, "unit": "%"}
     assert recs["aaaaa7"]["level"]["value"] is None
+    # A fan: the row shows the percentage of HA, the level has the value on the step.
+    hass.states.async_set("fan.hall", "on", {"percentage": 66, "percentage_step": 100 / 3})
+    fan = records(renderer, {"id": "aaaab2", "type": "level", "name": "K", "entity": "fan.hall"})["aaaab2"]
+    assert fan["state"] == "66 %"
+    assert fan["level"] == {"value": 66.8, "min": 0, "max": 100, "step": 33.4, "unit": "%"}
 
 
 async def test_state_cut_to_64(renderer: Renderer) -> None:
