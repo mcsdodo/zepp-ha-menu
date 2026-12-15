@@ -450,7 +450,7 @@ Answer 200:
 
 - `bars` has 24 entries: 6 h in steps of 15 min, the oldest first. Each entry is the last numeric state in that step, carried forward from the step before, or `null` before the first state.
 - Read with `get_significant_states(hass, start_time, end_time, entity_ids=[entity], significant_changes_only=False, minimal_response=False, no_attributes=True)` (read, `ha/components/recorder/history/__init__.py` line 146: it opens its own database session). Use `minimal_response=False`: with `True`, only the first and the last entry are `State` objects, and the others are plain dicts with the state and the time (read, same file, lines 920 to 975). 24 bars need few rows, so the full objects are cheap. Run it in the recorder executor with `get_instance(hass).async_add_executor_job(...)` (inferred, the pattern of core). Add `recorder` to `after_dependencies`.
-- `unit` and `now` come from `hass.states.get(entity)`: the attribute `unit_of_measurement` and the state.
+- `unit` and `now` come from `hass.states.get(entity)`: the attribute `unit_of_measurement` and the state. `now`, `min` and `max` have the display precision of HA (7.1), because the watch shows them as text. `bars` keep the full numbers. The watch scales the bars from `min` to `max`, so a bar can be cut by less than one step of the precision, and when `min` and `max` are equal after the round, the bars are flat. `min` and `max` are JSON numbers: they have no zero at the end (79, next to a `now` of "79.0").
 - Cache the answer for 60 s per item. 3 s limit: 503 `history_slow`.
 - The `from` and `to` values are Unix seconds. (The JSON example above shows sample numbers.)
 

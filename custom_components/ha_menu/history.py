@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from . import clock
 from .const import HISTORY_CACHE_S, HISTORY_DOMAINS, HISTORY_LIMIT_S, HISTORY_STEP_S, HISTORY_STEPS
-from .domains import domain_of
+from .domains import display_number, domain_of
 
 
 def _number(text: Any) -> float | None:
@@ -22,6 +22,11 @@ def _number(text: Any) -> float | None:
     except (TypeError, ValueError):
         return None
     return value if math.isfinite(value) else None
+
+
+def _shown(hass: HomeAssistant, entity_id: str, value: float) -> float | None:
+    """A bar value with the display precision of HA, for `min` and `max` (4.7)."""
+    return _number(display_number(hass, entity_id, State(entity_id, str(value))))
 
 
 def has_history(hass: HomeAssistant, item: dict[str, Any]) -> bool:
@@ -112,11 +117,11 @@ class HistoryCache:
         return {
             "id": item["id"],
             "unit": (state.attributes.get("unit_of_measurement") if state else None) or "",
-            "now": state.state if state else "",
+            "now": display_number(self.hass, entity, state) if state else "",
             "from": from_ts,
             "to": to_ts,
             "step_s": HISTORY_STEP_S,
             "bars": bars,
-            "min": min(numbers) if numbers else None,
-            "max": max(numbers) if numbers else None,
+            "min": _shown(self.hass, entity, min(numbers)) if numbers else None,
+            "max": _shown(self.hass, entity, max(numbers)) if numbers else None,
         }

@@ -9,9 +9,10 @@ from unittest.mock import patch
 import pytest
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
-from custom_components.ha_menu.history import make_bars
+from custom_components.ha_menu.history import _shown, make_bars
 from custom_components.ha_menu.runtime import HaMenuRuntime
 
 from .conftest import save_menu
@@ -62,6 +63,39 @@ async def test_bars(recorder_mock: Any, hass: HomeAssistant, runtime: HaMenuRunt
     assert bars[10] == 21.0
     assert bars[23] == 21.5
     assert (body["min"], body["max"]) == (15.6, 21.5)
+
+
+async def test_now_min_max_use_the_display_precision(
+    recorder_mock: Any, hass: HomeAssistant, runtime: HaMenuRuntime, phone: Any
+) -> None:
+    """now, min and max are texts to read: they have the precision of HA. The bars keep the full numbers (4.7)."""
+    registry = er.async_get(hass)
+    entity = registry.async_get_or_create("sensor", "test", "hum", suggested_object_id="humidity").entity_id
+    registry.async_update_entity_options(entity, "sensor", {"suggested_display_precision": 1})
+    menu = {**HISTORY_MENU, "items": [{"id": "hum001", "type": "info", "name": "Humidity", "entity": entity, "history": True}]}
+    now = 1_800_000_000.0
+    unit = {"unit_of_measurement": "%"}
+    hass.states.async_set(entity, "79.4399871826172", unit, timestamp=now - 3 * 3600)
+    hass.states.async_set(entity, "81.5599975585938", unit, timestamp=now - 10)
+    await save_menu(runtime, menu)
+    await async_wait_recording_done(hass)
+    with patch("custom_components.ha_menu.clock.wall", return_value=now):
+        body = await (await phone.get("/api/ha_menu/history?id=hum001")).json()
+    assert (body["now"], body["min"], body["max"]) == ("81.6", 79.4, 81.6)
+    assert body["bars"][-1] == 81.5599975585938
+
+
+@pytest.mark.parametrize(
+    ("precision", "value", "shown"),
+    [(None, 81.5599975585938, 81.5599975585938), (None, 1.2e-07, 1.2e-07), (1, 79.0, 79), (1, -0.04, 0.0), (0, 10.6, 11), (0, 11.4, 11)],
+)
+async def test_min_max_number(hass: HomeAssistant, precision: int | None, value: float, shown: float) -> None:
+    """No precision: the full number. A spread below the precision gives equal numbers (a flat line on the watch)."""
+    registry = er.async_get(hass)
+    entity = registry.async_get_or_create("sensor", "test", "power", suggested_object_id="power").entity_id
+    if precision is not None:
+        registry.async_update_entity_options(entity, "sensor", {"display_precision": precision})
+    assert _shown(hass, entity, value) == shown
 
 
 def test_make_bars_null_before_first_state() -> None:

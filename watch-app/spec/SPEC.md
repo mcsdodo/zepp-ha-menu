@@ -100,7 +100,7 @@ Item types:
 | `app` | `name`, `>` | opens a watch app |
 
 - An item of a type that the app does not know shows as a grey row with "nepodporované". The app does not stop.
-- **States and colors.** HA renders the state line of each item, and gives each row its color (green `ok`, red `bad`, the accent `on`, grey `muted`) and its lead mark (a lock, an open lock, a pause). A row with a failed template shows "chyba šablóny" in grey. One bad template breaks only its own row.
+- **States and colors.** HA renders the state line of each item, and gives each row its color (green `ok`, red `bad`, the accent `on`, grey `muted`) and its lead mark (a lock, an open lock, a pause). A row with a failed template shows "chyba šablóny" in grey. One bad template breaks only its own row. The number of a sensor has the decimals that HA shows (the display precision of the entity), on an info row and on the history screen.
 - **No emoji.** The watch font cannot draw emoji. A state text, a mark and a color come from the state table or from a template with plain text. The HA page warns on save when a name or a text holds an emoji.
 - **Confirm.** An item with `confirm` needs the second tap (screen "Confirm"). Its text is the question. The confirm stays in the row, under the finger: no dialog. The second tap counts only 0.6 s or more after the first. Why: a fast double tap must not open the door. A confirm can have a condition (`confirm.when`): then it asks only while the condition is true. A `toggle` can have a confirm too. From the shortcut card, each item needs one tap more: 2 taps, 3 with a confirm ("Shortcut card").
 - An `action` row with `confirm` and a state shows its state, not the hint "ťukni 2x". It still needs 2 taps.
