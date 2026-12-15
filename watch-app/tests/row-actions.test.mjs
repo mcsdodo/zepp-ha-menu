@@ -407,7 +407,7 @@ test('the hold stays on the next page (opts.holds of the app session); no call p
   s.actions.tap(row(CEIL), 'touch')
   s.timers.advance(CALL_TIMEOUT_MS)
   assert.deepEqual(Object.keys(holds), [CEIL])
-  assert.deepEqual(Object.keys(holds[CEIL]).sort(), ['at', 'error', 'until'])
+  assert.deepEqual(Object.keys(holds[CEIL]).sort(), ['at', 'error', 'on', 'until'])
   s.timers.advance(3000)
   s.actions.destroy()
   // the next page (a group opened and closed): a new controller of the rows

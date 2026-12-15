@@ -1114,7 +1114,7 @@ Test: address 1 OK, address 2 NETWORK
 
 - While the home list or a group list shows, the page sends `STATES` 8 s after the answer (good or bad) of the last read. Not on a fixed interval. Not while a read waits ([reader.js](watch-app/app/shared/reader.js) `start()` already refuses a second read).
 - A timed read is a **background read**:
-  - It does not call `clearResults()`: an error or "unchanged" text stays until the next foreground read or tap.
+  - It does not call `clearResults()`: an error or "unchanged" text stays until the next foreground read or tap. One exception: the text of a toggle goes away when its new record has another `on` than the call sent. Else the text hides the new state, and the next tap undoes the action. A row in its hold (8.5) keeps its text until the hold ends.
   - It does not cancel a confirm.
   - Its error shows a strip only after 2 background failures in a row. A good answer ends the count and the strip.
 - **A CALL answer wins.** The page keeps, for each id, the time of its last CALL answer. When a STATES answer comes, it drops the record of each id whose CALL answer came after that STATES request started.

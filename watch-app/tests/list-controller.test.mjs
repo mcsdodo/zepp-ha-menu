@@ -20,9 +20,7 @@ function withPhone(m, phone) {
   return Object.assign(m, { phone: Object.assign({ demo: false, haptics: false, screen_on: false, reset: '' }, phone || {}) })
 }
 
-function setup({ cached = null, groupId = '', connected = true } = {}) {
-  const timers = fakeTimers()
-  const st = bootSession({}, cached)
+function setup({ cached = null, groupId = '', connected = true, timers = fakeTimers(), st = bootSession({}, cached) } = {}) {
   const reqs = []
   const cache = { writes: [], cleared: 0, write: (m, at) => cache.writes.push({ m, at }), clear: () => cache.cleared++ }
   const link = { up: connected }
@@ -141,6 +139,76 @@ test('a background read does not clear a row error and does not cancel a confirm
   bg.d.resolve(withPhone(fx.states()))
   await flush()
   assert.equal(s.c.actions.view('m2x1bb').phase, 'error')
+})
+
+// A lock that moves after its answer (DESIGN.md 8.4). doorNow: the new record.
+async function lockTapThenTimedRead(resolveCall, doorNow, waitMs = 0) {
+  const unlocked = { state: '', raw: 'unlocked', color: 'bad', mark: 'lock-open', icon: 'door', confirm: '', on: false }
+  const menu = fx.menu()
+  Object.assign(menu.items[1], unlocked)
+  delete menu.items[1].exit
+  const s = setup()
+  s.c.start()
+  await answer(s, withPhone(menu))
+  const door = () => s.c.screen().rows.find((r) => r.id === 'm2x1bb')
+  assert.equal(s.c.tap(door(), 'touch'), 'sent')
+  assert.equal(last(s.reqs).params.on, false, 'tap 1 locks')
+  await resolveCall(s, unlocked)
+  const states = fx.states()
+  states.records.m2x1bb = unlocked
+  while (waitMs > 0) {
+    if (last(s.reqs).method === METHODS.STATES) await answer(s, withPhone(states))
+    s.timers.advance(REFRESH_MS)
+    waitMs -= REFRESH_MS
+  }
+  if (last(s.reqs).method !== METHODS.STATES) s.timers.advance(REFRESH_MS)
+  assert.equal(last(s.reqs).method, METHODS.STATES)
+  states.records.m2x1bb = doorNow || unlocked
+  await answer(s, withPhone(states))
+  return { s, door }
+}
+const LOCKED = { state: '', raw: 'locked', color: 'ok', mark: 'lock', icon: 'door', confirm: '', on: true }
+
+test('"unchanged" goes away when a timed read has the other on', async () => {
+  const old = (s, rec) => answer(s, { ok: true, item: rec })
+  const same = await lockTapThenTimedRead(old, null)
+  assert.equal(same.s.c.actions.view('m2x1bb').phase, 'unchanged', 'the same on keeps the text')
+  const moved = await lockTapThenTimedRead(old, LOCKED)
+  assert.equal(moved.door().on, true)
+  assert.equal(moved.s.c.actions.view('m2x1bb'), null, 'the row shows "locked"')
+})
+
+test('a row error of a toggle goes away when a timed read has the other on', async () => {
+  const failed = await lockTapThenTimedRead((s) => fail(s, { code: 'ACTION_FAILED' }), LOCKED)
+  assert.equal(failed.s.c.actions.view('m2x1bb'), null)
+})
+
+test('"No answer" stays in its hold, and goes away at the next read after it', async () => {
+  const held = await lockTapThenTimedRead((s) => fail(s, { code: 'TIMEOUT' }), LOCKED)
+  assert.equal(held.s.c.tap(held.door(), 'touch'), 'waiting')
+  const later = await lockTapThenTimedRead((s) => fail(s, { code: 'TIMEOUT' }), LOCKED, 2 * REFRESH_MS)
+  assert.equal(later.s.c.actions.view('m2x1bb'), null)
+})
+
+test('"No answer" of an earlier page (a group, the PIN pad) goes away in the same way', async () => {
+  for (const now of [null, LOCKED]) {
+    const { s } = await lockTapThenTimedRead((x) => fail(x, { code: 'TIMEOUT' }), null)
+    s.c.destroy()
+    const next = setup({ st: s.st, timers: s.timers })
+    next.c.start()
+    const states = fx.states()
+    const rec = now || Object.assign({}, LOCKED, { raw: 'unlocked', on: false })
+    states.records.m2x1bb = rec
+    await answer(next, withPhone(states))
+    assert.equal(next.c.actions.view('m2x1bb').phase, 'error', 'the hold keeps the text')
+    s.timers.advance(REFRESH_MS)
+    await answer(next, withPhone(states))
+    s.timers.advance(REFRESH_MS)
+    await answer(next, withPhone(states))
+    const v = next.c.actions.view('m2x1bb')
+    if (now) assert.equal(v, null, 'the row shows "locked"')
+    else assert.equal(v.phase, 'error', 'the same on keeps the text')
+  }
 })
 
 test('a foreground read (SELECT held) clears the row errors and starts the refresh again', async () => {

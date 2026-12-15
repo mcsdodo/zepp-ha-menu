@@ -39,7 +39,7 @@ The row then shows the result:
 |---|---|
 | sending... | The call is on its way. |
 | done | HA ran the action. The row shows the new state. |
-| unchanged | The toggle state did not change. |
+| unchanged | The toggle state did not change. The text goes away when the state changes later. |
 | sent | HA runs the action, but it did not end in the time of the call. Or a lock, a cover or a valve did not change its state yet. The watch reads the states at once, and the row then shows the state. |
 | still running | A call of this item still runs in HA. |
 | No answer | No answer in 8 s. HA can still run the call. The row sends nothing for 10 s, so a tap does nothing. |

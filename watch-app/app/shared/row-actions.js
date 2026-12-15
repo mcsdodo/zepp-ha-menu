@@ -107,9 +107,10 @@ export const PHASES = {
 //              the page adds arev and ctx.
 //   newRequestId() -> a new request id (ctx.js makeRequestId)
 //   holdMs()   optional: the hold after "no answer" (opts.hold_ms of the menu)
-//   holds      optional: { <row id>: { at, until, error } }, the holds of the
-//              app session (session.js st.holds). Only the times and the
-//              error, never the params of the call (no PIN digits).
+//   holds      optional: { <row id>: { at, until, error, on } }, the holds of the
+//              app session (session.js st.holds). Only the times, the
+//              error and the on that a toggle sent (for clearMoved), never
+//              the other params of the call (no PIN digits).
 //   buzz(kind) optional: 'ok' | 'error' (the haptics option)
 //   onChange(id)        the row of id must be drawn again
 //   onResult(id, item)  a new record of the item (from the answer)
@@ -243,7 +244,7 @@ export function createRowActions(opts) {
     let rec = h
     if (holds && !rec) {
       const now = timers.now()
-      rec = { at: now, until: now + ms, error: e.error }
+      rec = { at: now, until: now + ms, error: e.error, on: e.wasOn }
       holds[id] = rec
     }
     e.timer = timers.setTimeout(() => {
@@ -275,7 +276,7 @@ export function createRowActions(opts) {
         error: h.error && typeof h.error === 'object' ? h.error : { code: 'TIMEOUT' },
         row: null,
         toggle: false,
-        wasOn: null,
+        wasOn: typeof h.on === 'boolean' ? h.on : null, // for clearMoved
         wantOn: null,
         confirmed: false,
         requestId: '',
@@ -498,6 +499,22 @@ export function createRowActions(opts) {
     }
   }
 
+  // A background read came: an 'error' or 'unchanged' text of a toggle goes
+  // away when its record has another on than the call sent. Else the text
+  // hides the new state, and the next tap undoes the action: a lock that
+  // locked late opens (DESIGN.md 8.4). A row in its hold stays.
+  // onNow(id): the on of the record now.
+  function clearMoved(onNow) {
+    for (const [id, e] of Array.from(calls.entries())) {
+      if (e.phase !== PHASES.error && e.phase !== PHASES.unchanged) continue
+      if (e.waitState || e.wasOn === null) continue
+      const on = onNow(id)
+      if (typeof on !== 'boolean' || on === e.wasOn) continue
+      clearEntry(id)
+      changed(id)
+    }
+  }
+
   // The state of the row of id for the screen, or null.
   //   { phase: 'confirm', left, total, text }
   //   { phase: 'sending', wantOn }   wantOn: the new toggle state, or null
@@ -543,6 +560,7 @@ export function createRowActions(opts) {
     onScroll: onScroll,
     setScroll: setScroll,
     clearResults: clearResults,
+    clearMoved: clearMoved,
     view: view,
     animating: animating,
     destroy: destroy

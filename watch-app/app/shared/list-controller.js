@@ -12,8 +12,9 @@
 //     confirm when its error raises a strip.
 //   - A background read (the timed refresh, REFRESH_MS after the answer of
 //     the last read) shows nothing while it waits, does not clear the row
-//     results, does not cancel a confirm, and shows its error only after 2
-//     failures in a row (link.js afterBackgroundError).
+//     results (except on a toggle whose on is another one now), does not
+//     cancel a confirm, and shows its error only after 2 failures in a row
+//     (link.js afterBackgroundError).
 //   - The first read of the app session is MENU, later reads are STATES. A
 //     STATES 409 (STALE_MENU) reads MENU at once.
 //   - A CALL answer wins: a STATES or MENU answer drops the record of each
@@ -47,7 +48,7 @@ import { ERROR_CODES } from './errors.js'
 import { createReader } from './reader.js'
 import { createRefresh, stopsRefresh } from './refresh.js'
 import { createRowActions, BLOCKED_ANSWER } from './row-actions.js'
-import { buildScreen, applyStates, chipsOf } from './list-model.js'
+import { buildScreen, applyStates, chipsOf, findItem } from './list-model.js'
 import { switchOf, demoOf } from './cache.js'
 import {
   afterGood,
@@ -253,11 +254,13 @@ export function createListController(opts) {
       st.link = afterGood(st.link, now, false)
     }
     // A good foreground read ends the error and "unchanged" rows. A row in
-    // its hold stays (row-actions.js). A background read keeps them.
+    // its hold stays (row-actions.js). A background read keeps them, except
+    // on a toggle that has another on now.
     if (!info.background) {
       actions.clearResults()
       refresh.start()
     } else {
+      actions.clearMoved((id) => (findItem(st.menu, id) || {}).on)
       refresh.answered(null)
     }
     writeSession(st, opts.cache)
