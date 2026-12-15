@@ -14,7 +14,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.ha_menu.const import DOMAIN, EMPTY_MENU
 from custom_components.ha_menu.runtime import get_runtime
 from custom_components.ha_menu.schema import menu_rev
-from custom_components.ha_menu.store import ConflictError, MenuStore, SecretsStore, make_store
+from custom_components.ha_menu.store import ConflictError, FailedMenuError, MenuStore, SecretsStore, make_store
 
 
 async def setup_entry(hass: HomeAssistant) -> Any:
@@ -165,3 +165,106 @@ async def test_arev_key_bad_value_is_replaced(hass: HomeAssistant, hass_storage:
     await store.async_load()
     assert len(store.arev_key) == 32
     assert hass_storage["ha_menu.secrets"]["data"]["arev_key"] == store.arev_key.hex()
+
+
+# ---------------------------------------------------------------- a stored menu that fails on load (6.1)
+
+
+def stored_bad(hass_storage: dict[str, Any], menu: Any) -> None:
+    """A menu file with this menu, a PIN hash of the item abc123, and a slow template."""
+    hass_storage["ha_menu.menu"] = {
+        "version": 1, "minor_version": 2, "key": "ha_menu.menu",
+        "data": {"menu": menu, "rev": "x", "saved_at": 1, "saved_by": None, "slow_templates": ["{{ 'slow' }}"]},
+    }
+    hass_storage["ha_menu.secrets"] = {
+        "version": 1, "minor_version": 2, "key": "ha_menu.secrets",
+        "data": {"pins": {"abc123": {"salt": "00", "hash": "00", "algo": "sha256", "iter": 1}}, "locks": {}, "arev_key": "11" * 32},
+    }
+
+
+def bad_menu() -> dict[str, Any]:
+    """One good item with a PIN, and one item with a template that core does not parse."""
+    return {
+        "version": 1, "title": "Home", "chips": [], "card": {"tiles": [], "title": ""},
+        "items": [
+            {"id": "abc123", "type": "action", "name": "Gate", "tap": {"action": "script.gate"}, "pin": {"mode": "check"}},
+            {"id": "abc124", "type": "info", "name": "Bad", "state": "{{ 1 | no_such_filter }}"},
+        ],
+    }
+
+
+async def test_failed_menu_stays_and_a_repair_keeps_the_pin(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    stored_bad(hass_storage, bad_menu())
+    runtime = await setup_entry(hass)
+    store = runtime.menu_store
+    # The watch gets the empty menu. The page gets the stored menu.
+    assert store.menu == EMPTY_MENU and store.rev == menu_rev(EMPTY_MENU)
+    assert [e["code"] for e in store.load_errors] == ["template_syntax"]
+    assert store.repair_menu == bad_menu() == store.page_menu
+    assert store.slow == frozenset({"{{ 'slow' }}"})
+
+    # The repair: the same items, the template corrected. The PIN hash stays.
+    good = bad_menu()
+    good["items"][1]["state"] = "{{ 1 }}"
+    result = await runtime.async_save_menu(good, store.rev, None, replace_failed=True)
+    assert result["ok"], result
+    assert store.load_errors == [] and store.repair_menu is None and store.page_menu == good
+    assert runtime.pins.is_set("abc123")
+    assert hass_storage["ha_menu.menu"]["data"]["menu"] == good
+
+
+async def test_a_save_does_not_replace_a_failed_menu_silently(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    """A save that does not say replace_failed (an old page) changes nothing: not the file, not the PINs."""
+    stored_bad(hass_storage, bad_menu())
+    runtime = await setup_entry(hass)
+    with pytest.raises(FailedMenuError):
+        await runtime.async_save_menu(copy.deepcopy(EMPTY_MENU), runtime.menu_store.rev, None)
+    assert hass_storage["ha_menu.menu"]["data"]["menu"] == bad_menu()
+    assert runtime.pins.is_set("abc123")
+    assert runtime.menu_store.load_errors
+
+
+@pytest.mark.parametrize(
+    "menu",
+    [
+        "nonsense",
+        None,
+        [],
+        {"version": 1, "items": "x"},
+        {"version": 1, "items": [None]},
+        {"version": 1, "items": [{"id": "abc123", "type": "info"}, {"id": "abc123", "type": "info", "name": "B"}]},
+        {"version": 1, "items": [{"type": "info", "name": "No id"}]},
+        {"version": 1, "items": [{"id": "abc123", "name": "No type"}]},
+        {"version": 2, "items": []},
+        {"version": 1, "items": [{"id": "abc123", "type": "toggle", "name": "A", "entity": "light.a", "states": []}]},
+    ],
+)
+async def test_a_menu_with_a_wrong_shape_goes_only_into_the_export(
+    hass: HomeAssistant, hass_storage: dict[str, Any], menu: Any
+) -> None:
+    """The editor cannot draw or correct it, so the page gets no draft. The export file has it."""
+    stored_bad(hass_storage, copy.deepcopy(menu))
+    runtime = await setup_entry(hass)
+    store = runtime.menu_store
+    assert store.menu == EMPTY_MENU and store.load_errors
+    assert store.repair_menu is None and store.page_menu == menu
+
+
+async def test_icon_changes_of_a_failed_menu_show(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    menu = bad_menu()
+    menu["items"][0]["icon"] = "mdi:no-such-icon"
+    stored_bad(hass_storage, menu)
+    store = (await setup_entry(hass)).menu_store
+    assert store.repair_menu is not None and store.repair_menu["items"][0]["icon"] == ""
+    assert [(w["path"], w["code"]) for w in store.load_warnings] == [("items[0].icon", "icon_unknown")]
+
+
+async def test_an_unknown_type_or_field_can_be_repaired(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    """A menu of a newer version, after a rollback: the page can open it."""
+    menu = bad_menu()
+    menu["items"][1] = {"id": "abc124", "type": "thing", "name": "New type"}
+    menu["items"][0]["new_field"] = 1
+    stored_bad(hass_storage, menu)
+    runtime = await setup_entry(hass)
+    assert [e["code"] for e in runtime.menu_store.load_errors] == ["not_allowed_here", "bad_value"]
+    assert runtime.menu_store.repair_menu == menu

@@ -762,6 +762,22 @@ def validate(
     return checker.errors, checker.warnings
 
 
+# The errors of a menu that the page cannot draw: a wrong JSON type, or an item
+# that has no usable id or type (DESIGN.md 6.1). The page has no control for the
+# `version` of the menu, so a menu of another version goes the way of the file too.
+SHAPE_CODES = ("bad_type", "bad_id", "duplicate_id")
+
+
+def can_repair(errors: list[Issue]) -> bool:
+    """True when the page can open a menu with these errors as a draft."""
+    return not any(
+        e["code"] in SHAPE_CODES
+        or (e["code"] == "required" and (e["path"].endswith((".id", ".type")) or e["path"] == "items"))
+        or (e["code"] == "bad_value" and e["path"] == "version")
+        for e in errors
+    )
+
+
 async def async_template_time_check(
     hass: HomeAssistant, menu: dict[str, Any], limit_s: float
 ) -> list[Issue]:

@@ -46,7 +46,7 @@ from .domains import COVER_DOMAINS, LEVEL_DOMAINS, SELECT_DOMAINS, SYSTEM_APPS, 
 from .render import Renderer, card_tiles
 from .runtime import HaMenuRuntime, get_runtime
 from .schema import async_template_time_check, find_item, menu_rev, slow_texts, validate, walk
-from .store import ConflictError, StoreClosedError
+from .store import ConflictError, FailedMenuError, StoreClosedError
 
 ERR_INVALID = "invalid"
 ERR_CONFLICT = "conflict"
@@ -141,6 +141,7 @@ async def ws_menu_get(hass: HomeAssistant, connection: ActiveConnection, msg: Ms
             "saved_at": store.saved_at,
             "saved_by": saved_by,
             "load_errors": store.load_errors,
+            "stored_menu": store.repair_menu,
             "load_warnings": store.load_warnings,
         },
     )
@@ -161,6 +162,7 @@ async def ws_menu_validate(hass: HomeAssistant, connection: ActiveConnection, ms
         vol.Required("type"): "ha_menu/menu/save",
         vol.Required("menu"): object,
         vol.Required("base_rev"): vol.Any(str, None),
+        vol.Optional("replace_failed", default=False): bool,
     }
 )
 @websocket_api.require_admin
@@ -172,9 +174,14 @@ async def ws_menu_save(hass: HomeAssistant, connection: ActiveConnection, msg: M
         connection.send_error(msg["id"], ERR_CONFLICT, "The menu was saved in another window")
         return
     try:
-        result = await runtime.async_save_menu(msg["menu"], msg["base_rev"], connection.user.id)
+        result = await runtime.async_save_menu(
+            msg["menu"], msg["base_rev"], connection.user.id, msg["replace_failed"]
+        )
     except ConflictError:
         connection.send_error(msg["id"], ERR_CONFLICT, "The menu was saved in another window")
+        return
+    except FailedMenuError:
+        connection.send_error(msg["id"], ERR_CONFLICT, "The stored menu has errors. Load the page again to repair it")
         return
     except StoreClosedError:
         connection.send_error(msg["id"], ERR_NOT_FOUND, "not_installed")
@@ -307,7 +314,7 @@ async def ws_import(hass: HomeAssistant, connection: ActiveConnection, msg: Msg)
     if (runtime := _runtime(hass, connection, msg)) is None:
         return
     try:
-        result = backup.import_file(hass, msg["data"], msg["format"], runtime.menu_store.menu)
+        result = backup.import_file(hass, msg["data"], msg["format"], runtime.menu_store.page_menu)
     except backup.ImportFailed as err:
         _send_invalid(connection, msg, err.errors, str(err))
         return
@@ -323,7 +330,7 @@ async def ws_import(hass: HomeAssistant, connection: ActiveConnection, msg: Msg)
 def ws_export(hass: HomeAssistant, connection: ActiveConnection, msg: Msg) -> None:
     if (runtime := _runtime(hass, connection, msg)) is None:
         return
-    connection.send_result(msg["id"], backup.export_file(runtime.menu_store.menu, INTEGRATION_VERSION))
+    connection.send_result(msg["id"], backup.export_file(runtime.menu_store.page_menu, INTEGRATION_VERSION))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "ha_menu/area/suggest", vol.Required("area_id"): str})
@@ -333,7 +340,7 @@ def ws_area_suggest(hass: HomeAssistant, connection: ActiveConnection, msg: Msg)
     if (runtime := _runtime(hass, connection, msg)) is None:
         return
     try:
-        result = area.suggest(hass, msg["area_id"], backup.menu_ids(runtime.menu_store.menu))
+        result = area.suggest(hass, msg["area_id"], backup.menu_ids(runtime.menu_store.page_menu))
     except area.AreaNotFound:
         connection.send_error(msg["id"], ERR_NOT_FOUND, "No area with this id")
         return

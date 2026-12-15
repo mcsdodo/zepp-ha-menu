@@ -20,7 +20,7 @@ from .const import (
     STORE_VERSION,
     STORE_WATCHES,
 )
-from .schema import Issue, drop_removed_fields, fix_icons, menu_rev, validate
+from .schema import Issue, can_repair, drop_removed_fields, fix_icons, menu_rev, validate
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +54,10 @@ class ConflictError(Exception):
     """base_rev is not the current rev (ha_menu/menu/save gives `conflict`)."""
 
 
+class FailedMenuError(Exception):
+    """The stored menu failed on load, and the save does not say that it replaces it."""
+
+
 class StoreClosedError(Exception):
     """The entry was unloaded while the save waited (ha_menu/menu/save gives `not_found`)."""
 
@@ -72,6 +76,9 @@ class MenuStore:
         # (DESIGN.md 7.5). The renderer does not render them.
         self.slow: frozenset[str] = frozenset()
         self.load_errors: list[Issue] = []
+        # With load_errors: the stored menu, with the icon changes of the load.
+        # It can have any shape. The phone never gets it.
+        self.failed_menu: Any = None
         # The icons that the load changed (fix_icons). The panel shows them
         # until the next save.
         self.load_warnings: list[Issue] = []
@@ -81,10 +88,21 @@ class MenuStore:
         # save with the same base_rev must then get ConflictError.
         self._save_lock = asyncio.Lock()
 
+    @property
+    def page_menu(self) -> Any:
+        """The menu of the export and the import diff: the stored one, also when it failed."""
+        return self.failed_menu if self.load_errors else self.menu
+
+    @property
+    def repair_menu(self) -> dict[str, Any] | None:
+        """The failed menu when the page can open it as a draft, else None (DESIGN.md 6.1)."""
+        return self.failed_menu if self.load_errors and can_repair(self.load_errors) else None
+
     async def async_load(self) -> None:
         """Load and validate. A menu that fails: keep the file, serve an empty menu."""
         data = await self.store.async_load()
         self.load_errors = []
+        self.failed_menu = None
         self.load_warnings = []
         if not data:
             return
@@ -95,20 +113,24 @@ class MenuStore:
         # An icon that the font does not have now: a new name or the default
         # icon, not an empty menu. The file does not change until a save.
         icon_issues = fix_icons(menu)
+        self.load_warnings = icon_issues
+        # Also for a menu that fails: the preview of its repair skips them (7.5).
+        slow = data.get("slow_templates") if isinstance(data, dict) else None
+        self.slow = frozenset(t for t in slow if isinstance(t, str)) if isinstance(slow, list) else frozenset()
         errors, _warnings = validate(menu, self.hass)
         if errors:
             # Template syntax counts too: a template that core does not parse now.
             self.load_errors = errors
+            self.failed_menu = menu
             _LOGGER.error(
                 "The stored HA Menu menu is not valid (%s errors, first: %s %s). "
-                "An empty menu is served. Fix it on the HA Menu page",
+                "The watch gets an empty menu. Repair the stored menu on the HA Menu page",
                 len(errors),
                 errors[0]["path"],
                 errors[0]["code"],
             )
             return
         if icon_issues:
-            self.load_warnings = icon_issues
             _LOGGER.warning(
                 "The stored HA Menu menu has %s icons that the watch font does not have "
                 "(first: %s). HA Menu uses other icons. Save the menu on the HA Menu page",
@@ -119,8 +141,6 @@ class MenuStore:
         self.rev = menu_rev(menu)
         self.saved_at = data.get("saved_at")
         self.saved_by = data.get("saved_by")
-        slow = data.get("slow_templates")
-        self.slow = frozenset(t for t in slow if isinstance(t, str)) if isinstance(slow, list) else frozenset()
 
     async def async_save(
         self,
@@ -128,20 +148,24 @@ class MenuStore:
         base_rev: str | None,
         user_id: str | None,
         slow: frozenset[str] = frozenset(),
+        replace_failed: bool = False,
     ) -> str:
         """Save a menu that validate() accepted. Return the new rev.
 
         `slow`: the template texts that failed the time check of this save (7.5).
+        `replace_failed`: the save may replace a stored menu that failed on load.
 
         The caller (ha_menu/menu/save, step 2) validates first. Raises
-        ConflictError when base_rev is not the current rev, StoreClosedError
-        after the unload.
+        ConflictError when base_rev is not the current rev, FailedMenuError when
+        the save would drop a failed menu, StoreClosedError after the unload.
         """
         async with self._save_lock:
             if self.closed:
                 raise StoreClosedError
             if base_rev != self.rev:
                 raise ConflictError(self.rev)
+            if self.load_errors and not replace_failed:
+                raise FailedMenuError
             menu = copy.deepcopy(menu)
             rev = menu_rev(menu)
             saved_at = int(clock.wall())
@@ -154,6 +178,7 @@ class MenuStore:
             self.saved_at = saved_at
             self.saved_by = user_id
             self.load_errors = []
+            self.failed_menu = None
             self.load_warnings = []
             return rev
 

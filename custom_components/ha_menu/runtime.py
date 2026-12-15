@@ -89,16 +89,20 @@ class HaMenuRuntime:
             self.hass, menu, float(self.options["template_limit_s"]), self.pins.is_set
         )
 
-    async def async_save_menu(self, menu: Any, base_rev: str | None, user_id: str | None) -> dict[str, Any]:
+    async def async_save_menu(
+        self, menu: Any, base_rev: str | None, user_id: str | None, replace_failed: bool = False
+    ) -> dict[str, Any]:
         """Validate and save (ha_menu/menu/save, step 2).
 
         Returns {ok: true, rev, warnings} or {ok: false, errors, warnings}.
-        Raises store.ConflictError when base_rev is not the current rev.
+        Raises store.ConflictError when base_rev is not the current rev, and
+        store.FailedMenuError when the stored menu failed on load and the
+        caller does not say replace_failed. Then no PIN data goes away.
         """
         errors, warnings = await self.async_validate(menu)
         if errors:
             return {"ok": False, "errors": errors, "warnings": warnings}
-        rev = await self.menu_store.async_save(menu, base_rev, user_id, slow_texts(menu, warnings))
+        rev = await self.menu_store.async_save(menu, base_rev, user_id, slow_texts(menu, warnings), replace_failed)
         self.async_saved()
         # The PIN data that the menu does not need now goes away: the hash of
         # an item with no `pin.mode: check`, the lockout of an item with no `pin`.

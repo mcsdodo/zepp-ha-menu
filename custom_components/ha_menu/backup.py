@@ -140,7 +140,7 @@ def import_file(
     return {"menu": menu, "format": "ha_menu", "notes": notes, "diff": menu_diff(saved, menu), "warnings": warnings}
 
 
-def export_file(menu: dict[str, Any], version: str) -> dict[str, Any]:
+def export_file(menu: Any, version: str) -> dict[str, Any]:
     """ha_menu/export (DESIGN.md 6.9). The PIN is not in the menu."""
     return {
         "file_name": "ha-menu.json",

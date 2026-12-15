@@ -448,3 +448,53 @@ async def test_save_with_code_not_checked(hass: HomeAssistant, ws: Any, runtime:
     assert [(w["path"], w["code"]) for w in res["warnings"]] == [("items[1].pin.mode", "code_not_checked")]
     res = await result(ws, "ha_menu/menu/validate", menu=menu)
     assert [w["code"] for w in res["warnings"]] == ["code_not_checked"]
+
+
+# ---------------------------------------------------------------- a stored menu that fails on load (5.2, 6.1)
+
+
+@pytest.fixture
+async def failed(hass: HomeAssistant, runtime: HaMenuRuntime, hass_storage: dict[str, Any]) -> dict[str, Any]:
+    """The example menu with a bad template in its first item, after a restart. Returns the stored menu."""
+    menu = copy.deepcopy(runtime.menu_store.menu)
+    menu["items"][0]["state"] = "{{ 1 | no_such_filter }}"
+    hass_storage["ha_menu.menu"]["data"]["menu"] = menu
+    await hass.config_entries.async_reload(runtime.entry.entry_id)
+    await hass.async_block_till_done()
+    return copy.deepcopy(menu)
+
+
+async def test_failed_menu_goes_to_the_page_not_to_the_phone(
+    hass: HomeAssistant, failed: dict[str, Any], ws: Any, phone: Any
+) -> None:
+    got = await result(ws, "ha_menu/menu/get")
+    assert got["menu"]["items"] == [] and got["stored_menu"] == failed
+    assert [(e["path"], e["code"]) for e in got["load_errors"]] == [("items[0].state", "template_syntax")]
+    # The export gives the stored menu, not the empty one. The import compares with it.
+    data = (await result(ws, "ha_menu/export"))["data"]
+    assert data["menu"] == failed
+    data["menu"]["items"] = data["menu"]["items"][1:]
+    data["menu"]["card"] = {"tiles": [], "title": ""}
+    imported = await result(ws, "ha_menu/import", data=data)
+    assert imported["diff"]["added"] == [] and imported["diff"]["removed"] == [failed["items"][0]["id"]]
+    # The phone gets no broken menu, and it cannot call its items.
+    answer = await (await phone.get("/api/ha_menu/menu")).json()
+    assert answer["items"] == [] and answer["card"]["tiles"] == []
+
+
+async def test_failed_menu_save_needs_replace_failed(
+    hass: HomeAssistant, failed: dict[str, Any], ws: Any, hass_storage: dict[str, Any]
+) -> None:
+    got = await result(ws, "ha_menu/menu/get")
+    msg = await call(ws, "ha_menu/menu/save", menu=got["menu"], base_rev=got["rev"])
+    assert msg["success"] is False and msg["error"]["code"] == "conflict"
+    assert hass_storage["ha_menu.menu"]["data"]["menu"] == failed
+    # A repair that still has errors changes nothing.
+    res = await result(ws, "ha_menu/menu/save", menu=failed, base_rev=got["rev"], replace_failed=True)
+    assert res["ok"] is False and res["errors"][0]["path"] == "items[0].state"
+    assert hass_storage["ha_menu.menu"]["data"]["menu"] == failed
+    del failed["items"][0]["state"]
+    res = await result(ws, "ha_menu/menu/save", menu=failed, base_rev=got["rev"], replace_failed=True)
+    assert res["ok"] is True
+    got = await result(ws, "ha_menu/menu/get")
+    assert got["menu"] == failed and got["stored_menu"] is None and got["load_errors"] == []
