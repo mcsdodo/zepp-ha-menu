@@ -7,6 +7,7 @@ import { CSS } from './styles.js'
 import { t, setLanguage } from './i18n.js'
 import { loadHaElements, forcedSimple } from './load-ha-elements.js'
 import * as F from './fields.js'
+import * as M from './model.js'
 import * as api from './api.js'
 import { Store } from './store.js'
 import { menuTab } from './tabs/menu-tab.js'
@@ -171,7 +172,7 @@ class HaMenuPanel extends HTMLElement {
       this.drawSimpleNote()
       // Draw the banners again only when the draft errors change, so the
       // preview every 10 s does not take the focus from a banner button.
-      const key = JSON.stringify(this.draftErrors())
+      const key = JSON.stringify([this.draftErrors(), s.repairErrors()])
       if (key !== this._draftErrorsKey) { this._draftErrorsKey = key; this.drawBanners() }
     })
     this.drawActions()
@@ -209,7 +210,7 @@ class HaMenuPanel extends HTMLElement {
     // key). A save changes only the text of Save: the button stays, so the
     // keyboard focus stays on it. Save stays enabled; store.save() refuses a
     // second save while one runs.
-    const key = s.dirty ? 'd' : ''
+    const key = s.dirty ? 'd' : s.canSave ? 's' : ''
     if (key === this._actionsKey && this.actions.childNodes.length) {
       if (this._saveBtn) this._saveBtn.textContent = s.busy ? t('top.saving') : t('top.save')
       return
@@ -221,18 +222,28 @@ class HaMenuPanel extends HTMLElement {
     ]
     this._saveBtn = null
     if (s.dirty) {
-      this._saveBtn = F.button(s.busy ? t('top.saving') : t('top.save'), () => s.save(), { variant: 'primary' })
+      this._saveBtn = F.button(s.busy ? t('top.saving') : t('top.save'), () => this.saveDraft(), { variant: 'primary' })
       parts.unshift(
         h('span', { class: 'dirty-note' }, t('top.unsaved')),
         F.button(t('top.discard'), async () => {
           if (await F.ask(null, t('top.discardTitle'), t('top.discardText'), t('top.discard'))) s.discard()
         }),
         this._saveBtn)
+    } else if (s.canSave) {
+      this._saveBtn = F.button(s.busy ? t('top.saving') : t('top.save'), () => this.saveDraft(), { variant: 'primary' })
+      parts.unshift(this._saveBtn)
     }
     const focus = focusKey(this.actions)
     fill(this.actions, ...parts)
     // After a save, Save and Discard go away: the focus goes to Import.
     restoreFocus(this.actions, focus, true)
+  }
+
+  // A stored menu that the page cannot open goes away with the save: ask first.
+  async saveDraft() {
+    const s = this.store
+    if (s.saved && s.saved.failed && !s.repair && !(await F.ask(null, t('repair.replaceTitle'), t('repair.replaceText'), t('repair.replace')))) return
+    s.save()
   }
 
   async exportFile() {
@@ -266,11 +277,7 @@ class HaMenuPanel extends HTMLElement {
       out.push(h('div', { class: 'banner ' + (m.kind === 'error' ? 'err' : 'ok'), role: m.kind === 'error' ? 'alert' : 'status' }, h('span', null, m.text || ''),
         F.button(t('common.close'), () => s.setMessage(null), { variant: 'plain' })))
     }
-    const le = (s.saved && s.saved.load_errors) || []
-    if (le.length) {
-      out.push(h('div', { class: 'banner err', role: 'alert' }, h('div', null, h('strong', null, t('msg.loadErrors')),
-        h('ul', { class: 'err-list' }, le.map((e) => h('li', null, typeof e === 'string' ? e : (e.message || e.code) + (e.path ? ' (' + e.path + ')' : '')))))))
-    }
+    if (s.saved && s.saved.failed) out.push(this.repairBanner())
     const lw = (s.saved && s.saved.load_warnings) || []
     if (lw.length) {
       out.push(h('div', { class: 'banner warn', role: 'status' }, h('div', null, h('strong', null, t('msg.loadWarnings')),
@@ -297,11 +304,30 @@ class HaMenuPanel extends HTMLElement {
     fill(this.banners, ...out)
   }
 
+  // The stored menu failed on load (DESIGN.md 6.1, 11.3): what to do, and the
+  // errors that are left. A click on an error opens its item. An unknown field
+  // (a menu of a newer version) has no control in the editor, so its error has
+  // the button "Remove the field".
+  repairBanner() {
+    const s = this.store
+    const errs = s.repair ? s.repairErrors() : s.saved.load_errors
+    const text = !s.repair ? t('repair.cannotOpen') : errs.length ? t('repair.howTo') : t('repair.done')
+    const line = (e) => h('li', null,
+      e.itemId ? h('a', { href: '#', onclick: (ev) => { ev.preventDefault(); this.showTab('menu'); s.select(e.itemId) } }, e.message || e.code) : (e.message || e.code),
+      ' ', e.path ? h('span', { class: 'muted mono' }, '(' + e.path + ')') : null,
+      s.repair && M.canRemoveField(e)
+        ? F.button(t('repair.removeField'), () => s.update((m) => M.removeField(m, e.path), 'repair'), { variant: 'plain' }) : null)
+    return h('div', { class: 'banner ' + (errs.length ? 'err' : 'ok'), role: errs.length ? 'alert' : 'status' },
+      h('div', null, h('strong', null, t('msg.loadErrors')), h('div', null, text),
+        errs.length ? h('ul', { class: 'err-list' }, errs.map(line)) : null),
+      s.repair ? null : F.button(t('top.export'), () => this.exportFile()))
+  }
+
   // The preview errors of the draft (ha_menu/preview with ok false) that have
-  // no item.
+  // no item. A repair has its own list with all errors.
   draftErrors() {
     const s = this.store
-    if (s.previewError !== 'invalid') return []
+    if (s.previewError !== 'invalid' || s.repair) return []
     const shown = new Set(s.saveErrors.map((e) => e.path + ' ' + e.code))
     return (s.previewInvalid || []).filter((e) => !e.itemId && !shown.has(e.path + ' ' + e.code))
   }

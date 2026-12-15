@@ -52,6 +52,16 @@ After "Check the token", "User not allowed", "Install HA Menu in HA" or an updat
 
 ![The Watches tab: the user Watch, the watch T-Rex 3 Pro 48mm, the app version, the menu version "current", the last call and the last error.](./images/panel-watches-tab.png)
 
+## The watch shows an empty menu, and the page says "The stored menu has errors"
+
+After an update of Home Assistant, or after you install an older version of HA Menu, the stored menu can fail its check. One template that HA cannot read is enough. HA Menu then keeps the stored menu and its PINs, and gives the watch an empty menu.
+
+1. Open the HA page. It shows the stored menu and a list of its errors.
+2. Select an error to open its item. Correct the item. For an unknown field, select **Remove the field**.
+3. When the page says "No errors are left", select **Save**.
+
+If the page cannot open the stored menu, select **Export file**, correct the file in a text editor, then import it.
+
 ## Away from home
 
 An HA address that only works on the home network does not work on mobile data. Put an address that the phone can reach away from home in **Second address**. The phone tries it when the first address fails.

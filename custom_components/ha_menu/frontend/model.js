@@ -535,6 +535,33 @@ export function itemIdOfPath(menu, path) {
   return item ? item.id : null
 }
 
+// True when the error goes away with the field. `not_allowed_here` of a PIN mode
+// is a wrong value of a field that the item needs: the editor corrects it.
+export function canRemoveField(err) {
+  return err.code === 'not_allowed_here' && !String(err.path || '').endsWith('.pin.mode')
+}
+
+// Removes the field at a validation path, for an error "Unknown field" of a
+// menu of a newer version (DESIGN.md 11.3). A key of the states map can have a
+// point, so each step takes the longest key that fits. A path that is not
+// there, and a list entry, change nothing.
+export function removeField(menu, path) {
+  const m = clone(menu)
+  const go = (obj, rest) => {
+    const at = /^\[(\d+)\]\.?/.exec(rest)
+    if (at) return Array.isArray(obj) ? go(obj[Number(at[1])], rest.slice(at[0].length)) : false
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !rest) return false
+    const keys = Object.keys(obj).filter((k) => rest === k || rest.startsWith(k + '.') || rest.startsWith(k + '['))
+    for (const k of keys.sort((a, b) => b.length - a.length)) {
+      if (rest === k) { delete obj[k]; return true }
+      if (go(obj[k], rest.slice(k.length).replace(/^\./, ''))) return true
+    }
+    return false
+  }
+  go(m, String(path || ''))
+  return m
+}
+
 // ---- action field (DESIGN.md 11.2, "Action selector to tap") ----
 
 // The value of the HA action selector for a tap.

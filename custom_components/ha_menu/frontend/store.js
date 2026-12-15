@@ -11,7 +11,7 @@ export class Store {
   constructor() {
     this.hass = null
     this.info = null
-    this.saved = null // {menu, rev, saved_at, saved_by, load_errors}
+    this.saved = null // {menu, rev, saved_at, saved_by, load_errors, failed, stored}
     this.draft = null
     this.selectedId = null
     this.preview = null // the last ha_menu/preview answer
@@ -43,8 +43,32 @@ export class Store {
     return (this.info && this.info.limits) || {}
   }
 
+  // The menu that the draft starts from: the saved menu, or the stored menu
+  // that failed on load and that the user repairs (DESIGN.md 6.1, 11.3).
+  get base() {
+    return this.saved && (this.saved.stored || this.saved.menu)
+  }
+
   get dirty() {
-    return !!(this.saved && this.draft && !sameMenu(this.saved.menu, this.draft))
+    return !!(this.saved && this.draft && !sameMenu(this.base, this.draft))
+  }
+
+  // True while the draft is the repair of a stored menu that failed.
+  get repair() {
+    return !!(this.saved && this.saved.stored)
+  }
+
+  // A repair can be saved with no change of the user: the errors can go away
+  // without an edit, for example after the update of another integration.
+  get canSave() {
+    return this.dirty || this.repair
+  }
+
+  // The errors of the repair: those of the load, then those of the last preview.
+  repairErrors() {
+    if (!this.repair) return []
+    const list = this.previewInvalid || this.saved.load_errors
+    return list.map((e) => Object.assign({}, e, { itemId: itemIdOfPath(this.draft, e.path) }))
   }
 
   setHass(hass) {
@@ -66,8 +90,13 @@ export class Store {
       saved_by: res.saved_by,
       load_errors: res.load_errors || [],
       load_warnings: res.load_warnings || [],
+      failed: !!(res.load_errors && res.load_errors.length),
+      stored: res.stored_menu ? normalize(res.stored_menu) : null,
     }
-    if (!keepDraft || !this.draft) this.draft = clone(this.saved.menu)
+    if (!keepDraft || !this.draft) {
+      this.draft = clone(this.base)
+      this.previewInvalid = null // the errors of the draft before
+    }
     if (this.selectedId && !find(this.draft, this.selectedId)) this.selectedId = null
     this.emit('saved', this.saved)
     this.emit('draft', { source: 'load' })
@@ -114,7 +143,7 @@ export class Store {
   }
 
   discard() {
-    this.draft = clone(this.saved.menu)
+    this.draft = clone(this.base)
     this.saveErrors = []
     this.emit('errors')
     if (this.selectedId && !find(this.draft, this.selectedId)) this.selectedId = null
@@ -140,7 +169,7 @@ export class Store {
     this.emit('busy', true)
     const menu = clone(this.draft)
     try {
-      const res = await api.menuSave(this.hass, menu, this.saved.rev)
+      const res = await api.menuSave(this.hass, menu, this.saved.rev, this.saved.failed)
       if (res && res.ok) {
         this._ownRevs.add(res.rev)
         this.saveErrors = []
@@ -202,6 +231,12 @@ export class Store {
         this.preview = res
         this.previewError = ''
         this.previewInvalid = []
+        // The banner of a repair says "No errors are left": the errors of a
+        // refused save before the correction go away too.
+        if (this.repair && this.saveErrors.length) {
+          this.saveErrors = []
+          this.emit('errors')
+        }
       } else {
         this.previewInvalid = ((res && res.errors) || []).map((e) => Object.assign({}, e, { itemId: itemIdOfPath(this.draft, e.path) }))
         this.previewError = 'invalid'

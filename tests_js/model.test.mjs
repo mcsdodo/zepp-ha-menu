@@ -348,3 +348,31 @@ test('importMarks: the safety changes of a changed item, and the safety of an ad
   assert.deepEqual(keys(null, { type: 'action', tap: { action: 'script.x' } }), ['import.markNoSafety!'])
   assert.deepEqual(keys(null, toggle), [])
 })
+
+test('canRemoveField: a field that is not allowed, but not the mode of a PIN', () => {
+  assert.equal(M.canRemoveField({ code: 'not_allowed_here', path: 'items[0].new' }), true)
+  assert.equal(M.canRemoveField({ code: 'not_allowed_here', path: 'items[0].pin.field' }), true)
+  assert.equal(M.canRemoveField({ code: 'not_allowed_here', path: 'items[0].pin.mode' }), false)
+  assert.equal(M.canRemoveField({ code: 'bad_value', path: 'items[0].type' }), false)
+})
+
+test('removeField: removes the field at a validation path', () => {
+  const m = {
+    version: 1, extra: 1, chips: [{ id: 'cccccc', text: 'x', foo: 1 }], card: { tiles: [] },
+    items: [
+      { id: 'aaaaaa', type: 'action', name: 'A', tap: { action: 'a.b', new: 1 }, states: { 'a.b': { text: 'x', bad: 1 } } },
+      { id: 'bbbbbb', type: 'group', name: 'G', items: [{ id: 'dddddd', type: 'info', name: 'I', later: true }] },
+    ],
+  }
+  const before = JSON.stringify(m)
+  assert.equal('extra' in M.removeField(m, 'extra'), false)
+  assert.deepEqual(M.removeField(m, 'chips[0].foo').chips[0], { id: 'cccccc', text: 'x' })
+  assert.deepEqual(M.removeField(m, 'items[0].tap.new').items[0].tap, { action: 'a.b' })
+  // A key of the states map can have a point.
+  assert.deepEqual(M.removeField(m, 'items[0].states.a.b.bad').items[0].states, { 'a.b': { text: 'x' } })
+  assert.deepEqual(M.removeField(m, 'items[1].items[0].later').items[1].items[0], { id: 'dddddd', type: 'info', name: 'I' })
+  // A path that is not there changes nothing. An item is never removed.
+  assert.deepEqual(M.removeField(m, 'items[5].name'), m)
+  assert.deepEqual(M.removeField(m, 'items[0]'), m)
+  assert.equal(JSON.stringify(m), before)
+})

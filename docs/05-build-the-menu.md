@@ -188,7 +188,7 @@ How the card works on the watch: [Use it on the watch](./06-use-on-the-watch.md#
 
 ## Export and import
 
-- **Export file** (header) saves the menu as `ha-menu.json`. The file has no PIN.
+- **Export file** (header) saves the menu as `ha-menu.json`. The file has no PIN. If the stored menu has errors, the file has that menu with its errors.
 - **Import file** (header), or **Choose ha-menu.json...** on the Settings tab, reads an export file.
 - **Import from a URL** (Settings tab): your browser reads the URL, not HA. A server can block it (CORS).
 - The import shows the changes before the save: the format, "Added: N, changed: N, removed: N", one line for each added or changed item with what a tap does, the safety changes (for example "PIN removed"), and notes. **Review and save**, then **Replace the menu**, replaces the whole menu. A menu file can call any HA action: import only a file that you trust. **Cancel** changes nothing.

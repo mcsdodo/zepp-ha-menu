@@ -68,7 +68,7 @@ export async function openImportDialog(store, data) {
   }
   const menu = M.normalize(res.menu)
   const diff = res.diff || { added: [], changed: [], removed: [] }
-  const savedMenu = (store.saved && store.saved.menu) || M.emptyMenu()
+  const savedMenu = store.base || M.emptyMenu()
   const counts = { added: diff.added.length, changed: diff.changed.length, removed: diff.removed.length }
   const itemOf = (id, m) => { const f = M.find(m, id); return f ? f.item : null }
   // One line for each added or changed item: the name, the type, what a tap

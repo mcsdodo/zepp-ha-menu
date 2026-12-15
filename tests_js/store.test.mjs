@@ -108,3 +108,67 @@ test('onEvent: an own rev hides only its own event, not a later save of the same
   s.onEvent({ event: 'saved', rev: 'rev-A1' })
   assert.equal(s.message && s.message.kind, 'conflict')
 })
+
+// ---- a stored menu that failed on load (DESIGN.md 6.1, 11.3) ----
+
+const ERR = { path: 'items[0].state', code: 'template_syntax', message: 'No filter named x' }
+
+// A store after menu/get with a failed menu. stored: the menu, or null when the page cannot draw it.
+function failedStore(stored, handlers = {}) {
+  const r = makeStore(Object.assign({ 'ha_menu/pin/status': async () => ({ items: {} }) }, handlers))
+  r.s.setSaved({ menu: { version: 1, items: [] }, rev: 'r0', load_errors: [ERR], stored_menu: stored })
+  return r
+}
+
+test('repair: the stored menu is the draft, and Save is there before a change', () => {
+  const { s } = failedStore(menu('Bad'))
+  assert.equal(s.draft.items[0].name, 'Bad')
+  assert.equal(s.saved.menu.items.length, 0)
+  // No change of the user yet: no "unsaved" question of the browser.
+  assert.equal(s.dirty, false)
+  assert.equal(s.canSave, true)
+  rename(s, 'Good')
+  assert.equal(s.dirty, true)
+})
+
+test('repair: Discard goes back to the stored menu, not to the empty menu', () => {
+  const { s } = failedStore(menu('Bad'))
+  s.update((m) => Object.assign({}, m, { items: [] }))
+  s.discard()
+  assert.equal(s.draft.items[0].name, 'Bad')
+})
+
+test('repair: the save says replace_failed, and a normal save does not', async () => {
+  const { s, sent } = failedStore(menu('Bad'), { 'ha_menu/menu/save': async () => ({ ok: true, rev: 'r1', warnings: [] }) })
+  assert.equal(await s.save(), true)
+  assert.equal(s.saved.failed, false)
+  assert.equal(s.canSave, false)
+  rename(s, 'B')
+  await s.save()
+  const saves = sent.filter((m) => m.type === 'ha_menu/menu/save')
+  assert.equal(saves[0].replace_failed, true)
+  assert.equal(saves[0].menu.items[0].name, 'Bad')
+  assert.equal('replace_failed' in saves[1], false)
+})
+
+test('repair: a menu that the page cannot draw gives an empty draft', () => {
+  const { s } = failedStore(null)
+  assert.equal(s.saved.failed, true)
+  assert.equal(s.repair, false)
+  assert.equal(s.draft.items.length, 0)
+  assert.equal(s.canSave, false)
+})
+
+test('repair: the error list follows the preview of the draft', async () => {
+  let answer = { ok: false, errors: [ERR] }
+  const { s } = failedStore(menu('Bad'), { 'ha_menu/preview': async () => answer })
+  assert.deepEqual(s.repairErrors().map((e) => e.itemId), ['aaaaaa'])
+  await s.runPreview()
+  assert.equal(s.repairErrors().length, 1)
+  // The errors of a refused save go away with the last error of the draft.
+  s.saveErrors = [ERR]
+  answer = { ok: true, records: {} }
+  await s.runPreview()
+  assert.deepEqual(s.repairErrors(), [])
+  assert.deepEqual(s.saveErrors, [])
+})

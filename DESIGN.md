@@ -1474,6 +1474,12 @@ The live template preview uses the core `render_template` subscription in both c
 
 The tabs Menu, Shortcut card, Watches, Settings. The buttons "Import file" and "Export file" (as on the Main board). "Save" and "Discard" show when the draft differs from the saved menu. A save sends `ha_menu/menu/save` with `base_rev`. A `conflict` error shows "The menu was saved in another window. Load it again?". The panel subscribes with `ha_menu/subscribe` and shows the same text when another window saves.
 
+**The stored menu has errors** (`load_errors`, 6.1). A red banner says it: "The stored menu has errors. The watch gets an empty menu until you save a good one."
+
+- With `stored_menu`: the draft is the stored menu, and "Discard" goes back to it. "Save" shows also with no change. The banner lists the errors of the last preview: a click on an error opens its item. An error `not_allowed_here` (an unknown field, for example of a newer version, or a field that the type does not have) has the button "Remove the field", but not for a `pin.mode`: the editor corrects it. The Settings tab lists the PINs of the stored menu. With no errors left, the banner says "No errors are left. Save the menu to send it to the watch."
+- Without `stored_menu`: the draft is an empty menu. The banner says to export the file, correct it and import it, and has the button "Export file". "Save" asks "Replace the stored menu?" first, with the line that the PINs of items that are not in the new menu go away.
+- Both send `replace_failed: true` with the save. The import replaces the menu after its own question (11.8).
+
 ### 11.4 Menu tab (board `Main.dc.html`)
 
 Three columns.
@@ -1527,7 +1533,7 @@ A table from `ha_menu/watches/list`: HA user, Watch (model name), App version (w
 | `frontend/load-ha-elements.js` | the load trick (11.2) |
 | `frontend/fields.js` | the field functions with the fallback |
 | `frontend/api.js` | one function for each websocket command of section 5 |
-| `frontend/model.js` | pure functions: new id, add, move, delete, type change, draft diff, tile slots, the export file check of the import, the line and the marks of an imported item (11.8). No DOM, no `hass`. |
+| `frontend/model.js` | pure functions: new id, add, move, delete, type change, draft diff, tile slots, the removal of an unknown field, the export file check of the import, the line and the marks of an imported item (11.8). No DOM, no `hass`. |
 | `frontend/tabs/menu-tab.js`, `card-tab.js`, `watches-tab.js`, `settings-tab.js` | the tabs |
 | `frontend/components/item-list.js`, `item-editor.js`, `watch-preview.js`, `import-dialog.js`, `area-dialog.js`, `token-dialog.js` | the parts |
 | `frontend/components/template-field.js`, `pin-control.js`, `row-text.js` | a template field with its live preview; the PIN state and buttons; the state line and the tone of a row as the watch shows them (8.5) |

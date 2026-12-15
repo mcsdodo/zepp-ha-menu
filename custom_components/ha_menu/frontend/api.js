@@ -7,7 +7,9 @@ const call = (hass, type, params = {}) => hass.callWS(Object.assign({ type }, pa
 export const info = (hass) => call(hass, 'ha_menu/info')
 export const menuGet = (hass) => call(hass, 'ha_menu/menu/get')
 export const menuValidate = (hass, menu) => call(hass, 'ha_menu/menu/validate', { menu })
-export const menuSave = (hass, menu, baseRev) => call(hass, 'ha_menu/menu/save', { menu, base_rev: baseRev })
+// replaceFailed: the save may replace a stored menu that failed on load (DESIGN.md 6.1).
+export const menuSave = (hass, menu, baseRev, replaceFailed = false) => call(hass, 'ha_menu/menu/save',
+  Object.assign({ menu, base_rev: baseRev }, replaceFailed ? { replace_failed: true } : {}))
 export const preview = (hass, menu) => call(hass, 'ha_menu/preview', { menu })
 
 // params: {value?, option?, button?, pin?}

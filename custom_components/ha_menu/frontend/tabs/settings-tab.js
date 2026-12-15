@@ -144,7 +144,7 @@ class SettingsTab extends HTMLElement {
   drawPins() {
     for (const d of this.pinDisposers || []) d()
     this.pinDisposers = []
-    const menu = this.store.saved && this.store.saved.menu
+    const menu = this.store.base
     const items = []
     if (menu) M.walk(menu, (it) => { if (it.pin && it.pin.mode === 'check') items.push(it) })
     const rows = items.map((it) => {
