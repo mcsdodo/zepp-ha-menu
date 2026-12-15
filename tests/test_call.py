@@ -309,6 +309,90 @@ async def test_toggle_wait_capped_by_budget(
     assert hass.loop.time() - start < 0.4
 
 
+# A lock, a cover and a valve have a motor: the state can come after the toggle wait.
+MOTOR_MENU: dict[str, Any] = {
+    **CALL_MENU,
+    "items": [
+        {"id": "lok001", "type": "toggle", "name": "Lock", "entity": "lock.front_door"},
+        {"id": "cvt001", "type": "toggle", "name": "Garage", "entity": "cover.garage_door"},
+        {"id": "vlv001", "type": "toggle", "name": "Water", "entity": "valve.water"},
+        {"id": "bed001", "type": "toggle", "name": "Bed", "entity": "light.bed_light"},
+    ],
+}
+
+
+def motor_body(item_id: str, **extra: Any) -> dict[str, Any]:
+    item = next(i for i in MOTOR_MENU["items"] if i["id"] == item_id)
+    return {"id": item_id, "arev": item_arev(item, AREV_KEY[0]), "request_id": rid(), **extra}
+
+
+@pytest.fixture
+async def motors(hass: HomeAssistant, calls: HaMenuRuntime, services: ServiceLog) -> HaMenuRuntime:
+    """The services run, and the entities do not change by themselves."""
+
+    async def valve(call: Any) -> None:
+        services.calls.append(call)
+
+    hass.services.async_register("valve", "open_valve", valve)
+    hass.services.async_register("valve", "close_valve", valve)
+    services.no_change.update({"lock.front_door", "cover.garage_door", "light.bed_light"})
+    await save_menu(calls, MOTOR_MENU)
+    return calls
+
+
+async def test_slow_lock_is_pending_not_unchanged(
+    hass: HomeAssistant, phone: Any, motors: HaMenuRuntime, services: ServiceLog
+) -> None:
+    """unlocked -> locking (in the wait) -> locked (after the wait)."""
+    hass.states.async_set("lock.front_door", "unlocked")
+    hass.loop.call_later(0.1, lambda: hass.states.async_set("lock.front_door", "locking"))
+    data = motor_body("lok001", on=False)
+    status, answer = await post(phone, data)
+    assert services.last().service == "lock"
+    assert status == 200 and answer["ok"] is True
+    assert (answer["item"]["raw"], answer["item"]["on"]) == ("locking", False)
+    assert answer["pending"] is True
+    # The call ended: no guard. The stored answer has the same pending.
+    assert motors.calls.guard == {}
+    hass.states.async_set("lock.front_door", "locked")
+    status, again = await post(phone, data)
+    assert again == {**answer, "replay": True}
+    assert len(services.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("item_id", "entity", "before", "after", "on", "pending"),
+    [
+        # No report of the motor in the wait: HA does not know the result yet.
+        ("lok001", "lock.front_door", "unlocked", "unlocked", False, True),
+        ("lok001", "lock.front_door", "locked", "locked", True, True),
+        ("cvt001", "cover.garage_door", "closed", "closed", False, True),
+        ("cvt001", "cover.garage_door", "open", "open", True, True),
+        ("vlv001", "valve.water", "closed", "closed", False, True),
+        # The old on is gone: a normal good answer.
+        ("lok001", "lock.front_door", "unlocked", "locked", False, False),
+        ("lok001", "lock.front_door", "locked", "unlocking", True, False),
+        ("cvt001", "cover.garage_door", "closed", "opening", False, False),
+        ("cvt001", "cover.garage_door", "open", "closing", True, False),
+        # A known failure: "unchanged" on the watch, as before.
+        ("lok001", "lock.front_door", "unlocked", "jammed", False, False),
+        ("lok001", "lock.front_door", "unlocked", "unavailable", False, False),
+        ("lok001", "lock.front_door", "unlocked", "unknown", False, False),
+        # No motor: as before.
+        ("bed001", "light.bed_light", "off", "off", False, False),
+    ],
+)
+async def test_toggle_answer_at_the_end_of_the_wait(
+    hass: HomeAssistant, phone: Any, motors: HaMenuRuntime,
+    item_id: str, entity: str, before: str, after: str, on: bool, pending: bool,
+) -> None:
+    hass.states.async_set(entity, before)
+    hass.loop.call_later(0.1, lambda: hass.states.async_set(entity, after))
+    status, answer = await post(phone, motor_body(item_id, on=on))
+    assert status == 200 and answer["item"]["raw"] == after
+    assert answer.get("pending", False) is pending
+
+
 # ---------------------------------------------------------------- action data, context, event
 
 

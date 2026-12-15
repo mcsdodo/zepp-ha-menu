@@ -212,7 +212,7 @@ Why a focus ring, and SELECT held for the refresh: this is the Zepp OS practice,
 - **Records.** A record from `STATES` or from a `CALL` answer replaces the old record of the item whole. The static fields of the item stay.
 - **Request id.** The watch makes a new request id for each tap. A retry from the card sends the same id. HA keeps the answer of each id for 120 s and does not run the action twice. HA refuses a second call of an item while its first call runs ("ešte beží"), for at most the time of the call plus 30 s. "Stop" on a cover is never refused because of a running "Otvoriť" or "Zatvoriť".
 - **No answer.** The watch waits 8 s from the tap. The Side Service gives HA the rest of that time as the budget of the call. If the action takes longer, HA answers that it still runs ("odoslané"), and the action goes on in HA.
-- **Toggle.** The watch sends the `on` that the row shows. HA turns the entity off when `on` is true, and on when it is false. Then HA waits up to 2 s for the new state, and answers with it.
+- **Toggle.** The watch sends the `on` that the row shows. HA turns the entity off when `on` is true, and on when it is false. Then HA waits up to 2 s for the new state, and answers with it. A lock, a cover or a valve can need more time. If its state did not change in the wait, HA answers "odoslané", and the watch reads the states at once. A jammed lock and an entity that is not available do not get this answer.
 - **Versions.** Each request has the API version and the version name of the app, the model of the watch (`deviceSource`) and a short key of the watch, in headers. HA answers with its API version and the oldest app API that it serves. If one side is too old, the watch shows "Aktualizuj aplikáciu" or "Aktualizuj HA Menu v HA".
 - **Token.** The token belongs to a normal HA user, not an administrator. The button "Make a watch token" on the HA page makes the user "Watch" and its long-lived token, and shows the token once. HA Menu answers only users in its list of allowed users; an empty list means no phone has access. The token can still call other HA actions directly, so keep the phone locked.
 
@@ -263,7 +263,7 @@ The texts of the Settings App follow the language of the phone. The table shows 
 | App or integration too old | a red strip "Aktualizuj aplikáciu" or "Aktualizuj HA Menu v HA". |
 | The action failed in HA | the row shows "Akcia zlyhala". |
 | A call of the item still runs | the row shows "ešte beží". No 10 s wait. |
-| HA has the action, but it is not done in the time of the call | the row shows "odoslané", then the watch reads the states at once. |
+| HA has the action, but it is not done in the time of the call, or a lock, a cover or a valve did not change its state yet | the row shows "odoslané", then the watch reads the states at once. |
 | The item or its value is not right | the row shows "Chybná položka" or "Chybná hodnota". |
 | A PIN item with no PIN set in HA | the row shows "Nastav PIN v HA". |
 | Other HTTP error | the row shows "Chyba: HTTP <code>". |

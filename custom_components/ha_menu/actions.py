@@ -51,6 +51,7 @@ from .domains import (
     level_call,
     level_spec,
     level_value_ok,
+    result_is_late,
     select_options,
     toggle_service,
 )
@@ -393,6 +394,10 @@ class CallManager:
             await self.runtime.pins.async_good(item["id"])
         if item.get("type") == "toggle" and resolved.sent_on is not None:
             await self._toggle_wait(item["entity"], resolved.sent_on, deadline)
+            if result_is_late(item["entity"], self.hass.states.get(item["entity"]), resolved.sent_on):
+                # A slow motor. No `pending` here gives "unchanged" on the watch,
+                # and the next tap can then undo the action (DESIGN.md 4.6).
+                return 200, {"ok": True, "pending": True, "item": (record or self._record_now)(item)}
         return 200, {"ok": True, "item": (record or self._record_now)(item)}
 
     @staticmethod

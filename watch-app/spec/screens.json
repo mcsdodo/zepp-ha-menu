@@ -103,7 +103,7 @@
       "text": [
         "A `group` item opens this screen. The title is the `title` of the group, with a back button.",
         "Each `toggle` row shows the state of its entity and a pill in the accent color when on. A tap sends `turn_on` or `turn_off` of the entity (for a light: `light.turn_on` or `light.turn_off`), from the state that the row shows. The pill moves at once, then follows the state in the answer.",
-        "HA waits up to 2 s for the new state before it answers. If the state did not change, the pill goes back and the row shows \"nezmenené\"."
+        "HA waits up to 2 s for the new state before it answers. If the state did not change, the pill goes back and the row shows \"nezmenené\". A lock, a cover or a valve that needs more time shows \"odoslané\", then its state."
       ]
     },
     {

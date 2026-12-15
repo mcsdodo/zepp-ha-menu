@@ -50,6 +50,15 @@ TOGGLE_DOMAINS: dict[str, dict[str, Any]] = {
     },
 }
 
+# Toggle domains with a motor (DESIGN.md 4.6 step 14). At the end of the toggle
+# wait with the old `on`, these states do not tell the result of the call.
+# Not in the list, so a known result: jammed, unavailable, unknown.
+LATE_STATES: dict[str, tuple[str, ...]] = {
+    "lock": ("locked", "locking", "unlocked", "unlocking", "open", "opening"),
+    "cover": ("open", "opening", "closed", "closing"),
+    "valve": ("open", "opening", "closed", "closing"),
+}
+
 # Level domains (DESIGN.md 6.6, M4). None: from the entity attribute.
 LEVEL_DOMAINS: dict[str, dict[str, Any]] = {
     "light": {"min": 0, "max": 100, "step": 10, "unit": "%", "service": "light.turn_on"},
@@ -101,6 +110,12 @@ def is_on(entity_id: str, state: State | None) -> bool:
     """Return True when the state is an on state of its toggle domain."""
     spec = TOGGLE_DOMAINS.get(domain_of(entity_id))
     return bool(spec and state is not None and state.state in spec["on_states"])
+
+
+def result_is_late(entity_id: str, state: State | None, sent_on: bool) -> bool:
+    """True when a toggle ran, but its state does not tell the result yet."""
+    late = LATE_STATES.get(domain_of(entity_id), ())
+    return state is not None and state.state in late and is_on(entity_id, state) == sent_on
 
 
 def toggle_service(entity_id: str, on_now: bool) -> str:
