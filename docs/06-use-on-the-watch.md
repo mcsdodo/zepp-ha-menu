@@ -110,7 +110,7 @@ The card of HA Menu is in the card list of the watch. It shows 4 tiles: the 3 ti
 
 ## Language
 
-The watch texts are in English or Slovak. The language of the watch decides. Other languages get English. The names, the state texts of templates and the chip texts come from HA as you wrote them. The watch translates the plain HA states, for example `locked`.
+The watch texts are in English or Slovak. The language of the watch decides. Other languages get English. The names, the state texts of templates and the chip texts come from HA as you wrote them. The watch translates the plain HA states, for example `locked`. Other states, for example `armed_away`, show the word of HA in the language of the HA system.
 
 ## The shortcut button
 

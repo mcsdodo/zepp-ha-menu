@@ -236,7 +236,7 @@ The texts of the Settings App follow the language of the phone. The table shows 
 
 - The watch texts are in English and Slovak. The language of the watch decides. Other languages get English. The card uses the same texts.
 - The Settings App texts follow the language of the phone. The HA page follows the language of the HA user.
-- The names, the state texts from templates and the chip texts come from HA as the operator wrote them. The watch translates the plain HA states (`on`, `off`, `locked`, `open`, `closed`, ...), for example `locked` to "zamknuté".
+- The names, the state texts from templates and the chip texts come from HA as the operator wrote them. The watch translates the plain HA states (`on`, `off`, `locked`, `open`, `closed`, ...), for example `locked` to "zamknuté". For another state of HA, the row shows the word of HA in the language of the HA system, for example `armed_away` as "Armed away". A state with no word in HA shows as it is.
 - All watch texts and their Slovak words: [DESIGN.md](../../DESIGN.md), section 8.9.
 
 ## Setup and demo

@@ -896,15 +896,23 @@ When `state` is `""`, the record gets:
 | Type | `state` | `raw` |
 |---|---|---|
 | `action` | `""` (the watch shows the tap hint) | the entity state, or `""` |
-| `toggle` | `""` (the watch translates `raw`) | the entity state |
-| `info` | a numeric entity state with its unit: `"21.5 °C"`; else `""`. A `sensor` number has the display precision of HA (below). | the entity state, never rounded |
+| `toggle` | `""` (the watch translates `raw`), or the word of HA (below) | the entity state |
+| `info` | a numeric entity state with its unit: `"21.5 °C"`; else `""`, or the word of HA (below). A `sensor` number has the display precision of HA (below). | the entity state, never rounded |
 | `group` | `""` (the watch counts the toggle children: "N of M on") | `""` |
-| `cover` | `""` | the entity state |
+| `cover` | `""`, or the word of HA (below) | the entity state |
 | `level` | the current value and the unit: `"60 %"`; unavailable: `""` | the entity state |
 | `select` | the current option | the entity state |
 | `app` | `""` | `""` |
 
-The watch shows `state` when it is not empty. Else it shows its own text for a known `raw` value (`on`, `off`, `unavailable`, `unknown`, `locked`, `unlocked`, `locking`, `unlocking`, `open`, `closed`, `opening`, `closing`, `jammed`), else `raw` as it is (8.9). So the integration sends no language text of its own.
+The watch shows `state` when it is not empty. Else it shows its own text for a known `raw` value (`on`, `off`, `unavailable`, `unknown`, `locked`, `unlocked`, `locking`, `unlocking`, `open`, `closed`, `opening`, `closing`, `jammed`), else `raw` as it is (8.9).
+
+**The word of HA.** For a state that the watch does not know, the integration sends the word of HA in `state`, for example `armed_away` as "Armed away". Only for `toggle`, `info` and `cover`, only when `state` is still `""` after step 10 of 7.2, and only when no template of the item failed (else the watch could not show "template error"). `raw` does not change.
+
+- The order is the order of `async_translate_state` of HA (read, `ha/helpers/translation.py` line 516): the text of the entity (platform and `translation_key` of the entity registry), then the text of the device class, then the text of the domain. With no word, or with a word equal to `raw`, `state` stays `""`.
+- The language is the language of the HA system (`hass.config.language`). The watch sends no language, and all watches share one cache of records (7.5).
+- The known states above stay with the watch, in the watch language.
+- The integration reads only the translation cache of HA, so a render reads no file and does not wait. While HA has no texts in the cache, `state` stays `""`.
+- The integration has no state words of its own: all words come from HA.
 
 **Display precision.** The default line of an `info` item with a `sensor` entity uses `async_rounded_state` of HA (read, `ha/components/sensor/__init__.py` line 148): the precision that the user set on the entity, else the precision that the integration gives. With no precision in the entity registry, the number stays as it is. The decimal mark is a point. Only a text to read is rounded: `raw`, the key of the `states` map, a template and the `level` value keep the full number.
 
@@ -922,6 +930,7 @@ The integration renders the items of the menu in menu order, parents before chil
 8. `icon` (7.4).
 9. `confirm.when`, with the truth rule of step 2. The record `confirm` is the confirm text when a confirm is needed now, else `""`.
 10. Type fields: `on` (toggle), `level`, `options` and `option` (select), `position` (cover), `pin` and `pin_locked`, `count` (group).
+11. The word of HA (7.1), cut to 64 characters. It comes last, so it changes only the text: the key of the `states` map, the color, the mark, `on` and `confirm.when` use the raw state.
 
 Default colors and marks of 2 domains (only when the item has no `states` map and no `color`):
 
@@ -1634,6 +1643,7 @@ zepp-ha-menu/
     render.py           records, chips, card title, 2 s cache, timing
     icons.py            font list from frontend/icons.json, domain and type defaults
     domains.py          the tables of 6.6
+    words.py            the word of HA for a state (7.1)
     actions.py          the steps of 4.6: replay, guard, confirm, PIN, run, toggle wait, event
     pin.py              PIN hash, check, lockout
     http_api.py         the 5 views

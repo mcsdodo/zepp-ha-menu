@@ -71,7 +71,7 @@ Pictures of the editor of each type: [Action](./images/panel-item-action.png), [
 
 The state line is the second line of a row. Choose one:
 
-- **From the state**: the state of the entity. A table can change the text, the color and the mark of each HA state. Add a row for each state, and "any other" for all other states. With no rows, the watch shows the state. An info item shows the number of a sensor with the decimals that HA shows. To change them, open the entity in HA, Settings, "Display precision". The watch translates the plain HA states, for example `locked`.
+- **From the state**: the state of the entity. A table can change the text, the color and the mark of each HA state. Add a row for each state, and "any other" for all other states. With no rows, the watch shows the state. An info item shows the number of a sensor with the decimals that HA shows. To change them, open the entity in HA, Settings, "Display precision". The watch translates the plain HA states, for example `locked`. Other states show the word of HA, for example "Armed away", in the language of the HA system. The table always uses the state of HA, for example `armed_away`.
 - **Template**: an HA template, for example `{{ states('sensor.outside_temperature') | round(1) }} °C`. The live preview shows the result, or the error in red. The table then applies to the result of the template.
 
 ![The block "State line", "Template", with the template of Outside and the live result 15.6 °C.](./images/panel-template.png)

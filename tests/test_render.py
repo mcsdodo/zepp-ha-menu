@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+import re
 from typing import Any
 from unittest.mock import patch
 
@@ -9,13 +11,16 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import TemplateError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import entity_registry as er, translation
 
 from custom_components.ha_menu import icons
 from custom_components.ha_menu.render import Renderer, card_select, truth
 from custom_components.ha_menu.runtime import HaMenuRuntime, get_runtime
+from custom_components.ha_menu.words import WATCH_STATES
 
 from .conftest import load_fixture, save_menu
+
+REPO = Path(__file__).parent.parent
 
 
 @pytest.fixture
@@ -279,6 +284,95 @@ async def test_level_value_is_not_rounded(renderer: Renderer, hass: HomeAssistan
     er.async_get(hass).async_get_or_create("number", "test", "gain", suggested_object_id="gain")
     rec = records(renderer, {"id": "aaaaa1", "type": "level", "name": "Gain", "entity": "number.gain"})["aaaaa1"]
     assert rec["state"] == "1.25" and rec["level"]["value"] == 1.25
+
+
+def info(item_id: str, entity: str, **fields: Any) -> dict[str, Any]:
+    return {"id": item_id, "type": "info", "name": "N", "entity": entity, **fields}
+
+
+@pytest.fixture
+async def words_sk(hass: HomeAssistant, renderer: Renderer) -> Renderer:
+    """HA in Slovak, with the state words of some integrations, as after a start of HA."""
+    hass.config.language = "sk"
+    await translation.async_load_integrations(
+        hass, {"alarm_control_panel", "binary_sensor", "cover", "moon", "sensor", "update", "vacuum"}
+    )
+    return renderer
+
+
+async def test_word_of_ha_for_a_state_that_the_watch_does_not_know(words_sk: Renderer, hass: HomeAssistant) -> None:
+    moon = er.async_get(hass).async_get_or_create(
+        "sensor", "moon", "m1", suggested_object_id="moon", translation_key="phase"
+    )
+    hass.states.async_set(moon.entity_id, "full_moon")
+    hass.states.async_set("vacuum.robot", "returning")
+    hass.states.async_set("alarm_control_panel.home", "armed_away")
+    hass.states.async_set("cover.garage_door", "stopped")
+    hass.states.async_set("sensor.word", "free_text")
+    cover = {"id": "aaaaa6", "type": "cover", "name": "C", "entity": "cover.garage_door"}
+    recs = records(
+        words_sk,
+        info("aaaaa1", moon.entity_id), info("aaaaa2", "vacuum.robot"), info("aaaaa3", "alarm_control_panel.home"),
+        info("aaaaa4", "sensor.word"), cover,
+    )
+    assert {k: (r["state"], r["raw"]) for k, r in recs.items()} == {
+        "aaaaa1": ("Spln", "full_moon"),
+        "aaaaa2": ("Návrat do doku", "returning"),
+        "aaaaa3": ("Zabezpečený v neprítomnosti", "armed_away"),
+        "aaaaa4": ("", "free_text"),
+        "aaaaa6": ("Zastavené", "stopped"),
+    }
+
+
+async def test_watch_keeps_its_own_words(words_sk: Renderer, hass: HomeAssistant) -> None:
+    await translation.async_load_integrations(hass, {"lock", "light"})
+    items = []
+    for n, (itype, entity, state) in enumerate((
+        ("toggle", "lock.front_door", "locked"), ("info", "lock.back_door", "jammed"),
+        ("toggle", "light.x", "on"), ("cover", "cover.garage_door", "opening"), ("info", "vacuum.robot", "unavailable"),
+    )):
+        hass.states.async_set(entity, state)
+        items.append({"id": f"aaaaa{n}", "type": itype, "name": "N", "entity": entity})
+    assert [r["state"] for r in records(words_sk, *items).values()] == [""] * 5
+
+
+def test_watch_states_are_the_list_of_the_watch() -> None:
+    source = (REPO / "watch-app/app/shared/texts.js").read_text(encoding="utf-8")
+    keys = re.search(r"STATE_KEYS = \{(.*?)\}", source, re.S)
+    assert keys is not None
+    assert set(re.findall(r"^\s*'?(\w+)'?:", keys[1], re.M)) == WATCH_STATES
+
+
+async def test_word_of_ha_changes_only_the_text(words_sk: Renderer, hass: HomeAssistant) -> None:
+    """The key of the states map, the color, confirm.when and the tap hint use the raw state."""
+    hass.states.async_set("vacuum.robot", "docked")
+    states = {"docked": {"color": "ok", "mark": "lock"}, "V doku": {"color": "bad"}}
+    recs = records(
+        words_sk,
+        info("aaaaa1", "vacuum.robot", states=states),
+        info("aaaaa2", "vacuum.robot", states={"docked": {"text": "Doma"}}),
+        info("aaaaa3", "vacuum.robot", state="{{ states('vacuum.robot') }}"),
+        info("aaaaa4", "vacuum.robot", state="{{ 1 / 0 }}"),
+        {
+            "id": "aaaaa5", "type": "action", "name": "A", "entity": "vacuum.robot", "tap": {"action": "vacuum.start"},
+            "confirm": {"text": "Štart?", "when": "{{ is_state('vacuum.robot', 'docked') }}"},
+        },
+    )
+    first = recs["aaaaa1"]
+    assert (first["state"], first["raw"], first["color"], first["mark"]) == ("V doku", "docked", "ok", "lock")
+    assert recs["aaaaa2"]["state"] == "Doma"
+    assert recs["aaaaa3"]["state"] == "docked"
+    # The watch shows "template error" only with an empty state.
+    assert (recs["aaaaa4"]["state"], recs["aaaaa4"]["error"]) == ("", "template")
+    assert (recs["aaaaa5"]["state"], recs["aaaaa5"]["confirm"]) == ("", "Štart?")
+
+
+async def test_no_word_before_the_translations_load(renderer: Renderer, hass: HomeAssistant) -> None:
+    """No load and no error in the render: the watch shows the raw state, as before."""
+    hass.config.language = "de"
+    hass.states.async_set("vacuum.robot", "docked")
+    rec = records(renderer, info("aaaaa1", "vacuum.robot"))["aaaaa1"]
+    assert (rec["state"], rec["raw"]) == ("", "docked")
 
 
 async def test_state_cut_to_64(renderer: Renderer) -> None:

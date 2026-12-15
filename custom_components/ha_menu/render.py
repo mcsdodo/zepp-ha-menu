@@ -30,6 +30,7 @@ from .domains import (
     whole,
 )
 from .schema import is_hidden, item_arev, walk
+from .words import state_word
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,6 +56,8 @@ DOMAIN_DEFAULTS: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 CONFIRM_TYPES = ("action", "toggle", "cover")
+# The types whose empty state line shows the raw state on the watch.
+WORD_TYPES = ("toggle", "info", "cover")
 PIN_TYPES = ("action", "toggle", "cover")
 AREV_TYPES = ("action", "toggle", "cover", "level", "select")
 EXIT_TYPES = AREV_TYPES
@@ -227,7 +230,7 @@ class Renderer:
         return ""
 
     def render_item(self, item: dict[str, Any]) -> tuple[dict[str, Any], _Ctx, str]:
-        """Render the record of one item (DESIGN.md 7.2 steps 2 to 10).
+        """Render the record of one item (DESIGN.md 7.2 steps 2 to 11).
 
         Returns (record, ctx, icon source). A group record gets its count
         color and its icon fallback later, in finish_group().
@@ -347,6 +350,10 @@ class Renderer:
             record["count"] = True
         if ctx.errors:
             record["error"] = "template"
+        elif not record["state"] and itype in WORD_TYPES and state is not None:
+            # Step 11: the word of HA. Last, so it is only a text: the key of
+            # the states map, the color and the mark come from the raw state.
+            record["state"] = _cut(state_word(self.hass, state), LIMITS["state_text"])
         return record, ctx, source
 
     # ---------------------------------------------------------------- all items
