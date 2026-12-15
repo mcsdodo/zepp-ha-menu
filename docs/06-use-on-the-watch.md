@@ -61,7 +61,7 @@ More texts and their fixes: [Troubleshooting](./08-troubleshooting.md).
 
   ![The cover screen Garage in demo mode: the garage icon, the state "closed" in green, and the round buttons Open, Stop (red) and Close.](./images/watch-cover.png)
 
-- **Level**: the value in large type with its unit, and a bar from the minimum to the maximum. UP and DOWN (or - and + on the screen) change the value by one step. SELECT or OK sends the value. BACK goes back with no call. An unknown value shows "--".
+- **Level**: the value in large type with its unit, and a bar from the minimum to the maximum. UP and DOWN (or - and + on the screen) change the value by one step. For a fan, one step is one speed: a fan with 3 speeds has 33.4 %, 66.8 % and 100.0 %. SELECT or OK sends the value. BACK goes back with no call. An unknown value shows "--".
 
   ![The level screen Lamp in demo mode: the value "60 %", an orange bar from 0 to 100, and the buttons -, OK and +.](./images/watch-level.png)
 

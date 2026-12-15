@@ -44,7 +44,7 @@ Level domains:
 | Domain | The value | Default min, max, step |
 |---|---|---|
 | `light` | brightness in % (0 turns it off) | 0, 100, 10 |
-| `fan` | speed in % | 0, 100, the step of the fan or 10 |
+| `fan` | speed in % | 0, 100, one speed of the fan or 10 |
 | `cover`, `valve` | position in % | 0, 100, 10 |
 | `climate` | target temperature | the limits and the step of the entity |
 | `input_number`, `number` | the value | the limits and the step of the entity |
