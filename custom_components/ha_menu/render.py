@@ -21,6 +21,7 @@ from .const import CACHE_LIFE_S, COLORS, LIMITS
 from .domains import (
     UNAVAILABLE,
     cover_buttons,
+    display_number,
     domain_of,
     is_on,
     level_spec,
@@ -214,7 +215,8 @@ class Renderer:
             if not math.isfinite(number):
                 return ""
             unit = state.attributes.get("unit_of_measurement")
-            return f"{state.state} {unit}" if unit else state.state
+            text = display_number(self.hass, state.entity_id, state)
+            return f"{text} {unit}" if unit else text
         if itype == "level" and level is not None:
             if level["value"] is None or state.state in UNAVAILABLE:
                 return ""

@@ -9,6 +9,7 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import TemplateError
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_menu import icons
 from custom_components.ha_menu.render import Renderer, card_select, truth
@@ -246,6 +247,38 @@ async def test_default_state_lines(renderer: Renderer, hass: HomeAssistant) -> N
     fan = records(renderer, {"id": "aaaab2", "type": "level", "name": "K", "entity": "fan.hall"})["aaaab2"]
     assert fan["state"] == "66 %"
     assert fan["level"] == {"value": 66.8, "min": 0, "max": 100, "step": 33.4, "unit": "%"}
+
+
+async def test_info_number_uses_the_display_precision_of_ha(renderer: Renderer, hass: HomeAssistant) -> None:
+    """An info row shows a sensor number as HA shows it (DESIGN.md 7.1). raw and the states key do not change."""
+    registry = er.async_get(hass)
+    entity = registry.async_get_or_create("sensor", "test", "hum", suggested_object_id="humidity").entity_id
+    hass.states.async_set(entity, "81.5599975585938", {"unit_of_measurement": "%"})
+    item = {"id": "aaaaa1", "type": "info", "name": "Humidity", "entity": entity}
+
+    def row(**extra: Any) -> tuple[str, str]:
+        rec = records(renderer, dict(item, **extra))["aaaaa1"]
+        return rec["state"], rec["raw"]
+
+    # No precision in the registry: the number stays as it is.
+    assert row() == ("81.5599975585938 %", "81.5599975585938")
+    # The precision of the integration, then the choice of the user (it wins).
+    registry.async_update_entity_options(entity, "sensor", {"suggested_display_precision": 1})
+    assert row() == ("81.6 %", "81.5599975585938")
+    registry.async_update_entity_options(entity, "sensor", {"suggested_display_precision": 1, "display_precision": 0})
+    assert row() == ("82 %", "81.5599975585938")
+    # The states map still compares with the full value, and a template gets the full value.
+    assert row(states={"81.5599975585938": {"text": "wet"}})[0] == "wet"
+    assert row(states={"82": {"text": "never"}})[0] == "82 %"
+    assert row(state="{{ states('%s') }}" % entity)[0] == "81.5599975585938"
+
+
+async def test_level_value_is_not_rounded(renderer: Renderer, hass: HomeAssistant) -> None:
+    """A level value goes back to HA in a call, so it keeps its decimals (DESIGN.md 7.1)."""
+    hass.states.async_set("number.gain", "1.25", {"min": 0, "max": 2, "step": 0.05})
+    er.async_get(hass).async_get_or_create("number", "test", "gain", suggested_object_id="gain")
+    rec = records(renderer, {"id": "aaaaa1", "type": "level", "name": "Gain", "entity": "number.gain"})["aaaaa1"]
+    assert rec["state"] == "1.25" and rec["level"]["value"] == 1.25
 
 
 async def test_state_cut_to_64(renderer: Renderer) -> None:

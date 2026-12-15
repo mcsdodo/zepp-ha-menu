@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from homeassistant.components.sensor import async_rounded_state
 from homeassistant.core import HomeAssistant, State
 
 from .const import COVER_BUTTONS
@@ -122,6 +123,18 @@ def toggle_service(entity_id: str, on_now: bool) -> str:
     """Return "<domain>.<service>" that changes an entity that is on_now."""
     spec = TOGGLE_DOMAINS[domain_of(entity_id)]
     return spec["turn_off"] if on_now else spec["turn_on"]
+
+
+def display_number(hass: HomeAssistant, entity_id: str, state: State) -> str:
+    """The number of a state as HA shows it, only to read (DESIGN.md 7.1, 4.7).
+
+    A sensor gets the display precision of the entity registry, with the
+    function of HA. Another domain, and a sensor with no precision, keep the
+    state as it is. Never use it for `raw`, a `level` value or a call.
+    """
+    if domain_of(entity_id) != "sensor":
+        return state.state
+    return async_rounded_state(hass, entity_id, state)
 
 
 def _num(value: Any) -> float | None:

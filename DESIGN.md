@@ -896,7 +896,7 @@ When `state` is `""`, the record gets:
 |---|---|---|
 | `action` | `""` (the watch shows the tap hint) | the entity state, or `""` |
 | `toggle` | `""` (the watch translates `raw`) | the entity state |
-| `info` | a numeric entity state with its unit: `"21.5 °C"`; else `""` | the entity state |
+| `info` | a numeric entity state with its unit: `"21.5 °C"`; else `""`. A `sensor` number has the display precision of HA (below). | the entity state, never rounded |
 | `group` | `""` (the watch counts the toggle children: "N of M on") | `""` |
 | `cover` | `""` | the entity state |
 | `level` | the current value and the unit: `"60 %"`; unavailable: `""` | the entity state |
@@ -904,6 +904,8 @@ When `state` is `""`, the record gets:
 | `app` | `""` | `""` |
 
 The watch shows `state` when it is not empty. Else it shows its own text for a known `raw` value (`on`, `off`, `unavailable`, `unknown`, `locked`, `unlocked`, `locking`, `unlocking`, `open`, `closed`, `opening`, `closing`, `jammed`), else `raw` as it is (8.9). So the integration sends no language text of its own.
+
+**Display precision.** The default line of an `info` item with a `sensor` entity uses `async_rounded_state` of HA (read, `ha/components/sensor/__init__.py` line 148): the precision that the user set on the entity, else the precision that the integration gives. With no precision in the entity registry, the number stays as it is. The decimal mark is a point. Only a text to read is rounded: `raw`, the key of the `states` map, a template and the `level` value keep the full number.
 
 ### 7.2 Render order of one item
 
