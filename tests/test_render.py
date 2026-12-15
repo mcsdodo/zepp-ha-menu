@@ -309,19 +309,33 @@ async def test_word_of_ha_for_a_state_that_the_watch_does_not_know(words_sk: Ren
     hass.states.async_set("alarm_control_panel.home", "armed_away")
     hass.states.async_set("cover.garage_door", "stopped")
     hass.states.async_set("sensor.word", "free_text")
+    hass.states.async_set("update.core", "on")
     cover = {"id": "aaaaa6", "type": "cover", "name": "C", "entity": "cover.garage_door"}
     recs = records(
         words_sk,
         info("aaaaa1", moon.entity_id), info("aaaaa2", "vacuum.robot"), info("aaaaa3", "alarm_control_panel.home"),
-        info("aaaaa4", "sensor.word"), cover,
+        info("aaaaa4", "sensor.word"), info("aaaaa5", "update.core"), cover,
     )
     assert {k: (r["state"], r["raw"]) for k, r in recs.items()} == {
         "aaaaa1": ("Spln", "full_moon"),
         "aaaaa2": ("Návrat do doku", "returning"),
         "aaaaa3": ("Zabezpečený v neprítomnosti", "armed_away"),
         "aaaaa4": ("", "free_text"),
+        "aaaaa5": ("Aktualizácia k dispozícii", "on"),
         "aaaaa6": ("Zastavené", "stopped"),
     }
+
+
+async def test_word_of_a_binary_sensor_comes_from_its_device_class(words_sk: Renderer, hass: HomeAssistant) -> None:
+    def word(state: str, **attrs: Any) -> str:
+        hass.states.async_set("binary_sensor.b", state, attrs)
+        return records(words_sk, info("aaaaa1", "binary_sensor.b"))["aaaaa1"]["state"]
+
+    assert word("on", device_class="door") == "Otvorené"
+    assert word("off", device_class="motion") == "Čisté"
+    # A word that is only "on" or "off" stays with the watch, in the watch language.
+    assert word("on") == word("on", device_class="power") == ""
+    assert word("unavailable", device_class="door") == ""
 
 
 async def test_watch_keeps_its_own_words(words_sk: Renderer, hass: HomeAssistant) -> None:

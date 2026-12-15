@@ -15,6 +15,9 @@ WATCH_STATES = frozenset({
     "unlocking", "open", "closed", "opening", "closing", "jammed",
 })
 
+# The domains where "on" and "off" say nothing to a person ("on" of a door).
+ON_OFF_DOMAINS = ("binary_sensor", "update")
+
 
 @callback
 def state_word(hass: HomeAssistant, state: State) -> str:
@@ -27,10 +30,12 @@ def state_word(hass: HomeAssistant, state: State) -> str:
     """
     raw = state.state
     domain = domain_of(state.entity_id)
-    if raw in WATCH_STATES:
+    on_off = raw in ("on", "off") and domain in ON_OFF_DOMAINS
+    if raw in WATCH_STATES and not on_off:
         return ""
     language = hass.config.language
     common = async_get_cached_translations(hass, language, "entity_component", domain)
+    plain = common.get(f"component.{domain}.entity_component._.state.{raw}", "")
     word = ""
     entry = er.async_get(hass).async_get(state.entity_id)
     if entry is not None and entry.translation_key:
@@ -38,6 +43,8 @@ def state_word(hass: HomeAssistant, state: State) -> str:
         word = own.get(f"component.{entry.platform}.entity.{domain}.{entry.translation_key}.state.{raw}", "")
     if not word and (device_class := state.attributes.get("device_class")):
         word = common.get(f"component.{domain}.entity_component.{device_class}.state.{raw}", "")
-    if not word:
-        word = common.get(f"component.{domain}.entity_component._.state.{raw}", "")
-    return "" if word == raw else word
+    word = word or plain
+    # The plain "On" of a binary sensor says no more than the word of the watch.
+    if word == raw or (domain == "binary_sensor" and on_off and word == plain):
+        return ""
+    return word

@@ -910,7 +910,7 @@ The watch shows `state` when it is not empty. Else it shows its own text for a k
 
 - The order is the order of `async_translate_state` of HA (read, `ha/helpers/translation.py` line 516): the text of the entity (platform and `translation_key` of the entity registry), then the text of the device class, then the text of the domain. With no word, or with a word equal to `raw`, `state` stays `""`.
 - The language is the language of the HA system (`hass.config.language`). The watch sends no language, and all watches share one cache of records (7.5).
-- The known states above stay with the watch, in the watch language.
+- The known states above stay with the watch, in the watch language. One exception: `on` and `off` of a `binary_sensor` whose entity or device class has its own word (a door: "Open"), and of an `update` entity ("Update available").
 - The integration reads only the translation cache of HA, so a render reads no file and does not wait. While HA has no texts in the cache, `state` stays `""`.
 - The integration has no state words of its own: all words come from HA.
 
