@@ -289,7 +289,7 @@
   "test.done": "Hotovo za {ms} ms.",
   "test.failed": "Zlyhalo: {code} {detail}",
   "test.option": "Možnosť",
-  "test.pending": "Odoslané. V HA ešte beží.",
+  "test.pending": "Odoslané. HA ešte nemá výsledok.",
   "test.pin": "PIN",
   "test.run": "Spustiť teraz",
   "test.running": "Beží...",

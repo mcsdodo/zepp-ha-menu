@@ -289,7 +289,7 @@
   "test.done": "Done in {ms} ms.",
   "test.failed": "Failed: {code} {detail}",
   "test.option": "Option",
-  "test.pending": "Sent. It still runs in HA.",
+  "test.pending": "Sent. HA does not have the result yet.",
   "test.pin": "PIN",
   "test.run": "Run now",
   "test.running": "Running...",

@@ -417,7 +417,7 @@ HA itself can answer 403 for a banned address (inferred); the watch then shows "
 {"item_id": "m2x1bb", "name": "Front door", "type": "toggle", "user_id": "<phone user id>", "request_id": "9f03a1c2-lq3x9k2-4fz81a", "result": "ok"}
 ```
 
-`result` is `ok`, `pending` or `failed`.
+`result` is `ok`, `pending` or `failed`. `pending` is also the result of a toggle with a late state (step 14).
 
 ### 4.7 `GET /api/ha_menu/history?id=<id>` (M6)
 

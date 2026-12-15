@@ -215,7 +215,15 @@ async def test_test_call(
     # A toggle of a draft item.
     toggle = {"id": "zzzzz2", "type": "toggle", "name": "Desk", "entity": "switch.decorative_lights"}
     res = await result(ws, "ha_menu/test_call", item=toggle)
-    assert res["ok"] is True and res["item"]["on"] is False
+    assert res["ok"] is True and res["item"]["on"] is False and res["pending"] is False
+    # A slow lock: "pending", as the phone gets it (DESIGN.md 4.6 step 14).
+    runtime.hass.config_entries.async_update_entry(runtime.entry, options={**runtime.entry.options, "toggle_wait_s": 0})
+    services.no_change.add("lock.front_door")
+    lock = {"id": "zzzzz8", "type": "toggle", "name": "Door", "entity": "lock.front_door"}
+    res = await result(ws, "ha_menu/test_call", item=lock)
+    assert res["ok"] is True and res["pending"] is True and res["item"]["raw"] == "locked"
+    await hass.async_block_till_done()
+    assert events[-1].data["result"] == "pending"
     # No action type.
     res = await result(ws, "ha_menu/test_call", item={"id": "zzzzz3", "type": "info", "name": "x"})
     assert res == {"ok": False, "code": "no_action", "detail": "The type info has no action"}

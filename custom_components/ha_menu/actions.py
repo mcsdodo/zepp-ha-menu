@@ -408,6 +408,14 @@ class CallManager:
             return error(423, "pin_locked", "The item is locked", retry_after_s=res.retry_after_s)
         return error(406, "pin_wrong", "Wrong PIN", tries_left=res.tries_left)
 
+    @staticmethod
+    def result_kind(answer: Answer) -> str:
+        """The `result` of the event ha_menu_action for the answer of a done task."""
+        status, body = answer
+        if status != 200:
+            return "failed"
+        return "pending" if body.get("pending") else "ok"
+
     def _fire(self, item: dict[str, Any], user_id: str, request_id: str | None, result: str, context: Context, test: bool = False) -> None:
         data: dict[str, Any] = {
             "item_id": item["id"],
@@ -570,9 +578,8 @@ class CallManager:
             remaining = max(req.deadline - clock.monotonic(), 0)
             finished, _ = await asyncio.wait({task}, timeout=remaining)
             if finished:
-                status, body = task.result()
-                result_kind = "ok" if status == 200 else "failed"
-                return status, body
+                result_kind = self.result_kind(task.result())
+                return task.result()
             return 200, {"ok": True, "pending": True, "item": self._record_now(item)}
         finally:
             self._fire(item, req.user_id, req.request_id, result_kind, context)
@@ -626,9 +633,9 @@ class CallManager:
         finished, _ = await asyncio.wait({task}, timeout=max(deadline - clock.monotonic(), 0))
         duration = (clock.monotonic() - start) * 1000
         if finished:
-            status, body = task.result()
-            self._fire(item, user_id, None, "ok" if status == 200 else "failed", context, test=test)
-            return (status, body), False, duration
+            kind = self.result_kind(task.result())
+            self._fire(item, user_id, None, kind, context, test=test)
+            return task.result(), kind == "pending", duration
         self._fire(item, user_id, None, "pending", context, test=test)
         return (200, {"ok": True, "pending": True, "item": record(item)}), True, duration
 

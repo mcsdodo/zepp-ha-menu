@@ -344,6 +344,7 @@ async def test_slow_lock_is_pending_not_unchanged(
     hass: HomeAssistant, phone: Any, motors: HaMenuRuntime, services: ServiceLog
 ) -> None:
     """unlocked -> locking (in the wait) -> locked (after the wait)."""
+    events = async_capture_events(hass, EVENT_ACTION)
     hass.states.async_set("lock.front_door", "unlocked")
     hass.loop.call_later(0.1, lambda: hass.states.async_set("lock.front_door", "locking"))
     data = motor_body("lok001", on=False)
@@ -358,6 +359,8 @@ async def test_slow_lock_is_pending_not_unchanged(
     status, again = await post(phone, data)
     assert again == {**answer, "replay": True}
     assert len(services.calls) == 1
+    await hass.async_block_till_done()
+    assert [e.data["result"] for e in events] == ["pending"]
 
 
 @pytest.mark.parametrize(
