@@ -139,12 +139,18 @@ When you change `HA_VERSION` in [setup.sh](./setup.sh), change it in `tests.yaml
 
 A release is a GitHub release of an annotated tag `vX.Y.Z`. The Marketplace (HACS) of each user shows it as an update. The maintainer decides when to push and when to release.
 
-1. Set `version` in [../custom_components/ha_menu/manifest.json](../custom_components/ha_menu/manifest.json) to `X.Y.Z`, and commit it.
+1. Set the versions, and commit them as `chore: release X.Y.Z`:
+   - The integration, each time: `version` in [../custom_components/ha_menu/manifest.json](../custom_components/ha_menu/manifest.json) and `INTEGRATION_VERSION` in [../custom_components/ha_menu/const.py](../custom_components/ha_menu/const.py), both `X.Y.Z`.
+   - The watch app, when `git diff --stat <last release tag> -- watch-app/app` shows a change: in [../watch-app/app/app.json](../watch-app/app/app.json) `version.name` is `X.Y.Z` and `version.code` is the old code plus 1. `APP_VERSION` and `APP_BUILD` in [../watch-app/app/shared/ctx.js](../watch-app/app/shared/ctx.js) have the same 2 values. With no change, leave all 4 as they are.
 2. Run all the tests ("Test commands" above).
-3. Tag the commit, and push `main` and only that tag, by its name:
+3. Push `main`, then wait until the workflows Tests and Validate are green for this commit:
+   ```sh
+   git push origin main
+   gh run list --commit "$(git rev-parse HEAD)"
+   ```
+   Then tag the commit, and push only that tag, by its name:
    ```sh
    git tag -a vX.Y.Z -m "HA Menu X.Y.Z"
-   git push origin main
    git push origin vX.Y.Z
    ```
    Never use `git push --tags` or `git push --follow-tags`: they also push the local tag `ha-app-approved`.

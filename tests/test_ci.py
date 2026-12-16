@@ -70,3 +70,17 @@ def test_a_job_has_only_read_access_and_a_time_limit(name: str) -> None:
     for job in workflow["jobs"].values():
         assert job["permissions"] == {"contents": "read"}
         assert job["timeout-minutes"] <= 15
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "custom_components/ha_menu/manifest.json",
+        "custom_components/ha_menu/const.py",
+        "watch-app/app/app.json",
+        "watch-app/app/shared/ctx.js",
+    ],
+)
+def test_the_release_steps_name_each_file_with_a_version(path: str) -> None:
+    steps = _read("dev/README.md").split("\n## Release\n", 1)[1]
+    assert f"(../{path})" in steps
