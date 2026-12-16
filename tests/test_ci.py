@@ -1,0 +1,61 @@
+"""The CI workflows run the same commands and versions as a developer (dev/README.md, dev/setup.sh)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import re
+from typing import Any
+
+import pytest
+import yaml
+
+REPO = Path(__file__).resolve().parent.parent
+WORKFLOWS = REPO / ".github" / "workflows"
+
+
+def _read(path: str) -> str:
+    return (REPO / path).read_text(encoding="utf-8")
+
+
+def _workflow(name: str) -> dict[str, Any]:
+    data = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+    data["on"] = data.pop(True)  # YAML 1.1 reads the key "on" as a boolean
+    return data
+
+
+def _runs(workflow: dict[str, Any], job: str) -> str:
+    return "\n".join(s["run"] for s in workflow["jobs"][job]["steps"] if "run" in s)
+
+
+def _setup_default(name: str) -> str:
+    """The default of NAME=${NAME:-value} in dev/setup.sh."""
+    match = re.search(rf"^{name}=\$\{{{name}:-([^}}]+)\}}$", _read("dev/setup.sh"), re.M)
+    assert match, name
+    return match[1]
+
+
+def test_the_three_suites_run_on_a_push_and_a_pull_request() -> None:
+    workflow = _workflow("tests.yaml")
+    assert workflow["on"]["push"] == {"branches": ["main"]}
+    assert "pull_request" in workflow["on"]
+    assert "-m pytest -q -rs tests" in _runs(workflow, "backend")
+    assert "node --test tests_js/*.test.mjs" in _runs(workflow, "panel")
+    assert "npm test" in _runs(workflow, "watch-app")
+    # A later push to main must not stop the run of an earlier commit.
+    assert workflow["concurrency"]["group"].endswith("|| github.sha }}")
+
+
+def test_the_versions_are_the_versions_of_the_dev_setup() -> None:
+    env = _workflow("tests.yaml")["env"]
+    assert env["HA_VERSION"] == _setup_default("HA_VERSION")
+    assert re.fullmatch(re.escape(_setup_default("PY")) + r"\.\d+", env["PYTHON_VERSION"])
+    assert all(re.fullmatch(r"\d+\.\d+\.\d+", v) for v in env.values()), env
+
+
+@pytest.mark.parametrize("name", ["tests.yaml"])
+def test_a_job_has_only_read_access_and_a_time_limit(name: str) -> None:
+    workflow = _workflow(name)
+    assert workflow["permissions"] == {}
+    for job in workflow["jobs"].values():
+        assert job["permissions"] == {"contents": "read"}
+        assert job["timeout-minutes"] <= 15

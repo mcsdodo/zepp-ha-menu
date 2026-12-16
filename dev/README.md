@@ -88,7 +88,7 @@ The HA log of the test HA has the error `Error loading libturbojpeg; Camera snap
 
 The e2e checks read the display name of this user from the test HA, so an older state folder with the name `admin` also passes. A state folder of an older `setup.sh` has a user `admin` that is not the owner: `setup.sh` makes it the owner in `.storage/auth`, with one restart.
 
-Keep `HA_VERSION` the same as the HA version that you test against. The version of an HA is in `/config/.HA_VERSION` on the HA host.
+Keep `HA_VERSION` the same as the HA version that you test against. [tests.yaml](../.github/workflows/tests.yaml) has the same value, and [test_ci.py](../tests/test_ci.py) fails when they differ. The version of an HA is in `/config/.HA_VERSION` on the HA host.
 
 ## Files
 
@@ -120,6 +120,19 @@ node --test tests_js/*.test.mjs                         # panel units
 (cd watch-app/app && npm test && npx zeus build)        # watch app
 dev/e2e/all.sh                                          # end to end
 ```
+
+## CI
+
+GitHub Actions runs the tests with no test HA and no secret:
+
+| Workflow | When | What |
+|---|---|---|
+| [tests.yaml](../.github/workflows/tests.yaml) | Each push to `main`, each pull request | The backend, panel and watch app suites, each in its own job, with fixed versions of HA, Python and Node.js |
+| [validate.yaml](../.github/workflows/validate.yaml) | Each push, each pull request, each day | The HACS check and hassfest |
+
+`npx zeus build` and `dev/e2e/all.sh` do not run in CI. Run them here before a release.
+
+When you change `HA_VERSION` in [setup.sh](./setup.sh), change it in `tests.yaml` too. GitHub stops the schedule of a public repository after 60 days with no activity. To start it again, open the workflow on the tab Actions and select **Enable workflow**.
 
 ## Release
 
