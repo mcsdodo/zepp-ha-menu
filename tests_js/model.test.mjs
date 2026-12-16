@@ -376,3 +376,28 @@ test('removeField: removes the field at a validation path', () => {
   assert.deepEqual(M.removeField(m, 'items[0]'), m)
   assert.equal(JSON.stringify(m), before)
 })
+
+test('addItems: new ids only where the draft uses them, in order, in the open list', () => {
+  const m = example()
+  const items = [
+    { id: 'zz0001', type: 'toggle', name: 'A', entity: 'light.a' },
+    { id: 'a1z9ii', type: 'toggle', name: 'B', entity: 'light.b' }, // used in a group of the draft
+    { id: 'c1a2b3', type: 'info', name: 'C' }, // used by a chip
+  ]
+  const r = M.addItems(m, items, 'g5h7hh')
+  const added = M.find(r.menu, 'g5h7hh').item.items.slice(2)
+  assert.deepEqual(added.map((i) => i.name), ['A', 'B', 'C'])
+  assert.deepEqual(added.map((i) => i.id), r.ids)
+  assert.equal(r.ids[0], 'zz0001')
+  assert.equal(new Set(r.ids).size, 3)
+  for (const id of r.ids) assert.ok(M.ID_RE.test(id) && !M.allIds(m).has(id), id)
+  assert.equal(M.find(m, 'g5h7hh').item.items.length, 2) // the input stays as it is
+  assert.equal(items[1].id, 'a1z9ii')
+})
+
+test('roomIn: the free rows of a list', () => {
+  const m = example()
+  assert.equal(M.roomIn(m, null, 40), 35)
+  assert.equal(M.roomIn(m, 'g5h7hh', 3), 1)
+  assert.equal(M.roomIn(m, null, 2), 0)
+})

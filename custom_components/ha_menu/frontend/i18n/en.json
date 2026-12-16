@@ -1,4 +1,12 @@
 {
+  "add.add": "Add to the menu",
+  "add.confirm": "confirm to unlock",
+  "add.empty": "Empty item",
+  "add.entities": "Entities",
+  "add.full": "Free rows in the list \"{list}\": {n}. The limit is {max}.",
+  "add.help": "Pick one or more entities. HA Menu sets the name, the type and the action of each row. For a template row, a group or a watch app, use \"Empty item\".",
+  "add.preview": "New rows: {n}. List: {list}.",
+  "add.title": "Add item",
   "age.day": "{n} d ago",
   "age.hour": "{n} h ago",
   "age.min": "{n} min ago",

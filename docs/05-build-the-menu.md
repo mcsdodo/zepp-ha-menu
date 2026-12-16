@@ -21,7 +21,7 @@ Open the page "HA Menu" in the HA sidebar, tab **Menu**. The tab has 3 columns:
 - Each row shows the icon, the name, the live state line and the type. A pin mark with a number shows a card tile. An eye-off mark shows a hidden item.
 - Drag a row, or use its up and down buttons, to sort the list. A row can move into a group and out of it.
 - A group opens its items in place. A group can hold groups: the home list, a group and a group in it make the 3 list levels.
-- **Add item** adds an item of the type info. Then choose its type in the editor.
+- **Add item** makes ready rows from entities that you pick. See [Add item](#add-item).
 - **Add from an area** makes a group from the devices of an HA area. See [Add from an area](#add-from-an-area).
 
 ## Item types
@@ -164,6 +164,17 @@ A group with no icon and no entity uses the icon of its first item that does not
 
 - **Title of the home screen**: up to 24 characters.
 - **Chips**: up to 3, above the list of the home screen. Each chip has an icon, a text template and a color template. Example: the number of lights that are on. The watch shows up to 12 characters of a chip text. A chip has no tap. A chip whose template fails is not drawn. The watch draws the chips in order and stops at the first chip that does not fit. The preview shows the same cut.
+
+## Add item
+
+1. Select a group or an item, if the new rows must not go to the home list. The new rows go to the end of the open list.
+2. Select **Add item**.
+3. Pick one or more entities. The dialog shows the name and the type of each new row.
+4. Select **Add to the menu**. The editor opens the first new row. Nothing goes to the watch before **Save**.
+
+HA Menu sets the type from the domain: a light gives a toggle, a thermostat a level, a script or a button an action with its target. A lock gets a confirm before it unlocks. An entity of another domain, for example an alarm panel, gives an info row. Change the type or the name in the editor.
+
+**Empty item** adds a row with no entity. Use it for a row with a template, a group, or an app of the watch.
 
 ## Add from an area
 

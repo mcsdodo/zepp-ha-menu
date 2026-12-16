@@ -1460,6 +1460,7 @@ The `ha-*` elements are not a public API for panels, and HA loads them only on d
 | Field kind | With HA elements | Fallback |
 |---|---|---|
 | entity | `ha-selector` `entity` | `<input list>` with a `<datalist>` of `hass.states` ids and friendly names |
+| entities ("Add item", 11.6) | `ha-selector` `entity` with `multiple: true` | the same input, and one button for each picked entity, which removes it |
 | template | `ha-selector` `template` | `<textarea>` with a monospace font |
 | action (`tap`) | `ha-selector` `action` (one action only; the mapping rule is below the table) | `<input list>` of `hass.services` names, and a `<textarea>` for `target` and `data` as JSON; it writes the same `tap` shape |
 | area | `ha-selector` `area` | `<select>` of `hass.areas` |
@@ -1495,7 +1496,7 @@ The tabs Menu, Shortcut card, Watches, Settings. The buttons "Import file" and "
 
 Three columns.
 
-- **Left: item list.** One row for each item: the icon in a colored circle, the name, the live state line (from `ha_menu/preview`, also for a hidden item: its record has `hidden: true`), a type chip, a pin mark when the item is a card tile, an eye-off mark when hidden. A group opens its children in place, indented. Drag or up and down buttons sort the rows. A row can move into or out of a group. Under the list: "Add item", "Add from an area", and the count line "7 items, drag to sort". A warning at 30 rows in one list.
+- **Left: item list.** One row for each item: the icon in a colored circle, the name, the live state line (from `ha_menu/preview`, also for a hidden item: its record has `hidden: true`), a type chip, a pin mark when the item is a card tile, an eye-off mark when hidden. A group opens its children in place, indented. Drag or up and down buttons sort the rows. A row can move into or out of a group. Under the list: "Add item" and "Add from an area" (11.6), and the count line "7 items, drag to sort". A warning at 30 rows in one list.
 - **Home chips** under the list: up to 3 chips, each with icon, text template and color template, each with its live result.
 - **Middle: item editor.** Top: the icon, the name, and the type as a segmented control with 8 segments (Action, Toggle, Info, Group, Cover, Level, Select, App). A type change keeps the fields that the new type allows and drops the rest (with an undo). Blocks:
   1. **Basics:** "Name on the watch" with the counter "4 of 32", "Icon (names in the watch font)", "Entity" (the type decides the domains it offers, 6.6).
@@ -1514,7 +1515,11 @@ Three columns.
 - "SELECT on the card": a select with "Open the app" (empty `card.select`, the default) and the items (all levels, not hidden), with the same labels as the tile slots. The note under it: "SELECT acts as a tap on the tile of the item: 2 presses, 3 with a confirm." An item that becomes hidden, or is removed, leaves `card.select`, as it leaves `card.tiles`.
 - The notes of the board: the card cannot use Bluetooth; it shows the states and the title from the last time the app read them, with their age; from the card an item needs one tap more than in the app: 2 taps, 3 with a confirm.
 
-### 11.6 "Add from an area" dialog (E13)
+### 11.6 The dialogs "Add item" and "Add from an area" (E13)
+
+**"Add item".** An entity picker that takes more than one entity. After each change, `ha_menu/entity/suggest` gives the draft items, and the dialog shows the name and the type of each one, and "confirm to unlock" for a lock. A line shows the count and the list that gets the rows. "Add to the menu" puts the items at the end of the open list and selects the first one. "Empty item" adds one `info` item with the name "New item" and no entity, for a template row, a group or an app. When the list has no room for the picked entities (6.7), the dialog shows the free rows, and "Add to the menu" stays off. With the fallback field (11.2) the field has the focus when the dialog opens. After the dialog closes, the focus is on the first new row, or on the button "Add item" when nothing was added.
+
+**"Add from an area".**
 
 A select of the areas. Then `ha_menu/area/suggest`: a list of the proposed rows with checkboxes, grouped by domain, and the `config` and `diagnostic` entities under a fold. A preview of the group. "Add group" puts the group at the end of the open list. A line shows `skipped` when it is not 0.
 
@@ -1544,9 +1549,9 @@ A table from `ha_menu/watches/list`: HA user, Watch (model name), App version (w
 | `frontend/load-ha-elements.js` | the load trick (11.2) |
 | `frontend/fields.js` | the field functions with the fallback |
 | `frontend/api.js` | one function for each websocket command of section 5 |
-| `frontend/model.js` | pure functions: new id, add, move, delete, type change, draft diff, tile slots, the removal of an unknown field, the export file check of the import, the line and the marks of an imported item (11.8). No DOM, no `hass`. |
+| `frontend/model.js` | pure functions: new id, add, the free rows of a list, move, delete, type change, draft diff, tile slots, the removal of an unknown field, the export file check of the import, the line and the marks of an imported item (11.8). No DOM, no `hass`. |
 | `frontend/tabs/menu-tab.js`, `card-tab.js`, `watches-tab.js`, `settings-tab.js` | the tabs |
-| `frontend/components/item-list.js`, `item-editor.js`, `watch-preview.js`, `import-dialog.js`, `area-dialog.js`, `token-dialog.js` | the parts |
+| `frontend/components/item-list.js`, `item-editor.js`, `watch-preview.js`, `import-dialog.js`, `area-dialog.js`, `entity-dialog.js`, `token-dialog.js` | the parts |
 | `frontend/components/template-field.js`, `pin-control.js`, `row-text.js` | a template field with its live preview; the PIN state and buttons; the state line and the tone of a row as the watch shows them (8.5) |
 | `frontend/store.js` | the saved menu, the draft, the selection, the preview, the save with `base_rev`, the events of `ha_menu/subscribe` |
 | `frontend/dom.js`, `frontend/styles.js` | small DOM helpers (with `focusKey` and `restoreFocus`: the keyboard focus stays on the same control when a part draws itself again); the CSS with the HA theme variables |

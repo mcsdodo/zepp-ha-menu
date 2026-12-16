@@ -10,6 +10,7 @@ import { itemList } from '../components/item-list.js'
 import { itemEditor } from '../components/item-editor.js'
 import { watchPreview } from '../components/watch-preview.js'
 import { openAreaDialog } from '../components/area-dialog.js'
+import { openEntityDialog } from '../components/entity-dialog.js'
 import { templateWithPreview } from '../components/template-field.js'
 
 class MenuTab extends HTMLElement {
@@ -41,14 +42,25 @@ class MenuTab extends HTMLElement {
     return { groupId: f.parent ? f.parent.id : null, depth: f.depth }
   }
 
-  // A new item is an info item: it needs no field, so the draft stays valid
-  // and the preview goes on. The user then picks the type.
+  // "Add item": ready items of picked entities, or an empty item. The empty
+  // item is an info item: it needs no field, so the draft stays valid and the
+  // preview goes on. After the dialog the focus goes to the first new row, or
+  // back to the button.
   addItem() {
     const s = this.store
-    const it = M.newItem('info', s.draft, t('list.newName'))
-    const target = this.openList()
-    s.setDraft(M.addItem(s.draft, it, target.groupId), 'list')
-    s.select(it.id)
+    const groupId = this.openList().groupId
+    let first = null
+    const put = (items) => {
+      const r = M.addItems(s.draft, items, groupId)
+      first = r.ids[0]
+      s.setDraft(r.menu, 'list')
+      s.select(first)
+    }
+    openEntityDialog(s, groupId, {
+      onAdd: put,
+      onEmpty: () => put([M.newItem('info', s.draft, t('list.newName'))]),
+      onClosed: () => this.list.restoreFocus(first ? { id: first, ctl: 'row' } : { id: null, ctl: 'add' }),
+    })
   }
 
   addFromArea() {

@@ -22,6 +22,7 @@ export function testCall(hass, item, params = {}) {
 export const importMenu = (hass, data, format = 'auto') => call(hass, 'ha_menu/import', { data, format })
 export const exportMenu = (hass) => call(hass, 'ha_menu/export')
 export const areaSuggest = (hass, areaId) => call(hass, 'ha_menu/area/suggest', { area_id: areaId })
+export const entitySuggest = (hass, entityIds) => call(hass, 'ha_menu/entity/suggest', { entity_ids: entityIds })
 export const checkTemplate = (hass, template) => call(hass, 'ha_menu/check_template', { template })
 export const pinSet = (hass, itemId, pin) => call(hass, 'ha_menu/pin/set', { item_id: itemId, pin })
 export const pinStatus = (hass) => call(hass, 'ha_menu/pin/status')

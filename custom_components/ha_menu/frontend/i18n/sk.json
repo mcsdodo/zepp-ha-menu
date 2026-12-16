@@ -1,4 +1,12 @@
 {
+  "add.add": "Pridať do menu",
+  "add.confirm": "odomknutie s potvrdením",
+  "add.empty": "Prázdna položka",
+  "add.entities": "Entity",
+  "add.full": "Voľné riadky v zozname \"{list}\": {n}. Limit je {max}.",
+  "add.help": "Vyber jednu alebo viac entít. HA Menu nastaví názov, typ a akciu každého riadka. Pre riadok so šablónou, skupinu alebo aplikáciu hodiniek použi \"Prázdna položka\".",
+  "add.preview": "Nové riadky: {n}. Zoznam: {list}.",
+  "add.title": "Pridať položku",
   "age.day": "pred {n} d",
   "age.hour": "pred {n} h",
   "age.min": "pred {n} min",

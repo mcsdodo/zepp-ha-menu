@@ -270,6 +270,17 @@ export function makeMock(opts = {}) {
       ] },
       skipped: 2,
     }),
+    // The rules of area.py, short.
+    'ha_menu/entity/suggest': (m) => ({
+      items: m.entity_ids.map((e, i) => {
+        const dom = e.split('.')[0]
+        const type = { climate: 'level', cover: 'cover', select: 'select', script: 'action' }[dom] || (INFO.toggle_domains[dom] ? 'toggle' : 'info')
+        const it = { id: 'zz10' + String(i).padStart(2, '0'), type, name: ((STATES[e] || ST('')).attributes || {}).friendly_name || e.split('.')[1], entity: e }
+        if (dom === 'lock') it.confirm = { when: "{{ is_state('" + e + "', 'locked') }}" }
+        if (dom === 'script') it.tap = { action: 'script.turn_on', target: { entity_id: e } }
+        return it
+      }),
+    }),
     'ha_menu/check_template': (m) => { try { return { result: render(m.template), error: null, slow: m.template.includes('slow') } } catch (e) { return { result: null, error: e.message, slow: false } } },
     'ha_menu/pin/set': (m) => { const f = saved.menu.items.find((i) => i.id === m.item_id); if (!f || !f.pin || f.pin.mode !== 'check') fail('not_found', 'The item has no PIN of mode check in the saved menu'); pins[m.item_id] = { set: m.pin !== null, locked_until: null }; return { ok: true } },
     'ha_menu/pin/status': () => ({ items: clone(pins) }),

@@ -88,14 +88,7 @@ export function openAreaDialog(store, target, onAdd) {
     g.items = (g.items || []).filter((it) => chosen.get(it.id))
     // The backend makes new ids against the saved menu; the draft can have
     // more ids, so check them again here.
-    const used = M.allIds(store.draft)
-    const fix = (it) => {
-      if (!it.id || used.has(it.id) || !M.ID_RE.test(it.id)) it.id = M.newId(used)
-      used.add(it.id)
-      for (const c of it.items || []) fix(c)
-    }
-    fix(g)
-    onAdd(g, target)
+    onAdd(M.freshIds(store.draft, [g])[0], target)
     d.close()
   }
   const trackOff = store.on('hass', (hs) => { area.hass = hs })

@@ -24,6 +24,7 @@ with sync_playwright() as p:
     ctx, pg, logs = open_panel(b)
     # 7: invalid item
     pg.click(f"{P} ha-menu-item-list >> text=Add item"); pg.wait_for_timeout(1200)
+    pg.locator(f'{P} .dlg-actions >> text="Empty item"').last.click(); pg.wait_for_timeout(1200)
     pg.click(f"{P} ha-menu-item-editor .ed-type button:has-text('Toggle')"); pg.wait_for_timeout(2500)
     eb = pg.evaluate(f"{R}.querySelector('ha-menu-item-editor').errEl.textContent")
     ck('7 item: editor error box shows the preview error', 'entity' in eb.lower(), eb)

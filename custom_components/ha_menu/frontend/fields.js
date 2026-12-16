@@ -4,10 +4,10 @@
 // property (setting it does not call onChange), a `hass` setter and a
 // `disabled` setter. onChange(value) runs on each user change.
 
-import { h, debounce, fill, clear, add } from './dom.js'
+import { h, debounce, fill, clear, add, svgIcon, PATHS } from './dom.js'
 import { has } from './load-ha-elements.js'
 import { t } from './i18n.js'
-import { tapFromActionValue, actionValueFromTap } from './model.js'
+import { tapFromActionValue, actionValueFromTap, ENTITY_RE } from './model.js'
 
 let fieldSeq = 0
 const nextId = (p) => p + '-' + (++fieldSeq)
@@ -211,6 +211,38 @@ export function entityField(opts) {
   f.show = (v) => { input.value = v || '' }
   f.setDisabled = (d) => { input.disabled = d }
   f.hassChanged = () => {}
+  return f
+}
+
+// ---- entities ----
+// A list of entity ids. onChange(list) runs on each change. The fallback: an
+// entity goes into the list with Enter or with a choice from the list of the
+// browser, and each chosen entity has a remove button.
+
+export function entitiesField(opts) {
+  if (has('ha-selector') && !opts.plain) {
+    const f = new SelectorField(Object.assign({}, opts, { value: [] }), { entity: { multiple: true } })
+    f.fromSelector = (raw) => f.emit((Array.isArray(raw) ? raw : []).filter(Boolean))
+    return f
+  }
+  const f = new Field(Object.assign({}, opts, { value: [] }))
+  const picked = h('div', { class: 'row-wrap' })
+  const one = entityField(Object.assign({}, opts, { value: '', plain: true, onChange: () => {} }))
+  const input = one.el.querySelector('input')
+  const draw = () => fill(picked, f.value.map((id) => h('span', { class: 'pill' }, id,
+    h('button', { class: 'icon-btn', type: 'button', title: t('common.remove'), 'aria-label': t('common.remove') + ' ' + id,
+      onclick: () => { f.emit(f.value.filter((x) => x !== id)); draw(); input.focus() } }, svgIcon(PATHS.close, 14)))))
+  input.addEventListener('change', () => {
+    const id = input.value.trim()
+    if (!ENTITY_RE.test(id)) return
+    input.value = ''
+    if (f.value.indexOf(id) !== -1) return
+    f.emit(f.value.concat([id]))
+    draw()
+  })
+  f.el = h('div', { class: 'stack' }, one.el, picked)
+  f.input = input
+  f.hassChanged = (hs) => { one.hass = hs }
   return f
 }
 

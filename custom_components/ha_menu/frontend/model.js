@@ -202,6 +202,30 @@ export function addItem(menu, item, groupId = null, index = null) {
   return m
 }
 
+// Copies of items for this menu: an id that is wrong, or that the menu or an
+// earlier copy uses, gets a new one (also in a group).
+export function freshIds(menu, items) {
+  const used = allIds(menu)
+  const fix = (it) => {
+    if (!ID_RE.test(it.id || '') || used.has(it.id)) it.id = newId(used)
+    used.add(it.id)
+    for (const c of it.items || []) fix(c)
+    return it
+  }
+  return items.map((it) => fix(clone(it)))
+}
+
+// Adds items at the end of a list. Returns {menu, ids of the new items}.
+export function addItems(menu, items, groupId = null) {
+  const fresh = freshIds(menu, items)
+  return { menu: fresh.reduce((m, it) => addItem(m, it, groupId), menu), ids: fresh.map((it) => it.id) }
+}
+
+// The number of rows that a list can still take (DESIGN.md 6.7).
+export function roomIn(menu, groupId, max) {
+  return Math.max(0, max - (listOf(menu, groupId) || []).length)
+}
+
 // Removes the item (and its children) and their ids from card.tiles
 // (DESIGN.md 6.2: each tile id exists).
 export function removeItem(menu, id) {
