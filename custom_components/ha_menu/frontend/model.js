@@ -32,6 +32,7 @@ export const FIELD_TYPES = {
   items: ['group'],
   title: ['group'],
   buttons: ['cover'],
+  mode: ['select'],
   level: ['level'],
   app: ['app'],
 }
@@ -474,6 +475,30 @@ const TARGET_KEYS = ['entity_id', 'device_id', 'area_id', 'floor_id', 'label_id'
 const listText = (v) => (Array.isArray(v) ? v.map(String).join(', ') : String(v))
 const domainOf = (entity) => (typeof entity === 'string' ? entity.split('.')[0] : '')
 
+// The list of a select item (DESIGN.md 6.6), from the table select_domains of
+// ha_menu/info and the HA state of the entity: {modes, mode, service, options,
+// value}. modes: the modes of the domain, [] for a domain with one `options`.
+export function selectList(info, item, state) {
+  const d = ((info || {}).select_domains || {})[domainOf(item.entity)] || {}
+  const modes = Object.keys(d.modes || {})
+  const mode = item.mode || modes[0] || ''
+  const spec = modes.length ? d.modes[mode] || {} : { service: d.service, options: 'options', value: null }
+  const attrs = (state && state.attributes) || {}
+  const list = attrs[spec.options]
+  const value = spec.value ? attrs[spec.value] : state && state.state
+  return {
+    modes, mode, service: spec.service || '',
+    options: Array.isArray(list) ? list.map(String) : [],
+    value: value === undefined || value === null ? '' : String(value),
+  }
+}
+
+// The field `mode` of the item when it gets this entity: the same mode if the
+// domain has it, else undefined (the default mode of the domain).
+export function modeFor(info, item, entity) {
+  return item.mode && selectList(info, { entity }).modes.includes(item.mode) ? item.mode : undefined
+}
+
 // What a tap of the item does, from the item alone and the tables of
 // ha_menu/info (DESIGN.md 6.6). Returns a text key with its variables
 // ({key, vars}), or a plain text ({text}) when no text key fits.
@@ -498,10 +523,13 @@ export function importTap(item, info = {}) {
     const buttons = Array.isArray(it.buttons) && it.buttons.length ? it.buttons : BUTTONS
     return via(BUTTONS.filter((b) => buttons.includes(b)).map((b) => d[b]).join(', '))
   }
-  if (it.type === 'level' || it.type === 'select') {
-    const table = it.type === 'level' ? info.level_domains : info.select_domains
-    const d = (table || {})[domainOf(entity)]
+  if (it.type === 'level') {
+    const d = (info.level_domains || {})[domainOf(entity)]
     return d ? via(d.service) : { text: entity }
+  }
+  if (it.type === 'select') {
+    const { service } = selectList(info, it)
+    return service ? via(service) : { text: entity }
   }
   if (it.type === 'app') return { key: 'import.tapApp', vars: { app: (it.app && it.app.target) || '' } }
   return { key: 'import.tapNone' }
@@ -524,7 +552,7 @@ export function importMarks(saved, item) {
   else if (saved.pin && it.pin && canonical(saved.pin) !== canonical(it.pin)) mark('import.markPinMode')
   if (saved.confirm && !it.confirm) mark('import.markConfirmRemoved', true)
   else if (saved.confirm && it.confirm && canonical(saved.confirm) !== canonical(it.confirm)) mark('import.markConfirmChanged')
-  const action = (x) => canonical({ type: x.type, tap: x.tap, buttons: x.buttons, level: x.level, app: x.app })
+  const action = (x) => canonical({ type: x.type, mode: x.mode, tap: x.tap, buttons: x.buttons, level: x.level, app: x.app })
   if (action(saved) !== action(it)) mark('import.markAction', true)
   if ((saved.entity || '') !== (it.entity || '')) mark('import.markEntity', true)
   return marks

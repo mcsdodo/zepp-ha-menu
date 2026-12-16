@@ -32,6 +32,7 @@ const DYNAMIC = [
   ...['menu', 'card', 'watches', 'settings'].map((x) => 'tab.' + x),
   ...['hold_s', 'toggle_wait_s', 'template_limit_s'].flatMap((x) => ['opt.' + x, 'opt.' + x + '.help']),
   ...['user', 'watch', 'app', 'menu', 'last', 'error'].map((x) => 'watches.col.' + x),
+  'mode.hvac_mode', 'mode.preset_mode', 'mode.fan_mode',
   'state.default.group', 'state.default.level',
   ...['on', 'off', 'unavailable', 'unknown', 'locked', 'unlocked', 'locking', 'unlocking', 'open', 'closed', 'opening', 'closing', 'jammed'].map((x) => 'w.state.' + x),
   'age.now', 'age.min', 'age.hour', 'age.day',

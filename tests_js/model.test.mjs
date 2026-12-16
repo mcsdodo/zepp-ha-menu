@@ -308,7 +308,17 @@ test('removeItem and setHidden: the select item leaves card.select', () => {
 const INFO = {
   toggle_domains: { lock: { on_states: ['locked'], turn_on: 'lock.lock', turn_off: 'lock.unlock' } },
   level_domains: { light: { min: 0, max: 100, step: 10, unit: '%', service: 'light.turn_on' } },
-  select_domains: { select: { service: 'select.select_option' } },
+  select_domains: {
+    select: { service: 'select.select_option' },
+    climate: {
+      service: 'climate.set_hvac_mode',
+      modes: {
+        hvac_mode: { service: 'climate.set_hvac_mode', options: 'hvac_modes', value: null },
+        preset_mode: { service: 'climate.set_preset_mode', options: 'preset_modes', value: 'preset_mode' },
+      },
+    },
+    fan: { service: 'fan.set_preset_mode', modes: { preset_mode: { service: 'fan.set_preset_mode', options: 'preset_modes', value: 'preset_mode' } } },
+  },
   cover_domains: { cover: { open: 'cover.open_cover', stop: 'cover.stop_cover', close: 'cover.close_cover' } },
 }
 const EN = JSON.parse(readFileSync(new URL('../custom_components/ha_menu/frontend/i18n/en.json', import.meta.url), 'utf8'))
@@ -325,6 +335,8 @@ test('importTap: what a tap does, for each of the 8 types', () => {
   assert.equal(tap({ type: 'cover', entity: 'cover.garage' }), 'cover.open_cover, cover.stop_cover, cover.close_cover on cover.garage')
   assert.equal(tap({ type: 'level', entity: 'light.lamp' }), 'light.turn_on on light.lamp')
   assert.equal(tap({ type: 'select', entity: 'select.fan' }), 'select.select_option on select.fan')
+  assert.equal(tap({ type: 'select', entity: 'climate.ac' }), 'climate.set_hvac_mode on climate.ac')
+  assert.equal(tap({ type: 'select', entity: 'climate.ac', mode: 'preset_mode' }), 'climate.set_preset_mode on climate.ac')
   const app = M.importTap({ type: 'app', app: { target: 'music' } }, INFO)
   assert.deepEqual(app, { key: 'import.tapApp', vars: { app: 'music' } })
   assert.equal(tap({ type: 'info', entity: 'sensor.x' }), 'no action')
@@ -343,6 +355,8 @@ test('importMarks: the safety changes of a changed item, and the safety of an ad
   assert.deepEqual(keys(saved, Object.assign(M.clone(saved), { name: 'Kitchen light' })), [])
   const toggle = { id: 'b', type: 'toggle', name: 'L', entity: 'lock.a' }
   assert.deepEqual(keys(toggle, Object.assign(M.clone(toggle), { entity: 'lock.b' })), ['import.markEntity!'])
+  const ac = { id: 'c', type: 'select', name: 'AC', entity: 'climate.ac' }
+  assert.deepEqual(keys(ac, Object.assign(M.clone(ac), { mode: 'preset_mode' })), ['import.markAction!'])
   // Added items: PIN, Confirm, or "no PIN, no confirm" for an action item.
   assert.deepEqual(keys(null, saved), ['import.markPin', 'import.markConfirm'])
   assert.deepEqual(keys(null, { type: 'action', tap: { action: 'script.x' } }), ['import.markNoSafety!'])
@@ -416,4 +430,28 @@ test('copyItem: the copy is under the original, with new ids and no card tile', 
   assert.deepEqual(bare(f.item), bare(group.item))
   assert.deepEqual(m, example()) // the input stays as it is
   assert.equal(M.copyItem(m, 'nope00'), null)
+})
+
+test('selectList: the options and the current option of each mode', () => {
+  const st = { state: 'heat', attributes: { hvac_modes: ['off', 'heat'], preset_modes: ['none', 'eco'], preset_mode: 'eco' } }
+  const ac = { type: 'select', entity: 'climate.ac' }
+  assert.deepEqual(M.selectList(INFO, ac, st), { modes: ['hvac_mode', 'preset_mode'], mode: 'hvac_mode', service: 'climate.set_hvac_mode', options: ['off', 'heat'], value: 'heat' })
+  const preset = M.selectList(INFO, { ...ac, mode: 'preset_mode' }, st)
+  assert.deepEqual([preset.options, preset.value], [['none', 'eco'], 'eco'])
+  // No support: no attribute, or null.
+  assert.deepEqual(M.selectList(INFO, { ...ac, mode: 'preset_mode' }, { state: 'heat', attributes: {} }).options, [])
+  assert.deepEqual(M.selectList(INFO, { type: 'select', entity: 'fan.x' }, { state: 'on', attributes: { preset_modes: null } }).options, [])
+  const sel = M.selectList(INFO, { type: 'select', entity: 'select.x' }, { state: 'a', attributes: { options: ['a', 'b'] } })
+  assert.deepEqual(sel, { modes: [], mode: '', service: 'select.select_option', options: ['a', 'b'], value: 'a' })
+  // An older integration sends no `modes`, and the entity can be missing.
+  assert.deepEqual(M.selectList({}, ac, undefined), { modes: [], mode: '', service: '', options: [], value: '' })
+})
+
+test('a type change and a new entity drop the mode that does not fit', () => {
+  const ac = { id: 'aaaaa1', type: 'select', name: 'AC', entity: 'climate.ac', mode: 'preset_mode' }
+  assert.equal('mode' in M.changeType(ac, 'level').item, false)
+  assert.equal(M.modeFor(INFO, ac, 'climate.other'), 'preset_mode')
+  assert.equal(M.modeFor(INFO, ac, 'fan.x'), 'preset_mode')
+  assert.equal(M.modeFor(INFO, ac, 'select.x'), undefined)
+  assert.equal(M.modeFor(INFO, ac, ''), undefined)
 })

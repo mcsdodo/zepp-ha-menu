@@ -117,7 +117,7 @@ What the tap does depends on the type:
 - **Info**: **Show 6 h history**. It needs a numeric entity (`sensor`, `input_number`, `number`) and the recorder.
 - **Cover**: the buttons of the cover screen: Open, Stop, Close.
 - **Level**: Min, Max, Step and Unit. Empty fields use the default of the domain.
-- **Select**: the options of the entity, read only. The watch gets up to 20 options.
+- **Select**: for a thermostat, **What to choose**: the mode, the preset or the fan mode. Then the options of the entity, read only. The watch gets up to 20 options.
 - **App**: the app of the watch.
 - **Group**: the list of its items.
 

@@ -239,7 +239,7 @@ class ItemEditor extends HTMLElement {
         label: M.ENTITY_REQUIRED.indexOf(it.type) !== -1 ? t('editor.entity') : t('editor.entityOptional'),
         value: it.entity || '', hass: this.store.hass, domains, required: M.ENTITY_REQUIRED.indexOf(it.type) !== -1,
         onChange: (v) => {
-          this.patch({ entity: v || undefined }, ['state', 'tap', 'safety'])
+          this.patch({ entity: v || undefined, mode: M.modeFor(this.store.info, this.item() || it, v) }, ['state', 'tap', 'safety'])
           entNote.textContent = this.entityNote(v)
         },
       })
@@ -352,8 +352,9 @@ class ItemEditor extends HTMLElement {
     const sugg = new Set(STATE_SUGGEST)
     const st = it.entity && this.store.hass && this.store.hass.states && this.store.hass.states[it.entity]
     if (st) {
-      sugg.add(st.state)
-      for (const o of ((st.attributes || {}).options || [])) sugg.add(String(o))
+      // A select: the table matches the option, not the state (a preset of a thermostat).
+      const list = it.type === 'select' ? M.selectList(this.store.info, it, st).options : [st.state].concat((st.attributes || {}).options || [])
+      for (const o of list) sugg.add(String(o))
     }
     const dl = h('datalist', { id: listId }, Array.from(sugg).map((s) => h('option', { value: s })))
     const write = () => {
@@ -460,10 +461,18 @@ class ItemEditor extends HTMLElement {
         h('p', { class: 'muted small' }, t('tap.levelDefaults')))
     } else if (it.type === 'select') {
       const st = it.entity && this.store.hass && this.store.hass.states && this.store.hass.states[it.entity]
-      const opts = (st && st.attributes && st.attributes.options) || []
+      const list = M.selectList(info, it, st)
+      const opts = list.options
       const max = this.store.limits.select_options || 20
+      if (list.modes.length > 1) {
+        // The default mode is not stored.
+        add(box, F.selectField({ label: t('tap.mode'), value: list.mode, hass: this.store.hass,
+          options: list.modes.map((m) => ({ value: m, label: t('mode.' + m) })),
+          onChange: (v) => this.patch({ mode: v && v !== list.modes[0] ? v : undefined }, ['state', 'tap']) }).el)
+      }
+      if (list.modes.length) add(box, h('p', { class: 'muted small' }, t('tap.modeNoConfirm')))
       add(box, h('p', { class: 'muted small' }, t('tap.selectLine')),
-        opts.length ? h('div', { class: 'row-wrap' }, opts.map((o) => h('span', { class: 'pill' + (st.state === o ? ' c-on' : '') }, String(o))))
+        opts.length ? h('div', { class: 'row-wrap' }, opts.map((o) => h('span', { class: 'pill' + (list.value === o ? ' c-on' : '') }, o)))
           : h('p', { class: 'muted' }, it.entity ? t('tap.noOptions') : t('tap.needEntity')),
         opts.length > max ? h('p', { class: 'warn-text small' }, t('tap.manyOptions', { n: opts.length, max })) : null)
     } else if (it.type === 'app') {
@@ -495,7 +504,7 @@ class ItemEditor extends HTMLElement {
       inputs.push(f.el)
     } else if (it.type === 'select') {
       const st = it.entity && this.store.hass.states && this.store.hass.states[it.entity]
-      const opts = (st && st.attributes && st.attributes.options) || []
+      const opts = M.selectList(this.store.info, it, st).options
       params.option = opts[0]
       inputs.push(F.selectField({ label: t('test.option'), value: opts[0], plain: true, options: opts.map((o) => ({ value: o, label: o })), onChange: (v) => { params.option = v } }).el)
     } else if (it.type === 'cover') {

@@ -1,6 +1,8 @@
 // A mock of the HA Menu websocket commands (DESIGN.md 5) and of the core
 // render_template subscription, for the panel test page. Not committed.
 
+import { selectList } from './frontend/model.js'
+
 const EXAMPLE = {
   version: 1, title: 'Home',
   chips: [
@@ -38,7 +40,7 @@ export const STATES = {
   'light.kitchen_lights': ST('on', { friendly_name: 'Kitchen lights', brightness: 255 }),
   'light.bed_light': ST('off', { friendly_name: 'Bed light' }),
   'switch.decorative_lights': ST('on', { friendly_name: 'Decorative lights' }),
-  'climate.hvac': ST('cool', { friendly_name: 'HVAC', temperature: 21, min_temp: 7, max_temp: 35 }),
+  'climate.hvac': ST('cool', { friendly_name: 'HVAC', temperature: 21, min_temp: 7, max_temp: 35, hvac_modes: ['off', 'heat', 'cool', 'fan_only'], preset_modes: ['none', 'eco', 'away'], preset_mode: 'eco' }),
   'select.speed': ST('ridiculous_speed', { friendly_name: 'Speed', options: ['light_speed', 'ridiculous_speed', 'ludicrous_speed'] }),
   'alarm_control_panel.security': ST('disarmed', { friendly_name: 'Security' }),
   'input_boolean.guest_mode': ST('off', { friendly_name: 'Guest mode' }),
@@ -61,7 +63,15 @@ export const INFO = {
     humidifier: { min: null, max: null, step: 5, unit: '%', service: 'humidifier.set_humidity' },
     water_heater: { min: null, max: null, step: 1, unit: null, service: 'water_heater.set_temperature' },
   },
-  select_domains: { select: { service: 'select.select_option' }, input_select: { service: 'input_select.select_option' } },
+  select_domains: { select: { service: 'select.select_option' }, input_select: { service: 'input_select.select_option' },
+    climate: { service: 'climate.set_hvac_mode', modes: {
+      hvac_mode: { service: 'climate.set_hvac_mode', options: 'hvac_modes', value: null },
+      preset_mode: { service: 'climate.set_preset_mode', options: 'preset_modes', value: 'preset_mode' },
+      fan_mode: { service: 'climate.set_fan_mode', options: 'fan_modes', value: 'fan_mode' },
+    } },
+    fan: { service: 'fan.set_preset_mode', modes: { preset_mode: { service: 'fan.set_preset_mode', options: 'preset_modes', value: 'preset_mode' } } },
+    humidifier: { service: 'humidifier.set_mode', modes: { mode: { service: 'humidifier.set_mode', options: 'available_modes', value: 'mode' } } },
+    water_heater: { service: 'water_heater.set_operation_mode', modes: { operation_mode: { service: 'water_heater.set_operation_mode', options: 'operation_list', value: 'operation_mode' } } } },
   cover_domains: { cover: { open: 'cover.open_cover', stop: 'cover.stop_cover', close: 'cover.close_cover' } },
   system_apps: ['music', 'find_phone', 'countdown', 'alarm', 'calendar', 'todo'],
   limits: { items_per_list: 40, warn_rows: 30, list_levels: 3, items_total: 200, chips: 3, tiles: 3, name: 32, title: 24, template: 2000, states_keys: 12, menu_bytes: 262144, state_text: 64, select_options: 20, chip_text: 12, card_title: 200, group_title: 32, confirm_text: 40, tap_bytes: 2048 },
@@ -106,7 +116,7 @@ const TYPE_ICON = { action: 'play', toggle: 'power', info: 'gauge', group: 'fold
 
 function recordOf(it, errors, hidden) {
   const ent = it.entity && STATES[it.entity]
-  const raw = ent ? ent.state : ''
+  let raw = ent ? ent.state : ''
   const dom = it.entity ? it.entity.split('.')[0] : ''
   let icon = ''
   try {
@@ -126,7 +136,7 @@ function recordOf(it, errors, hidden) {
   if (!it.state) {
     if (it.type === 'info' && ent && !isNaN(Number(raw))) r.state = raw + (ent.attributes.unit_of_measurement ? ' ' + ent.attributes.unit_of_measurement : '')
     if (it.type === 'level' && ent) r.state = dom === 'light' ? (raw === 'on' ? Math.round((ent.attributes.brightness || 0) * 100 / 255) : 0) + ' %' : (ent.attributes.temperature != null ? ent.attributes.temperature + ' °C' : '')
-    if (it.type === 'select') r.state = raw
+    if (it.type === 'select') r.state = r.raw = raw = selectList(INFO, it, ent).value
   }
   const key = it.state ? r.state : raw
   const map = it.states || {}
@@ -161,7 +171,7 @@ function recordOf(it, errors, hidden) {
     if (it.id === 'p1n2oo' && pinLock.p1n2oo) r.pin_locked = 240
   }
   if (it.type === 'level') r.level = { value: 100, min: 0, max: 100, step: 10, unit: '%' }
-  if (it.type === 'select' && ent) { r.options = ent.attributes.options || []; r.option = raw }
+  if (it.type === 'select' && ent) { const l = selectList(INFO, it, ent); r.options = l.options; r.option = l.value }
   if (it.type === 'cover') r.position = ent && ent.attributes.current_position != null ? ent.attributes.current_position : null
   if (!r.color) r.color = 'muted'
   if (hidden) r.hidden = true
