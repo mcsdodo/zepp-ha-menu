@@ -14,7 +14,8 @@
 // keeps no menu copy: only goodBase (the address that answered last) and
 // the last ctx (for the Settings Test and the support text). A CALL with no
 // goodBase and 2 addresses first sends GET /info to pick the address
-// (pickCallBase).
+// (pickCallBase). The CALL after a request that no address answered does the
+// same.
 
 import { ERROR_CODES, haError, toPlainError } from './errors.js'
 import {
@@ -48,6 +49,9 @@ export function createRequestHandler({ getItem, setItem, fetch, timers, now }) {
   const sleep = (ms) => new Promise((resolve) => sleepTimers.setTimeout(resolve, ms))
   // The HA address that answered last. A call goes only to it.
   let goodBase = null
+  // True after a request that no address answered: the phone can be on another
+  // network now, so the next CALL checks the addresses again (pickCallBase).
+  let goodBaseFailed = false
   // The last ctx of a watch request: the Settings Test sends its headers.
   let lastCtx = null
   // The reset id of the last request. A new id clears the memory.
@@ -97,12 +101,20 @@ export function createRequestHandler({ getItem, setItem, fetch, timers, now }) {
   }
 
   // Keeps the address that answered, also when a later step fails.
+  // No address answered: the next CALL checks the addresses again. Not when
+  // another request found a new goodBase meanwhile.
   async function withClient(settings, ctx, fn) {
+    const before = goodBase
     const ha = client(settings, ctx)
     try {
       return await fn(ha)
     } finally {
-      if (ha.lastBase()) goodBase = ha.lastBase()
+      if (ha.lastBase()) {
+        goodBase = ha.lastBase()
+        goodBaseFailed = false
+      } else if (goodBase === before) {
+        goodBaseFailed = true
+      }
     }
   }
 
@@ -187,9 +199,13 @@ export function createRequestHandler({ getItem, setItem, fetch, timers, now }) {
   // NETWORK, because nothing went to HA (the watch does not hold the row).
   // A goodBase that is no longer in the settings (a new address) counts as
   // no goodBase.
+  // After a request with no answer (goodBaseFailed), the same GET /info checks
+  // the addresses. If none answers in this short time, the POST still goes to
+  // goodBase: it can be slow, not dead.
   async function pickCallBase(settings, ctx, start) {
     const bases = baseUrls(settings)
-    if (bases.length < 2 || (goodBase !== null && bases.indexOf(goodBase) !== -1)) return
+    const known = goodBase !== null && bases.indexOf(goodBase) !== -1
+    if (bases.length < 2 || (known && !goodBaseFailed)) return
     const left = CALL_SEND_LIMIT_MS - CALL_PROBE_MARGIN_MS - (clock() - start)
     if (left <= 0) return
     const opts = { fetch: fetch, settings: settings, ctx: ctx, preferBase: null, now: clock, readMs: CALL_PROBE_FETCH_MS, budgetMs: left }
@@ -200,12 +216,24 @@ export function createRequestHandler({ getItem, setItem, fetch, timers, now }) {
     } catch (e) {
       // the address that answered counts, also with an error
     }
-    if (!ha.lastBase()) throw haError(ERROR_CODES.NETWORK, { message: 'no address answered GET /info' })
-    goodBase = ha.lastBase()
+    if (ha.lastBase()) {
+      goodBase = ha.lastBase()
+      goodBaseFailed = false
+    } else if (!known) {
+      throw haError(ERROR_CODES.NETWORK, { message: 'no address answered GET /info' })
+    }
   }
 
   async function fromHa(method, params, settings, ctx, start) {
-    if (method === METHODS.CALL) await pickCallBase(settings, ctx, start)
+    if (method === METHODS.CALL) {
+      await pickCallBase(settings, ctx, start)
+      // The Side Service does not start the POST later than
+      // CALL_SEND_LIMIT_MS after the request came (messages.js). Before
+      // withClient: nothing was sent, so this says nothing about goodBase.
+      if (clock() - start > CALL_SEND_LIMIT_MS) {
+        throw haError(ERROR_CODES.TIMEOUT, { message: 'too late to send the call' })
+      }
+    }
     return withClient(settings, ctx, async (ha) => {
       if (method === METHODS.MENU) {
         const ans = await ha.menu()
@@ -214,11 +242,6 @@ export function createRequestHandler({ getItem, setItem, fetch, timers, now }) {
       }
       if (method === METHODS.STATES) return statesAnswer(await ha.states(params.rev), settings)
       if (method === METHODS.HISTORY) return ha.history(params.id)
-      // CALL. The Side Service does not start the POST later than
-      // CALL_SEND_LIMIT_MS after the request came (messages.js).
-      if (clock() - start > CALL_SEND_LIMIT_MS) {
-        throw haError(ERROR_CODES.TIMEOUT, { message: 'too late to send the call' })
-      }
       return callAnswer(await ha.call(callBody(params, start)))
     })
   }

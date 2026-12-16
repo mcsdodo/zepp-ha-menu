@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 
 import { createHaClient, SERVICE_FETCH_EXTRA_MS } from '../app/shared/ha-client.js'
 import { createRequestHandler } from '../app/shared/side-handler.js'
+import { createCardAction } from '../app/shared/card-action.js'
 import {
   READ_FETCH_MS,
   READ_BUDGET_MS,
@@ -107,6 +108,95 @@ test('POST /call with no answer gives TIMEOUT after SERVICE_FETCH_MS, on one add
   assert.equal(calls.length, 1)
   assert.equal(calls[0].timeout, SERVICE_FETCH_MS + SERVICE_FETCH_EXTRA_MS)
   assert.ok(r.at >= SERVICE_FETCH_MS && r.at < SERVICE_FETCH_MS + 200)
+})
+
+test('after a CALL with no answer, the next CALL picks the address again, in time', async () => {
+  const timers = fakeTimers()
+  const calls = []
+  const dead = []
+  const h = handler(timers, fakeFetch(timers, { dead, calls }))
+  await settle(h.handle({ method: 'MENU' }), timers)
+  dead.push(A)
+  calls.length = 0
+  const first = await settle(h.handle({ method: 'CALL', params: { id: 'm2x1bb' } }), timers)
+  assert.equal(first.error.code, 'TIMEOUT')
+  assert.equal(calls.length, 1)
+  calls.length = 0
+  const t0 = timers.now()
+  const next = await settle(h.handle({ method: 'CALL', params: { id: 'm2x1bb' } }), timers)
+  assert.equal(next.ok, true, JSON.stringify(next.error))
+  assert.deepEqual(calls.map((c) => c.method + ' ' + c.url.slice(0, c.url.indexOf('/', 8))), ['GET ' + A, 'GET ' + B, 'POST ' + B])
+  assert.ok(calls[2].at - t0 <= CALL_SEND_LIMIT_MS, 'POST at ' + (calls[2].at - t0))
+})
+
+test('after a failed read, a CALL still reaches a known address that is too slow for GET /info', async () => {
+  const timers = fakeTimers()
+  const calls = []
+  const dead = [A]
+  const h = handler(timers, fakeFetch(timers, { dead, delay: { [B]: CALL_PROBE_FETCH_MS + 500 }, calls }))
+  await settle(h.handle({ method: 'MENU' }), timers)
+  dead.push(B)
+  assert.equal((await settle(h.handle({ method: 'STATES', params: { rev: 'x' } }), timers)).ok, false)
+  dead.pop()
+  calls.length = 0
+  const t0 = timers.now()
+  const r = await settle(h.handle({ method: 'CALL', params: { id: 'm2x1bb' } }), timers)
+  assert.equal(r.ok, true, JSON.stringify(r.error))
+  const posts = calls.filter((c) => c.method === 'POST')
+  assert.deepEqual(posts.map((c) => c.url.slice(0, B.length)), [B])
+  assert.ok(posts[0].at - t0 <= CALL_SEND_LIMIT_MS, 'POST at ' + (posts[0].at - t0))
+})
+
+test('the card: HA got the POST but the answer is lost. Retry goes to the other address with the same request_id', async () => {
+  const timers = fakeTimers()
+  const posts = []
+  const dead = []
+  const net = fakeFetch(timers, { dead })
+  const h = handler(timers, (o) => {
+    if (o.method === 'POST') posts.push([o.url.slice(0, o.url.indexOf('/', 8)), JSON.parse(o.body).request_id])
+    return net(o)
+  })
+  await settle(h.handle({ method: 'MENU' }), timers)
+  dead.push(A)
+  const wait = (ms) => settle(new Promise((resolve) => timers.setTimeout(resolve, ms)), timers)
+  let n = 0
+  const card = createCardAction({
+    timers,
+    confirm: '',
+    name: 'Lamp',
+    send: (p) => h.handle({ method: 'CALL', params: Object.assign({ id: 'm2x1bb' }, p) }),
+    newRequestId: () => 'id' + ++n,
+    t: (k) => k,
+    onChange: () => {},
+    onExit: () => {}
+  })
+  card.start()
+  await wait(1000)
+  card.tap()
+  await wait(CALL_TIMEOUT_MS - 500)
+  assert.equal(card.view().retry, true)
+  assert.equal(card.retry(), true)
+  await wait(1500)
+  assert.equal(card.view().phase, 'done')
+  assert.deepEqual(posts, [[A, 'id1'], [B, 'id1']])
+})
+
+test('a late failure of a CALL does not count against the address that a read found meanwhile', async () => {
+  const timers = fakeTimers()
+  const calls = []
+  const dead = []
+  const h = handler(timers, fakeFetch(timers, { dead, calls }))
+  await settle(h.handle({ method: 'MENU' }), timers)
+  dead.push(A)
+  // The CALL waits 7 s for A. The read gives up on A after 4 s and finds B.
+  const slow = h.handle({ method: 'CALL', params: { id: 'm2x1bb' } })
+  const read = h.handle({ method: 'STATES', params: { rev: 'x' } })
+  read.catch(() => {})
+  const r = await settle(slow, timers)
+  assert.equal(r.error.code, 'TIMEOUT')
+  calls.length = 0
+  await settle(h.handle({ method: 'CALL', params: { id: 'm2x1bb' } }), timers)
+  assert.deepEqual(calls.map((c) => c.method + ' ' + c.url.slice(0, c.url.indexOf('/', 8))), ['POST ' + B])
 })
 
 test('a POST /call whose fetch rejects at its own timeout gives TIMEOUT, not NETWORK', async () => {

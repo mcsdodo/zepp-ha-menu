@@ -1066,7 +1066,7 @@ Builder 3 changes [watch-app/app/](watch-app/app/). The watch uses the new type 
 - **STATES answer to the watch** = `{rev, chips, card, records, phone}`, with `glyph` added to each record icon and chip icon (also the icon of a `visible: false` record). The watch replaces the record fields of each item whole (7.6): it keeps only the static fields (`id`, `type`, `name`, `arev`, `exit`, `title`, `items`, `buttons`, `app`, `history`) and puts the new record over them. `applyStates` of [list-model.js](watch-app/app/shared/list-model.js) merges with `Object.assign` now (read), so it changes. The same rule applies to the `item` of a CALL answer.
 - **CALL answer** = `{ok, item, pending?}` with `glyph` added to `item`.
 - **HISTORY answer** = the integration answer of 4.7 as it is.
-- The Side Service keeps no menu copy. It keeps only `goodBase` (the address that answered last) and the last `ctx`.
+- The Side Service keeps no menu copy. It keeps only `goodBase` (the address that answered last) and the last `ctx`. After a request that no address answers, the next `CALL` checks the addresses again (8.2), if no other request found a new `goodBase` meanwhile.
 
 ### 8.2 Watch messages (zml)
 
@@ -1076,7 +1076,7 @@ The watch sends `{method, params}`. Every request has `params.ctx = {"src": <dev
 |---|---|---|---|
 | `MENU` | `ctx` | `GET /menu` | MENU answer (8.1) |
 | `STATES` | `rev`, `ctx` | `GET /states?rev=` | STATES answer (8.1) |
-| `CALL` | `id`, `arev`, `request_id`, `on?`, `confirmed?`, `pin?`, `value?`, `option?`, `button?`, `ctx` | `POST /call` with `budget_ms` (4.2), on one address only: `goodBase`, else address 1. With no `goodBase` and 2 addresses, a `GET /info` on the addresses in order picks the address first (an HTTP answer counts); no answer in time gives `NETWORK` and no POST | `{ok, item, pending?}` |
+| `CALL` | `id`, `arev`, `request_id`, `on?`, `confirmed?`, `pin?`, `value?`, `option?`, `button?`, `ctx` | `POST /call` with `budget_ms` (4.2), on one address only: `goodBase`, else address 1. With no `goodBase` and 2 addresses, a `GET /info` on the addresses in order picks the address first (an HTTP answer counts); no answer in time gives `NETWORK` and no POST. A `CALL` that gets no answer is not sent to the other address. The next `CALL` picks the address again with the same `GET /info`. If no address answers it in time, the `POST` goes to `goodBase`, because that address can be slow | `{ok, item, pending?}` |
 | `HISTORY` | `id`, `ctx` | `GET /history?id=` | 4.7 |
 | `DEMO` | `on` (boolean) | writes the setting `demo` | `{ok: true}`. The watch then sends `MENU` at once. |
 

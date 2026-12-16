@@ -206,6 +206,52 @@ test('CALL after a new address in the settings: the old goodBase does not count,
   assert.deepEqual(calls.map((c) => c.method + ' ' + c.host), ['GET ' + A, 'GET ' + C, 'POST ' + C])
 })
 
+// The phone part still runs from home: A answered last. Then the phone
+// leaves home, and A is dead.
+async function leftHome(dead, calls, extra = {}) {
+  const h = make(storage(Object.assign({ haUrl2: B }, extra)), fakeFetch({}, { dead, calls }))
+  await h.handle({ method: 'MENU' })
+  dead.push(A)
+  calls.length = 0
+  return h
+}
+
+test('after a failed CALL, the next CALL picks the address again', async () => {
+  const dead = []
+  const calls = []
+  const h = await leftHome(dead, calls)
+  const call = { method: 'CALL', params: { id: 'm2x1bb', request_id: 'r'.repeat(10) } }
+  await assert.rejects(h.handle(call), { code: 'NETWORK' })
+  assert.deepEqual(calls.map((c) => c.method + ' ' + c.host), ['POST ' + A], 'one call, one address: B gets nothing')
+  calls.length = 0
+  // The Retry of the card: the same request_id, so HA can not run it twice.
+  assert.equal((await h.handle(call)).ok, true)
+  assert.deepEqual(calls.map((c) => c.method + ' ' + c.host), ['GET ' + A, 'GET ' + B, 'POST ' + B])
+  assert.equal(calls[2].body.request_id, 'r'.repeat(10))
+})
+
+test('after a failed read on both addresses, the next CALL picks the address again too', async () => {
+  const dead = []
+  const calls = []
+  const h = await leftHome(dead, calls)
+  dead.push(B)
+  await assert.rejects(h.handle({ method: 'STATES', params: { rev: 'x' } }), { code: 'NETWORK' })
+  dead.pop()
+  calls.length = 0
+  await h.handle({ method: 'CALL', params: { id: 'm2x1bb' } })
+  assert.deepEqual(calls.map((c) => c.method + ' ' + c.host), ['GET ' + A, 'GET ' + B, 'POST ' + B])
+})
+
+test('an HTTP error keeps the address: HA answered', async () => {
+  const calls = []
+  const busy = { 'POST /api/ha_menu/call': () => ({ status: 429, body: { code: 'busy', retry_after_ms: 500 } }) }
+  const h = make(storage({ haUrl2: B }), fakeFetch(busy, { calls }))
+  await h.handle({ method: 'MENU' })
+  calls.length = 0
+  for (let i = 0; i < 2; i++) await assert.rejects(h.handle({ method: 'CALL', params: { id: 'm2x1bb' } }), { code: 'BUSY' })
+  assert.deepEqual(calls.map((c) => c.method + ' ' + c.host), ['POST ' + A, 'POST ' + A])
+})
+
 test('CALL with one address: no GET /info', async () => {
   const calls = []
   const h = make(storage(), fakeFetch({}, { calls }))

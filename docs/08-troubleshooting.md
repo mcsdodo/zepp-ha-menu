@@ -66,6 +66,8 @@ If the page cannot open the stored menu, select **Export file**, correct the fil
 
 An HA address that only works on the home network does not work on mobile data. Put an address that the phone can reach away from home in **Second address**. The phone tries it when the first address fails.
 
+The phone sends each tap to one address only, so one tap cannot run an action twice. The phone can still use the home address when you leave home. Then the first tap shows "No answer" or "HA unreachable". Select **Retry** on the card, or wait for the new states and tap the row again: the phone looks for the address that answers.
+
 ## A report
 
 To report a problem, open an issue on GitHub and attach:

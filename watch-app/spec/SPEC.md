@@ -221,7 +221,7 @@ Why a focus ring, and SELECT held for the refresh: this is the Zepp OS practice,
 | Field | Default | Note |
 |---|---|---|
 | HA adresa | empty | `http(s)://host[:port]`. The placeholder is `https://homeassistant.local:8123`. A new address turns the demo off. |
-| Druhá adresa | empty | Optional, for use away from home. Tried when the first address fails. |
+| Druhá adresa | empty | Optional, for use away from home. Tried when the first address fails. One tap goes to one address only. After a tap with no answer, the next tap looks for the address that answers. |
 | Token | empty | The long-lived token of the HA user "Watch", from the button "Make a watch token" on the HA page. Never shown. A token that is not complete or has a wrong character gets the red line "The token is not complete or has a wrong character. Copy it again." under the field. |
 | Demo režim | off | "Setup and demo" |
 | Vibrovať pri výsledku | off | A short buzz for a good result, a longer buzz for an error. No buzz for a tap. |

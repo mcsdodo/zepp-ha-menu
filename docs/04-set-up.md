@@ -27,7 +27,7 @@ In the Zepp App: your watch, HA Menu, Settings.
 | Field | What to put in |
 |---|---|
 | HA address | The address of HA, `http(s)://host[:port]`, for example `https://homeassistant.local:8123`. A new address turns the demo mode off. |
-| Second address | Optional. An address for use away from home. The phone tries it when the first address fails. |
+| Second address | Optional. An address for use away from home. The phone tries it when the first address fails. The first tap after you leave home can show "No answer" or "HA unreachable": see [Troubleshooting](./08-troubleshooting.md#away-from-home). |
 | Token | Paste the token. The field never shows the token. If the token is not complete or has a wrong character, a red line says "The token is not complete or has a wrong character. Copy it again.". |
 | Demo mode | Off. See [Demo mode](./07-demo-mode.md). |
 | Buzz on the result | Optional. A short buzz for a good result, a longer buzz for an error. No buzz for a tap. |
