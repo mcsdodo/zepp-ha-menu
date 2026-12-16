@@ -78,4 +78,4 @@ These pictures need a person at the Zepp OS Simulator or at the watch, with the 
 | `watch-card-empty.png` | The card with no data | A new install, before the app opens. |
 | `phone-settings.png` | The Settings App in the Zepp App | Use the demo, or the address of `sim_mock.mjs` and its test token. Check that no real address or token shows. |
 
-The Zepp store needs 360 x 360 PNG copies of the watch pictures. Keep the store copies outside the repository.
+The Zepp store needs 360 x 360 PNG copies of the watch pictures. [store_kit.py](../../watch-app/tools/store_kit.py) makes them. Keep the store copies outside the repository.

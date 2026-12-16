@@ -1,0 +1,141 @@
+"""HA Menu: make the files of the Zepp store form, and check the package.
+
+    python -I watch-app/tools/store_kit.py [--out DIR] [--package FILE.zab]
+
+Default DIR: $HA_MENU_DEV/store (HA_MENU_DEV default ~/.cache/zepp-ha-menu). Keep it outside the
+repository. The form and the steps: watch-app/store/README.md.
+
+The script writes to DIR:
+  - icon-240.png            the store icon, from make_app_icon.py
+  - screenshots/N-NAME.png  360 x 360, round, transparent outside the circle, from docs/images/
+  - LANG/name.txt, profile.txt, details.txt   from watch-app/store/LANG.md
+  - privacy.txt             docs/privacy.md as plain text
+
+--package reads the manifest.json of a `zeus build` package. The script stops (exit 1) if its
+version or its watches are not those of watch-app/app/app.json.
+
+Other PNG files in DIR/screenshots are removed: a picture of an older run must not go to the store.
+
+Only Pillow is needed (the venv of dev/setup.sh has it).
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import zipfile
+
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+APP = os.path.dirname(HERE)
+ROOT = os.path.dirname(APP)
+
+# The order of the form. watch-card-demo.png is not here: take it again with the present card first.
+SHOTS = ('demo', 'group', 'cover', 'level', 'history', 'select', 'card-confirm')
+SHOT_SIZE = 360    # "The output size" of the store
+SS = 4             # supersampling of the circle
+LANGUAGES = ('en-US', 'sk-SK')
+PARTS = {'App name': 'name', 'Profile': 'profile', 'Details': 'details'}
+
+
+def read(*path):
+    with open(os.path.join(ROOT, *path), encoding='utf-8') as f:
+        return f.read()
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(text.strip() + '\n')
+
+
+def fail(text):
+    sys.exit('store_kit.py: ' + text)
+
+
+def round_shot(src):
+    """The watch picture at the store size, with nothing outside the circle."""
+    img = Image.open(src).convert('RGBA').resize((SHOT_SIZE, SHOT_SIZE), Image.LANCZOS)
+    big = SHOT_SIZE * SS
+    mask = Image.new('L', (big, big), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, big - 1, big - 1), fill=255)
+    out = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    out.paste(img, mask=mask.resize(img.size, Image.BOX))
+    return out
+
+
+def parts(lang):
+    """The parts of watch-app/store/LANG.md: {file name: text}."""
+    found = dict(re.findall(r'^## (.+)\n+((?:(?!## ).*\n?)*)', read('watch-app', 'store', lang + '.md'), re.M))
+    if sorted(found) != sorted(PARTS):
+        fail('%s.md must have the parts %s, it has %s' % (lang, ', '.join(PARTS), ', '.join(found)))
+    return {PARTS[k]: v.strip() for k, v in found.items()}
+
+
+def shape(text):
+    """The kind of each line. Two languages with one content have the same shape."""
+    return ['-' if s.startswith('- ') else '1' if re.match(r'\d+\. ', s) else 't' if s else '' for s in text.split('\n')]
+
+
+def plain(md):
+    """Markdown as plain text: no heading marks, no code marks, no links."""
+    md = re.sub(r'^#+ ', '', md, flags=re.M)
+    md = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', r'\1 (\2)', md)
+    return md.replace('`', '').replace('**', '')
+
+
+def check_package(path):
+    app = json.loads(read('watch-app', 'app', 'app.json'))
+    want = app['app']['version']
+    watches = {p['deviceSource'] for t in app['targets'].values() for p in t['platforms']}
+    with zipfile.ZipFile(path) as z:
+        zpks = json.loads(z.read('manifest.json'))['zpks']
+    for zpk in zpks:
+        got = zpk['version']
+        if (got['code'], got['name']) != (want['code'], want['name']):
+            fail('the package has the version %s (code %s), app.json has %s (code %s). Build it again.'
+                 % (got['name'], got['code'], want['name'], want['code']))
+    got = {p['deviceSource'] for zpk in zpks for p in zpk['platforms']}
+    if got != watches:
+        fail('the watches of the package are not those of app.json: missing %s, extra %s. Build it again.'
+             % (sorted(watches - got), sorted(got - watches)))
+    print('package ok: version %s (code %s), %d device codes' % (want['name'], want['code'], len(got)))
+
+
+def main():
+    dev = os.environ.get('HA_MENU_DEV') or os.path.expanduser('~/.cache/zepp-ha-menu')
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--out', default=os.path.join(dev, 'store'), help='the folder of the files (default: %(default)s)')
+    ap.add_argument('--package', help='the .zab of `zeus build` to check')
+    args = ap.parse_args()
+
+    if args.package:
+        check_package(args.package)
+    texts = {lang: parts(lang) for lang in LANGUAGES}
+    for lang in LANGUAGES[1:]:
+        for name, text in texts[lang].items():
+            if shape(text) != shape(texts[LANGUAGES[0]][name]):
+                fail('%s.md and %s.md do not have the same lines in "%s"' % (LANGUAGES[0], lang, name))
+
+    for lang, files in texts.items():
+        for name, text in files.items():
+            write(os.path.join(args.out, lang, name + '.txt'), text)
+            print('%s %s: %d characters' % (lang, name, len(text)))
+    write(os.path.join(args.out, 'privacy.txt'), plain(read('docs', 'privacy.md')))
+    shots = os.path.join(args.out, 'screenshots')
+    os.makedirs(shots, exist_ok=True)
+    for name in os.listdir(shots):
+        if name.endswith('.png'):
+            os.remove(os.path.join(shots, name))
+    for i, name in enumerate(SHOTS, 1):
+        round_shot(os.path.join(ROOT, 'docs', 'images', 'watch-%s.png' % name)).save(
+            os.path.join(shots, '%d-%s.png' % (i, name)), optimize=True)
+    subprocess.run([sys.executable, '-I', os.path.join(HERE, 'make_app_icon.py'), '--store',
+                    os.path.join(args.out, 'icon-240.png')], check=True)
+    print('wrote %s' % args.out)
+
+
+if __name__ == '__main__':
+    main()

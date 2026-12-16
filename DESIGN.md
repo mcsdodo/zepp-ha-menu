@@ -1609,8 +1609,8 @@ Inside one API version, both sides change only by addition and ignore unknown fi
 ### 14.3 Public release checks (from design.md section 7, with the critique)
 
 - The HACS action checks the domain against HA core and the `brand/` folder with at least `icon.png` (read in the critique, N10). The catalog name clash and the HA brand rule for the "HA" prefix stay open.
-- Store: screenshots 360 x 360 PNG with a transparent background, 3 or more, made from the demo; icon 240 x 240 PNG, round, transparent; a privacy text; the permissions; name and text for each language (read in the critique, N8).
-- The privacy text names what the app sends (critique N4): the watch model number (`deviceSource`), the watch key (an 8-character hash of the watch uuid, not the uuid), and the app version and API version. The app sends them only to the user's own HA. HA Menu keeps them in the Watches records for at most 90 days (section 12), and never sends them to a third party.
+- Store: screenshots 360 x 360 PNG with a transparent background, 3 or more, made from the demo; icon 240 x 240 PNG, round, transparent; a privacy text; the permissions; name and text for each language (read in the critique, N8). The answers, the texts and the steps are in [watch-app/store/README.md](watch-app/store/README.md), and `watch-app/tools/store_kit.py` makes the files.
+- The privacy text names what the app sends (critique N4): the watch model number (`deviceSource`), the watch key (an 8-character hash of the watch uuid, not the uuid), and the app version and API version. The app sends them only to the user's own HA. HA Menu keeps them in the Watches records (section 12) for 90 days after the last request of the watch, and never sends them to a third party.
 - No private data in the public repository (design.md 7, "Private data out").
 
 ---

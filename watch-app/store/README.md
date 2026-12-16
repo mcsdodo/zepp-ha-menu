@@ -1,0 +1,69 @@
+# The Zepp store form of HA Menu
+
+This folder has the texts and the answers for the release form in the Zepp Console (<https://console.zepp.com>). The rules come from the Zepp page "How to submit an App" (<https://docs.zepp.com/docs/distribute/>).
+
+[../tools/store_kit.py](../tools/store_kit.py) makes the files of the form and checks them. The files stay outside the repository.
+
+## The form
+
+| Field of the form | What to give | The Zepp rule |
+|---|---|---|
+| Country | The maintainer decides. | None. |
+| Category | The closest of Tools, Utilities or Efficiency. The Zepp page has no list: look in the Console. | None. |
+| Application package | The `.zab` of `zeus build`. | "The appId in the package must be the same as the appId specified in the application release." |
+| Supported devices | Filled in from the package. Check that the list has only the 13 models of [../../docs/02-requirements.md](../../docs/02-requirements.md). | "the name of the supported devices will be automatically recognized and filled in" |
+| Version | Filled in from the package. | None. |
+| Languages | en-US ([en-US.md](./en-US.md)) and sk-SK ([sk-SK.md](./sk-SK.md)). Each language has a name, a profile, the details and the preview images. | "Select the languages supported by your app" |
+| Application icon | `icon-240.png` | "Icon size: 240 * 240px, image format: PNG", a circle with a transparent background and no margin. |
+| Profile preview images | `screenshots/`, in the order of the names. The same images for both languages. | 360 x 360 px PNG, a circle with a transparent background and no margin. "3 or more screenshots are recommended." |
+| Privacy statement | `privacy.txt`, made from [../../docs/privacy.md](../../docs/privacy.md). | "The privacy policy must fully describe how your application collects, uses and shares user data." |
+| Calling permissions | `data:os.device.info`, `device:os.local_storage` | "Check the data permissions that the application needs to call" |
+| SDK | None. If the form asks for libraries: the package contains zml of Zepp Health, for the messages between the watch and the phone. | "If the SDK is included, please describe the name of the SDK and the purpose of use." |
+
+The Zepp page gives no length limit for a text. If the Console refuses a text because of its length, shorten the file in this folder, not only the form.
+
+## The rules for the texts
+
+- Write "Home Assistant" in full. "HA" is only a part of the app name. The rule is on <https://contributors.home-assistant.io/brand/name-and-logo/>.
+- The name and the logo of Home Assistant are trademarks. Use the name only to say what the app works with. Never use the logo in an image of the form.
+- Keep the last sentence: HA Menu is an independent project.
+- Do not use "Zepp" in the name of the app. The rule is on <https://docs.zepp.com/docs/guides/brands-assets/>.
+- Do not write a version of the app. The form has its own field for it.
+- Change both languages together. The tool refuses texts with a different number of lines.
+
+## Prepare the files
+
+1. Build the package in a clean clone, in [../app/](../app/). The package also contains the files of that folder (`.ip-package`), so a private file there goes to Zepp.
+
+   ```sh
+   (cd watch-app/app && npm ci && npx zeus build)
+   ```
+
+2. Make the files, and check the package. From the repository root, with the Python of the venv:
+
+   ```sh
+   "$HA_MENU_DEV/venv/bin/python" -I watch-app/tools/store_kit.py --package watch-app/app/dist/FILE.zab
+   ```
+
+   The files go to `$HA_MENU_DEV/store/`. The tool removes the old PNG files of its folder `screenshots/`. If the version or the watches of the package are not those of [../app/app.json](../app/app.json), the tool stops with the reason.
+
+3. Look at each image.
+
+## Submit (only the maintainer)
+
+1. Log in to the Console. Check that your nickname has no private data: the store shows it.
+2. Open the app with the appId of [../app/app.json](../app/app.json), and start a release.
+3. Select the countries and the category.
+4. Upload the package. Check the version and the list of the supported devices.
+5. Add the languages en-US and sk-SK. Paste the 3 texts of each one, and upload the screenshots.
+6. Upload the icon, and paste the privacy statement.
+7. Select the 2 permissions. Answer the SDK field.
+8. Submit. The Zepp page says: "the review time is generally 1~5 working days".
+9. If the review refuses the app, read the reason in the Console. Correct this folder first, then select Edit in the Console.
+
+After the approval:
+
+1. Install HA Menu from the store on a phone that never had it. Open its settings in the Zepp App: the page must show the address and the token field.
+2. Change the text "is not in the Zepp store" in [../../README.md](../../README.md), [../../docs/02-requirements.md](../../docs/02-requirements.md) and [../../docs/03-install.md](../../docs/03-install.md).
+
+A later version goes through "Version Upgrade" in the Console. Set `version.code` and `version.name` in [../app/app.json](../app/app.json) first.
