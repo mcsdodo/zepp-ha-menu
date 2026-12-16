@@ -74,10 +74,37 @@ LEVEL_DOMAINS: dict[str, dict[str, Any]] = {
     "water_heater": {"min": None, "max": None, "step": None, "unit": None, "service": "water_heater.set_temperature"},
 }
 
-# Select domains (DESIGN.md 6.6, M5).
-SELECT_DOMAINS: dict[str, dict[str, str]] = {
+# Select domains (DESIGN.md 6.6, M5). `modes`: what a select item of the domain
+# can choose. The item field `mode` names one; absent: the first one. The key of
+# a mode is also the data field of its service. options: the attribute with the
+# list. value: the attribute with the current option, None: the entity state.
+SELECT_DOMAINS: dict[str, dict[str, Any]] = {
     "select": {"service": "select.select_option"},
     "input_select": {"service": "input_select.select_option"},
+    "climate": {
+        "service": "climate.set_hvac_mode",
+        "modes": {
+            "hvac_mode": {"service": "climate.set_hvac_mode", "options": "hvac_modes", "value": None},
+            "preset_mode": {"service": "climate.set_preset_mode", "options": "preset_modes", "value": "preset_mode"},
+            "fan_mode": {"service": "climate.set_fan_mode", "options": "fan_modes", "value": "fan_mode"},
+        },
+    },
+    "fan": {
+        "service": "fan.set_preset_mode",
+        "modes": {"preset_mode": {"service": "fan.set_preset_mode", "options": "preset_modes", "value": "preset_mode"}},
+    },
+    "humidifier": {
+        "service": "humidifier.set_mode",
+        "modes": {"mode": {"service": "humidifier.set_mode", "options": "available_modes", "value": "mode"}},
+    },
+    "water_heater": {
+        "service": "water_heater.set_operation_mode",
+        "modes": {
+            "operation_mode": {
+                "service": "water_heater.set_operation_mode", "options": "operation_list", "value": "operation_mode",
+            },
+        },
+    },
 }
 
 # Cover (DESIGN.md 6.6, M3).
@@ -343,14 +370,48 @@ def level_call(entity_id: str, value: float) -> tuple[str, dict[str, Any]]:
     raise ValueError(domain)
 
 
-def select_options(state: State | None) -> list[str]:
-    """Return the options of a select entity (all of them)."""
+def _select_mode(item: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """Return (data field, {service, options, value}) of a select item."""
+    table = SELECT_DOMAINS.get(domain_of(item.get("entity")), {})
+    modes = table.get("modes")
+    if not modes:
+        return "option", {"service": table.get("service", ""), "options": "options", "value": None}
+    name = item.get("mode") or next(iter(modes))
+    # A mode that is unknown or not text (a draft that is not valid) has no
+    # options and no call.
+    if not isinstance(name, str):
+        name = ""
+    return name, modes.get(name, {"service": "", "options": "", "value": None})
+
+
+def select_options(item: dict[str, Any], state: State | None) -> list[str]:
+    """Return the options of a select item (all of them).
+
+    An entity that does not support the mode has no list: no options.
+    """
     if state is None:
         return []
-    options = state.attributes.get("options")
+    options = state.attributes.get(_select_mode(item)[1]["options"])
     if not isinstance(options, (list, tuple)):
         return []
     return [str(o) for o in options]
+
+
+def select_value(item: dict[str, Any], state: State | None) -> str:
+    """Return the current option of a select item, "" when it is not known."""
+    if state is None or state.state in UNAVAILABLE:
+        return ""
+    attribute = _select_mode(item)[1]["value"]
+    if attribute is None:
+        return state.state
+    value = state.attributes.get(attribute)
+    return "" if value is None else str(value)
+
+
+def select_call(item: dict[str, Any], option: str) -> tuple[str, dict[str, Any]]:
+    """Return the service and the data of a select call (DESIGN.md 6.6)."""
+    name, spec = _select_mode(item)
+    return spec["service"], {name: option}
 
 
 def cover_buttons(item: dict[str, Any]) -> list[str]:

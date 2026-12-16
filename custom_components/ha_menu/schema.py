@@ -36,6 +36,7 @@ from .const import (
     TYPES,
 )
 from .domains import (
+    SELECT_DOMAINS,
     SYSTEM_APPS,
     TYPE_DOMAINS,
     domain_of,
@@ -46,7 +47,7 @@ Issue = dict[str, str]
 
 # ---------------------------------------------------------------- rev, arev
 
-ACTION_FIELDS = ("type", "entity", "tap", "buttons", "level", "app")
+ACTION_FIELDS = ("type", "entity", "mode", "tap", "buttons", "level", "app")
 
 
 def canonical(obj: Any) -> bytes:
@@ -283,6 +284,7 @@ ITEM_SCHEMA = vol.Schema(
         vol.Optional("items"): list,
         vol.Optional("title"): str,
         vol.Optional("buttons"): [str],
+        vol.Optional("mode"): str,
         vol.Optional("level"): {
             vol.Optional("min"): _NUMBER,
             vol.Optional("max"): _NUMBER,
@@ -308,6 +310,7 @@ FIELD_TYPES: dict[str, tuple[str, ...]] = {
     "items": ("group",),
     "title": ("group",),
     "buttons": ("cover",),
+    "mode": ("select",),
     "level": ("level",),
     "app": ("app",),
 }
@@ -615,8 +618,11 @@ class _Checker:
                         self.err(f"{path}.app.{key}", "not_allowed_here", f"Unknown field {key}")
                 if app.get("target") not in SYSTEM_APPS:
                     self.err(f"{path}.app.target", "bad_value", "The app is not one of the system apps")
+        if itype == "select" and "mode" not in bad and "mode" in item:
+            if item["mode"] not in SELECT_DOMAINS.get(domain_of(entity), {}).get("modes", {}):
+                self.err(f"{path}.mode", "bad_value", "The entity domain has no such mode")
         if itype == "select" and self.hass is not None and isinstance(entity, str):
-            if len(select_options(self.hass.states.get(entity))) > LIMITS["select_options"]:
+            if len(select_options(item, self.hass.states.get(entity))) > LIMITS["select_options"]:
                 self.warn(f"{path}.entity", "many_options", f"Only the first {LIMITS['select_options']} options go to the watch")
 
     def check_entity(self, item: dict[str, Any], itype: str, entity: Any, path: str) -> None:

@@ -437,6 +437,31 @@ async def test_type_fields(renderer: Renderer, hass: HomeAssistant) -> None:
     assert recs["aaaaa3"]["pin"] is True and "pin_locked" not in recs["aaaaa3"]
 
 
+async def test_select_of_a_mode(renderer: Renderer, hass: HomeAssistant) -> None:
+    """A mode from an attribute: `raw` and the key of the states map are the option, not the climate state."""
+    attrs = {"hvac_modes": ["off", "heat"], "preset_modes": ["none", "eco"], "preset_mode": "eco"}
+    hass.states.async_set("climate.ac", "heat", attrs)
+    hass.states.async_set("climate.off_line", "unavailable", {})
+    hass.states.async_set("fan.box", "on", {"preset_modes": ["auto"], "preset_mode": None})
+    item = {"type": "select", "name": "S", "entity": "climate.ac"}
+    recs = records(
+        renderer,
+        {"id": "aaaaa1", **item},
+        {"id": "aaaaa2", **item, "mode": "preset_mode", "states": {"eco": {"text": "Saving", "color": "ok"}}},
+        {"id": "aaaaa3", **item, "mode": "fan_mode"},
+        {"id": "aaaaa4", "type": "select", "name": "S", "entity": "climate.off_line", "mode": "preset_mode"},
+        {"id": "aaaaa5", "type": "select", "name": "S", "entity": "fan.box"},
+    )
+    keep = ("state", "raw", "options", "option", "color")
+    assert {k: [r[f] for f in keep] for k, r in recs.items()} == {
+        "aaaaa1": ["heat", "heat", ["off", "heat"], "heat", "muted"],
+        "aaaaa2": ["Saving", "eco", ["none", "eco"], "eco", "ok"],
+        "aaaaa3": ["", "", [], "", "muted"],  # the entity has no fan modes
+        "aaaaa4": ["", "unavailable", [], "", "muted"],
+        "aaaaa5": ["", "", ["auto"], "", "muted"],  # no preset is active
+    }
+
+
 async def test_cache_two_seconds_and_clear_on_save(
     hass: HomeAssistant, runtime: HaMenuRuntime, example_menu: dict[str, Any]
 ) -> None:

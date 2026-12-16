@@ -34,7 +34,7 @@ Open the page "HA Menu" in the HA sidebar, tab **Menu**. The tab has 3 columns:
 | Group | name, "N of M on" for its toggles, `>` | opens the list of its items | items |
 | Cover | name, state, `>` | opens the cover screen: Open, Stop, Close | a `cover` entity |
 | Level | name, value and unit, `>` | opens the level screen | an entity of a level domain |
-| Select | name, current option, `>` | opens the option list | a `select` or `input_select` entity |
+| Select | name, current option, `>` | opens the option list | an entity of a select domain |
 | App | name, `>` | opens an app of the watch | the app |
 
 Toggle domains: `light`, `switch`, `fan`, `input_boolean`, `automation`, `siren`, `humidifier`, `remote`, `script`, `media_player`, `lock` (lock and unlock), `cover` and `valve` (open and close).
@@ -53,6 +53,17 @@ Level domains:
 | `water_heater` | target temperature | the limits and the step of the entity, or a step of 1 |
 
 A water heater with the minimum 43.3 and a step of 1 starts at 44 on the watch.
+
+Select domains:
+
+| Domain | What the watch can choose |
+|---|---|
+| `select`, `input_select` | an option |
+| `climate` | the mode (off, heat, cool), the preset, or the fan mode. One item has one of them. For two of them, add two items. |
+| `fan` | the preset |
+| `humidifier`, `water_heater` | the mode |
+
+The options show on the watch as HA has them, for example `fan_only`. A select has no confirm: a tap on `off` turns the thermostat off at once. An entity that does not support presets or modes has no options, and the list on the watch is empty.
 
 Apps of the watch: music, find phone, countdown, alarm, calendar, to-do.
 

@@ -17,6 +17,9 @@ from custom_components.ha_menu.domains import (
     level_call,
     level_spec,
     level_value_ok,
+    select_call,
+    select_options,
+    select_value,
     toggle_service,
 )
 
@@ -41,11 +44,54 @@ def test_toggle_table() -> None:
 
 def test_other_tables() -> None:
     assert set(LEVEL_DOMAINS) == {"light", "fan", "cover", "valve", "climate", "input_number", "number", "media_player", "humidifier", "water_heater"}
-    assert SELECT_DOMAINS == {"select": {"service": "select.select_option"}, "input_select": {"service": "input_select.select_option"}}
+    assert set(SELECT_DOMAINS) == {"select", "input_select", "climate", "fan", "humidifier", "water_heater"}
+    assert SELECT_DOMAINS["select"] == {"service": "select.select_option"}
+    assert SELECT_DOMAINS["input_select"] == {"service": "input_select.select_option"}
+    assert list(SELECT_DOMAINS["climate"]["modes"]) == ["hvac_mode", "preset_mode", "fan_mode"]
+    for spec in SELECT_DOMAINS.values():  # an old panel reads `service`: it is the one of the first mode
+        for mode in list(spec.get("modes", {}).values())[:1]:
+            assert mode["service"] == spec["service"]
     assert COVER_DOMAINS["cover"] == {"open": "cover.open_cover", "stop": "cover.stop_cover", "close": "cover.close_cover"}
     assert SYSTEM_APPS == ["music", "find_phone", "countdown", "alarm", "calendar", "todo"]
     assert cover_buttons({}) == ["open", "stop", "close"]
     assert cover_buttons({"buttons": ["close", "open"]}) == ["open", "close"]
+
+
+CLIMATE = {
+    "hvac_modes": ["off", "heat", "fan_only"], "preset_modes": ["none", "eco"], "preset_mode": "eco",
+    "fan_modes": ["low", "high"], "fan_mode": "low",
+}
+
+
+@pytest.mark.parametrize(
+    ("entity", "mode", "state", "attrs", "options", "value", "call"),
+    [
+        ("select.x", None, "b", {"options": ["a", "b"]}, ["a", "b"], "b", ("select.select_option", "option")),
+        ("climate.x", None, "heat", CLIMATE, ["off", "heat", "fan_only"], "heat", ("climate.set_hvac_mode", "hvac_mode")),
+        ("climate.x", "hvac_mode", "off", CLIMATE, ["off", "heat", "fan_only"], "off", ("climate.set_hvac_mode", "hvac_mode")),
+        ("climate.x", "preset_mode", "heat", CLIMATE, ["none", "eco"], "eco", ("climate.set_preset_mode", "preset_mode")),
+        ("climate.x", "fan_mode", "heat", CLIMATE, ["low", "high"], "low", ("climate.set_fan_mode", "fan_mode")),
+        ("climate.x", "preset_mode", "unavailable", CLIMATE, ["none", "eco"], "", ("climate.set_preset_mode", "preset_mode")),
+        # No support for presets: HA sends no attribute.
+        ("climate.x", "preset_mode", "heat", {"hvac_modes": ["heat"]}, [], "", ("climate.set_preset_mode", "preset_mode")),
+        ("fan.x", None, "on", {"preset_modes": ["auto", "sleep"], "preset_mode": "sleep"}, ["auto", "sleep"], "sleep",
+         ("fan.set_preset_mode", "preset_mode")),
+        # A fan with a speed and no preset: both attributes are None.
+        ("fan.x", None, "on", {"preset_modes": None, "preset_mode": None}, [], "", ("fan.set_preset_mode", "preset_mode")),
+        ("humidifier.x", None, "on", {"available_modes": ["home", "eco"], "mode": "home"}, ["home", "eco"], "home",
+         ("humidifier.set_mode", "mode")),
+        ("water_heater.x", None, "eco", {"operation_list": ["eco", "gas"], "operation_mode": "eco"}, ["eco", "gas"], "eco",
+         ("water_heater.set_operation_mode", "operation_mode")),
+    ],
+)
+def test_select_modes(
+    entity: str, mode: str | None, state: str, attrs: dict, options: list, value: str, call: tuple[str, str]
+) -> None:
+    item = {"entity": entity, **({"mode": mode} if mode else {})}
+    now = State(entity, state, attrs)
+    assert select_options(item, now) == options
+    assert select_value(item, now) == value
+    assert select_call(item, "x") == (call[0], {call[1]: "x"})
 
 
 @pytest.mark.parametrize(

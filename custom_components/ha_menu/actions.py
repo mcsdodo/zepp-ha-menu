@@ -44,7 +44,6 @@ from .const import (
 )
 from .domains import (
     COVER_DOMAINS,
-    SELECT_DOMAINS,
     cover_buttons,
     domain_of,
     is_on,
@@ -52,6 +51,7 @@ from .domains import (
     level_spec,
     level_value_ok,
     result_is_late,
+    select_call,
     select_options,
     toggle_service,
 )
@@ -240,7 +240,7 @@ class CallManager:
             if isinstance(req_value, bool) or not isinstance(req_value, (int, float)) or not level_value_ok(spec, req_value):
                 return error(422, "bad_value", "The value is not in the range or not on the step")
         elif itype == "select":
-            if not isinstance(req_option, str) or req_option not in select_options(state):
+            if not isinstance(req_option, str) or req_option not in select_options(item, state):
                 return error(422, "bad_value", "The option is not in the list")
         elif itype == "cover":
             if req_button not in cover_buttons(item):
@@ -320,8 +320,7 @@ class CallManager:
         elif itype == "level":
             action, data = level_call(entity, value)
         elif itype == "select":
-            action = SELECT_DOMAINS[domain_of(entity)]["service"]
-            data = {"option": option}
+            action, data = select_call(item, option)
         else:  # pragma: no cover - step 7 refused it
             return error(400, "no_action", "No action")
         if code is not None:

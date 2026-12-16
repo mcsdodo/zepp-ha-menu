@@ -27,6 +27,7 @@ from .domains import (
     level_spec,
     select_options,
     watch_level,
+    select_value,
     whole,
 )
 from .schema import is_hidden, item_arev, walk
@@ -226,7 +227,7 @@ class Renderer:
             text = _num_text(level["value"])
             return f"{text} {level['unit']}" if level["unit"] else text
         if itype == "select":
-            return "" if state.state in UNAVAILABLE else state.state
+            return select_value(item, state)
         return ""
 
     def render_item(self, item: dict[str, Any]) -> tuple[dict[str, Any], _Ctx, str]:
@@ -243,6 +244,8 @@ class Renderer:
             raw = state.state if state is not None else "unavailable"
         else:
             raw = ""
+        if itype == "select" and raw not in UNAVAILABLE:
+            raw = select_value(item, state)
 
         # Step 2: visible.
         visible_text = item.get("visible") or ""
@@ -340,9 +343,9 @@ class Renderer:
         if itype == "level" and level is not None:
             record["level"] = watch_level(item, level)
         if itype == "select":
-            options = select_options(state)
+            options = select_options(item, state)
             record["options"] = options[: LIMITS["select_options"]]
-            record["option"] = "" if state is None or state.state in UNAVAILABLE else state.state
+            record["option"] = select_value(item, state)
         if itype == "cover":
             position = state.attributes.get("current_position") if state is not None else None
             record["position"] = whole(position)

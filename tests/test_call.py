@@ -758,6 +758,14 @@ DEMO_MENU: dict[str, Any] = {
     "items": [
         {"id": "dhu001", "type": "level", "name": "Humidity", "entity": "humidifier.humidifier"},
         {"id": "dwh001", "type": "level", "name": "Boiler", "entity": "water_heater.demo_water_heater_celsius"},
+        {"id": "dcl001", "type": "select", "name": "AC", "entity": "climate.ecobee"},
+        {"id": "dcl002", "type": "select", "name": "Preset", "entity": "climate.ecobee", "mode": "preset_mode"},
+        {"id": "dcl003", "type": "select", "name": "Fan", "entity": "climate.ecobee", "mode": "fan_mode"},
+        {"id": "dcl004", "type": "select", "name": "None", "entity": "climate.heatpump", "mode": "preset_mode"},
+        {"id": "dfa001", "type": "select", "name": "Fan", "entity": "fan.preset_only_limited_fan"},
+        {"id": "dhu002", "type": "select", "name": "Mode", "entity": "humidifier.hygrostat"},
+        {"id": "dhu003", "type": "select", "name": "None", "entity": "humidifier.humidifier"},
+        {"id": "dwh002", "type": "select", "name": "Boiler", "entity": "water_heater.demo_water_heater_celsius"},
     ],
 }
 
@@ -804,6 +812,46 @@ async def test_level_of_demo_entities(hass: HomeAssistant, phone: Any, demo: Any
     assert status == 200, answer
     await hass.async_block_till_done()
     assert hass.states.get(water).attributes["temperature"] == 46
+
+
+@pytest.mark.parametrize(
+    ("item_id", "option", "entity", "attribute"),
+    [
+        ("dcl001", "off", "climate.ecobee", None),
+        ("dcl001", "fan_only", "climate.ecobee", None),
+        ("dcl002", "eco", "climate.ecobee", "preset_mode"),
+        ("dcl003", "on_high", "climate.ecobee", "fan_mode"),
+        ("dfa001", "sleep", "fan.preset_only_limited_fan", "preset_mode"),
+        ("dhu002", "eco", "humidifier.hygrostat", "mode"),
+        ("dwh002", "gas", "water_heater.demo_water_heater_celsius", None),
+    ],
+)
+async def test_select_of_demo_entities(
+    hass: HomeAssistant, phone: Any, demo: Any, item_id: str, option: str, entity: str, attribute: str | None
+) -> None:
+    """Each mode reaches the real HA service of its domain."""
+
+    def now() -> str:
+        state = hass.states.get(entity)
+        return state.attributes[attribute] if attribute else state.state
+
+    assert now() != option
+    status, answer = await post(phone, demo(item_id, option=option))
+    assert status == 200, answer
+    await hass.async_block_till_done()
+    assert now() == option
+    assert option in answer["item"]["options"]
+    assert (await post(phone, demo(item_id, option="nonsense")))[1]["code"] == "bad_value"
+
+
+async def test_select_of_an_entity_with_no_modes(hass: HomeAssistant, phone: Any, demo: Any) -> None:
+    """No support for the mode: no options, and the call stops before HA."""
+    for item_id in ("dcl004", "dhu003"):
+        status, answer = await post(phone, demo(item_id, option="eco"))
+        assert (status, answer["code"]) == (422, "bad_value")
+    menu = await (await phone.get("/api/ha_menu/menu")).json()
+    record = next(i for i in menu["items"] if i["id"] == "dcl004")
+    assert (record["options"], record["option"], record["state"]) == ([], "", "")
 
 
 async def test_426_on_call(phone: Any, calls: HaMenuRuntime) -> None:

@@ -81,6 +81,11 @@ def test_issue_shape() -> None:
         (base({"id": "aaaaa1", "type": "cover", "name": "C", "entity": "light.x"}), ("items[0].entity", "bad_domain")),
         (base({"id": "aaaaa1", "type": "level", "name": "L", "entity": "switch.x"}), ("items[0].entity", "bad_domain")),
         (base({"id": "aaaaa1", "type": "select", "name": "S", "entity": "light.x"}), ("items[0].entity", "bad_domain")),
+        (base({"id": "aaaaa1", "type": "select", "name": "S", "entity": "climate.x", "mode": "swing"}), ("items[0].mode", "bad_value")),
+        (base({"id": "aaaaa1", "type": "select", "name": "S", "entity": "fan.x", "mode": "fan_mode"}), ("items[0].mode", "bad_value")),
+        (base({"id": "aaaaa1", "type": "select", "name": "S", "entity": "select.x", "mode": "option"}), ("items[0].mode", "bad_value")),
+        (base({"id": "aaaaa1", "type": "select", "name": "S", "entity": "climate.x", "mode": 1}), ("items[0].mode", "bad_type")),
+        (base(act(mode="preset_mode")), ("items[0].mode", "not_allowed_here")),
         (base(act(states={str(i): {} for i in range(13)})), ("items[0].states", "too_many")),
         (base(act(states={"on": {"text": "x" * 33}})), ("items[0].states.on.text", "too_long")),
         (base(act(states={"on": {"color": "blue"}})), ("items[0].states.on.color", "bad_value")),
@@ -268,6 +273,12 @@ def test_rev_and_arev(example_menu: dict[str, Any]) -> None:
     # The action fields change it.
     assert item_arev(dict(door, entity="lock.back_door"), key) != arev
     assert item_arev(dict(door, pin={"mode": "check"}), key) != arev
+    # A climate mode is a part of the action: an old arev must not set another mode.
+    ac = {"id": "aaaaa1", "type": "select", "name": "AC", "entity": "climate.x"}
+    modes = [ac, dict(ac, mode="preset_mode"), dict(ac, mode="fan_mode")]
+    assert len({item_arev(i, key) for i in modes}) == 3
+    # Fixed: an item with no mode keeps the arev of an older version.
+    assert item_arev(ac, key) == "c07baebc"
     alarm = example_menu["items"][6]
     assert item_arev(dict(alarm, pin={"mode": "code", "field": "code", "x": 1}), key) == item_arev(alarm, key)
     assert item_arev(dict(alarm, tap={"action": "alarm_control_panel.alarm_arm_away"}), key) != item_arev(alarm, key)
@@ -311,6 +322,19 @@ def test_format_check_refuses_a_final_newline(name: str, good: str) -> None:
     pattern = getattr(const, name, None) or getattr(actions, name)
     assert pattern.match(good)
     assert not pattern.match(good + "\n")
+
+
+async def test_select_mode_of_a_wrong_type(hass: HomeAssistant) -> None:
+    """An error of the check, not an exception: the options are read for `many_options` too."""
+    hass.states.async_set("climate.x", "heat", {"hvac_modes": ["heat"]})
+    for mode in (["preset_mode"], {"a": 1}, 1):
+        errors, _ = validate(base({"id": "aaaaa1", "type": "select", "name": "S", "entity": "climate.x", "mode": mode}), hass)
+        assert [(e["path"], e["code"]) for e in errors] == [("items[0].mode", "bad_type")]
+
+
+def test_select_mode_valid() -> None:
+    for entity, mode in (("climate.x", "hvac_mode"), ("climate.x", "fan_mode"), ("fan.x", "preset_mode"), ("humidifier.x", "mode")):
+        assert codes(base({"id": "aaaaa1", "type": "select", "name": "S", "entity": entity, "mode": mode})) == set()
 
 
 def test_card_select_valid() -> None:

@@ -515,7 +515,11 @@ Answer 200:
   },
   "select_domains": {
     "select": {"service": "select.select_option"},
-    "input_select": {"service": "input_select.select_option"}
+    "input_select": {"service": "input_select.select_option"},
+    "fan": {
+      "service": "fan.set_preset_mode",
+      "modes": {"preset_mode": {"service": "fan.set_preset_mode", "options": "preset_modes", "value": "preset_mode"}}
+    }
   },
   "cover_domains": {
     "cover": {"open": "cover.open_cover", "stop": "cover.stop_cover", "close": "cover.close_cover"}
@@ -530,7 +534,7 @@ Answer 200:
 }
 ```
 
-The example shows 2 entries of `toggle_domains` and `level_domains`; the result has each domain of 6.6. In `level_domains`, `null` means "from the entity attribute" (6.6).
+The example shows 2 entries of `toggle_domains` and `level_domains`, and 3 of `select_domains`; the result has each domain of 6.6. In `level_domains`, `null` means "from the entity attribute" (6.6). In `select_domains`, `modes` is the table of 6.6, with the default mode first: `options` and `value` are the attribute names, and a `value` of `null` means the entity state. A domain with no `modes` uses the attribute `options` and the state.
 
 The template field preview uses the core command `render_template` with `report_errors: true` and `timeout: 3` (read, `ha/components/websocket_api/commands.py` line 806: params `template`, `entity_ids`, `variables`, `timeout`, `strict`, `report_errors`). It is a subscription: the panel unsubscribes when the field changes or closes.
 
@@ -618,6 +622,7 @@ The template field preview uses the core command `render_template` with `report_
 | `title` | group | string | no | 0 to 32 characters. The title of the group screen. Empty: `name`. |
 | `buttons` | cover | list | no | a non-empty subset of `["open", "stop", "close"]`, in this order. Default all 3. |
 | `level` | level | object | no | optional overrides `{"min"?, "max"?, "step"?, "unit"?}`. Defaults: 6.6. `min < max`, `step > 0`. |
+| `mode` | select | string | no | optional. What the item chooses: a `mode` of the domain of `entity` in 6.6, else error `bad_value`. Absent: the default mode of the domain. Not for `select` and `input_select`. |
 | `app` | app | object | no | required. `{"target": <one of 6.6 system apps>}` |
 
 **Colors:** `ok` (green), `bad` (red), `on` (orange), `muted` (grey). **Marks:** `lock`, `lock-open`, `pause`, `""`. These are the tones and the lead icons that the watch has now ([list-model.js](watch-app/app/shared/list-model.js), [assets.js](watch-app/app/shared/assets.js), read).
@@ -681,7 +686,19 @@ The watch rounds a value to the decimals of the step. HA gives a water heater th
 
 `tests/test_fan_steps.py` runs the step code of the watch for 1 to 100 speeds: each press is one speed, and the call takes each value.
 
-**Select domains** (M5): `select` (`select.select_option`) and `input_select` (`input_select.select_option`), data `{"option": "<option>"}`. The options come from the attribute `options` (max 20 sent to the watch; more is a warning on save). An option that is not in the list now: 422 `bad_value`.
+**Select domains** (M5). The options come from an attribute of the entity (max 20 sent to the watch; more is a warning on save). `mode` is the item field of 6.4. It is also the data field of the service.
+
+| Domain | `mode` | Options | Current option | Service and data |
+|---|---|---|---|---|
+| `select`, `input_select` | none | attribute `options` | state | `select.select_option`, `input_select.select_option` `{"option": o}` |
+| `climate` | `hvac_mode` (default) | attribute `hvac_modes` | state | `climate.set_hvac_mode` `{"hvac_mode": o}` |
+| `climate` | `preset_mode` | attribute `preset_modes` | attribute `preset_mode` | `climate.set_preset_mode` `{"preset_mode": o}` |
+| `climate` | `fan_mode` | attribute `fan_modes` | attribute `fan_mode` | `climate.set_fan_mode` `{"fan_mode": o}` |
+| `fan` | `preset_mode` (default) | attribute `preset_modes` | attribute `preset_mode` | `fan.set_preset_mode` `{"preset_mode": o}` |
+| `humidifier` | `mode` (default) | attribute `available_modes` | attribute `mode` | `humidifier.set_mode` `{"mode": o}` |
+| `water_heater` | `operation_mode` (default) | attribute `operation_list` | attribute `operation_mode` | `water_heater.set_operation_mode` `{"operation_mode": o}` |
+
+An option that is not in the list now: 422 `bad_value`. An entity that does not support the mode has no attribute with the list: `options` is `[]`, and each call gets 422 `bad_value` before HA. The options go to the watch as HA has them, for example `fan_only`. A select has no confirm and no PIN (6.4), also when the option is `off`.
 
 **Cover** (M3): `cover.open_cover`, `cover.stop_cover`, `cover.close_cover`, target the entity. A button that is not in `buttons`: 422 `bad_value`.
 
@@ -719,7 +736,7 @@ Other validation codes: `required`, `bad_type` (a JSON type), `bad_id`, `duplica
 
 - Canonical JSON: `json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")`.
 - `rev = sha256(canonical(menu)).hexdigest()[:12]`.
-- `arev = hmac.new(arev_key, canonical(action_fields), sha256).hexdigest()[:8]`. `action_fields` is the object of the item fields `type`, `entity`, `tap`, `buttons`, `level`, `app`, and `pin` (only `mode` and `field`), with absent fields left out.
+- `arev = hmac.new(arev_key, canonical(action_fields), sha256).hexdigest()[:8]`. `action_fields` is the object of the item fields `type`, `entity`, `mode`, `tap`, `buttons`, `level`, `app`, and `pin` (only `mode` and `field`), with absent fields left out.
 - `arev_key` is 32 random bytes of the installation. The first load of `ha_menu.secrets` makes it and saves it there (hex, field `arev_key`). It never leaves HA: not in an answer, the export, the diagnostics or a log. Why a key: `tap.data` can hold a short secret, for example a fixed alarm code. A plain hash of it goes to each phone in the `MENU` answer, and a phone could test all 10000 codes of 4 digits against it. With the key it cannot. The watch only compares the value, so the format stays 8 hex characters. A new install has a new key, so each `arev` changes once and the watch reads `MENU` again after a `stale_item`.
 - The panel does not compute them. Only the backend does.
 
@@ -905,7 +922,7 @@ When `state` is `""`, the record gets:
 | `group` | `""` (the watch counts the toggle children: "N of M on") | `""` |
 | `cover` | `""`, or the word of HA (below) | the entity state |
 | `level` | the current value and the unit: `"60 %"`; unavailable: `""` | the entity state |
-| `select` | the current option | the entity state |
+| `select` | the current option (6.6), `""` when the entity has none | the current option; unavailable: the entity state |
 | `app` | `""` | `""` |
 
 The watch shows `state` when it is not empty. Else it shows its own text for a known `raw` value (`on`, `off`, `unavailable`, `unknown`, `locked`, `unlocked`, `locking`, `unlocking`, `open`, `closed`, `opening`, `closing`, `jammed`), else `raw` as it is (8.9).
@@ -984,7 +1001,7 @@ A record is a JSON object. The fields `state`, `raw`, `color`, `mark` and `icon`
 | Field | Type | Types | Meaning |
 |---|---|---|---|
 | `state` | string | all | the state text, max 64 characters, may be `""` |
-| `raw` | string | all | the HA state of the entity; `""` when the item has no entity |
+| `raw` | string | all | the HA state of the entity; `""` when the item has no entity. A select: the current option (7.1) |
 | `color` | string | all | `ok`, `bad`, `on`, `muted` |
 | `mark` | string | all | `lock`, `lock-open`, `pause`, `""` |
 | `icon` | string | all | a font name |

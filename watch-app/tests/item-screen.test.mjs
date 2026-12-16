@@ -14,6 +14,7 @@ import {
   coverStateText,
   levelRow,
   selectRow,
+  selectView,
   screenPageOf,
   pinPageOf,
   statusOf,
@@ -200,6 +201,21 @@ test('select: a press sends option; the check moves after the answer', async () 
   last(s.reqs).d.resolve({ ok: true, item: Object.assign({}, item, { option: 'light_speed', state: 'light_speed' }) })
   await flush()
   assert.equal(call.item().option, 'light_speed')
+})
+
+test('select: the record of a climate mode works as a select; an entity with no modes gives an empty list', () => {
+  const m = fx.menu()
+  const it = m.items.find((i) => i.id === SPEED)
+  Object.assign(it, { state: 'fan_only', raw: 'fan_only', option: 'fan_only', options: ['off', 'heat', 'fan_only'] })
+  const s = setup(SPEED, {}, m)
+  const call = createItemCall(s.o)
+  assert.deepEqual(selectView(call.item(), tEn), [
+    { option: 'off', checked: false }, { option: 'heat', checked: false }, { option: 'fan_only', checked: true }
+  ])
+  assert.equal(call.press(selectRow(call.item(), 'off')), 'sent', 'a select has no confirm')
+  const sent = last(s.reqs).params
+  assert.deepEqual([sent.id, sent.option, sent.arev], [SPEED, 'off', it.arev])
+  assert.deepEqual(selectView(Object.assign({}, it, { state: '', raw: '', option: '', options: [] }), tEn), [])
 })
 
 test('a BAD_VALUE answer shows "Bad value"; STALE_MENU shows "Menu changed" and the next list read is MENU', async () => {
