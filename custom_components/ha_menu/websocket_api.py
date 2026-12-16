@@ -38,6 +38,7 @@ from .const import (
     INTEGRATION_VERSION,
     LIMITS,
     OPTION_RANGES,
+    RE_ENTITY,
     RE_PIN,
     SIGNAL_SAVED,
     SIGNAL_WATCH,
@@ -347,6 +348,24 @@ def ws_area_suggest(hass: HomeAssistant, connection: ActiveConnection, msg: Msg)
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ha_menu/entity/suggest",
+        vol.Required("entity_ids"): vol.All(
+            [vol.All(str, vol.Match(RE_ENTITY))], vol.Length(min=1, max=LIMITS["items_per_list"])
+        ),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_entity_suggest(hass: HomeAssistant, connection: ActiveConnection, msg: Msg) -> None:
+    if (runtime := _runtime(hass, connection, msg)) is None:
+        return
+    connection.send_result(
+        msg["id"], area.suggest_entities(hass, msg["entity_ids"], backup.menu_ids(runtime.menu_store.menu))
+    )
+
+
 @websocket_api.websocket_command({vol.Required("type"): "ha_menu/check_template", vol.Required("template"): str})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -602,6 +621,7 @@ COMMANDS = (
     ws_import,
     ws_export,
     ws_area_suggest,
+    ws_entity_suggest,
     ws_check_template,
     ws_pin_set,
     ws_pin_status,

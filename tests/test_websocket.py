@@ -53,6 +53,7 @@ PARAMS: dict[str, dict[str, Any]] = {
     "ha_menu/test_call": {"item": {}},
     "ha_menu/import": {"data": {}},
     "ha_menu/area/suggest": {"area_id": "x"},
+    "ha_menu/entity/suggest": {"entity_ids": ["light.x"]},
     "ha_menu/check_template": {"template": "x"},
     "ha_menu/pin/set": {"item_id": "x", "pin": None},
     "ha_menu/pin/unlock": {"item_id": "x"},
@@ -67,7 +68,7 @@ def test_all_commands_of_5_2() -> None:
         [
             "ha_menu/info", "ha_menu/menu/get", "ha_menu/menu/validate", "ha_menu/menu/save", "ha_menu/subscribe",
             "ha_menu/preview", "ha_menu/test_call", "ha_menu/import", "ha_menu/export", "ha_menu/area/suggest",
-            "ha_menu/check_template", "ha_menu/pin/set", "ha_menu/pin/status", "ha_menu/pin/unlock",
+            "ha_menu/entity/suggest", "ha_menu/check_template", "ha_menu/pin/set", "ha_menu/pin/status", "ha_menu/pin/unlock",
             "ha_menu/users/list", "ha_menu/users/set_allowed", "ha_menu/token/create", "ha_menu/options/get",
             "ha_menu/options/set", "ha_menu/watches/list", "ha_menu/watches/forget", "ha_menu/diagnostics",
         ]
@@ -302,6 +303,7 @@ async def test_area_suggest(hass: HomeAssistant, ws: Any, runtime: HaMenuRuntime
     add("lock.door", "Door")
     add("media_player.tv", "TV", device_id=device.id)
     add("scene.movie", "Movie")
+    add("input_button.bell", "Bell")
     add("update.firmware", "Firmware")
     add("switch.child_lock", "Child lock", entity_category=EntityCategory.CONFIG)
     add("cover.blind", "Blind")
@@ -318,6 +320,7 @@ async def test_area_suggest(hass: HomeAssistant, ws: Any, runtime: HaMenuRuntime
         ("media_player.tv", "level"),
         ("sensor.temp", "info"),
         ("scene.movie", "action"),
+        ("input_button.bell", "action"),
         ("switch.child_lock", "toggle"),
     ]
     by_entity = {i["entity"]: i for i in group["items"]}
@@ -335,9 +338,48 @@ async def test_area_suggest(hass: HomeAssistant, ws: Any, runtime: HaMenuRuntime
         add(f"sensor.s{i:02d}", f"Sensor {i:02d}")
     res = await result(ws, "ha_menu/area/suggest", area_id=area.id)
     assert len(res["group"]["items"]) == 30
-    assert res["skipped"] == 1 + (43 - 1 - 30)
+    assert res["skipped"] == 1 + (44 - 1 - 30)
     msg = await call(ws, "ha_menu/area/suggest", area_id="nope")
     assert msg["error"]["code"] == "not_found"
+
+
+async def test_entity_suggest(hass: HomeAssistant, ws: Any, runtime: HaMenuRuntime) -> None:
+    """The items of picked entities: the rules of the area, in the order of the user."""
+    ent_reg = er.async_get(hass)
+    ent_reg.async_get_or_create(
+        "number", "test", "cal", suggested_object_id="calibration", entity_category=EntityCategory.CONFIG
+    )
+    for entity_id, name in {
+        "input_button.bell": "Bell",  # a helper and a template entity can have no registry entry
+        "lock.gate": "Gate",
+        "vacuum.robot": "Robot",
+        "number.calibration": "Calibration",
+        "scene.movie": "A very long name of a scene that does not fit",
+    }.items():
+        hass.states.async_set(entity_id, "unknown", {"friendly_name": name})
+    ids = ["vacuum.robot", "lock.gate", "input_button.bell", "scene.movie", "number.calibration", "light.not_there"]
+    res = await result(ws, "ha_menu/entity/suggest", entity_ids=[*ids, "lock.gate"])
+    items = res["items"]
+    assert [i["entity"] for i in items] == ids  # the order of the user, and a double counts once
+    assert [i["type"] for i in items] == ["info", "toggle", "action", "action", "level", "toggle"]
+    by_entity = {i["entity"]: i for i in items}
+    assert by_entity["lock.gate"]["confirm"] == {"when": "{{ is_state('lock.gate', 'locked') }}"}
+    assert by_entity["input_button.bell"]["tap"] == {
+        "action": "input_button.press", "target": {"entity_id": "input_button.bell"},
+    }
+    assert by_entity["scene.movie"]["name"] == "A very long name of a scene that"
+    assert "hidden" not in by_entity["number.calibration"]  # the user picked it
+    assert by_entity["light.not_there"]["name"] == "not_there"
+    used = {i["id"] for i, *_ in walk(runtime.menu_store.menu["items"])}
+    new = [i["id"] for i in items]
+    assert len(set(new)) == len(new) and not used & set(new)
+    menu = copy.deepcopy(runtime.menu_store.menu)
+    menu["items"] += items
+    res = await result(ws, "ha_menu/menu/validate", menu=menu)
+    assert res["ok"], res
+    for bad in ([], ["Not an id"], [f"light.l{i}" for i in range(LIMITS["items_per_list"] + 1)]):
+        msg = await call(ws, "ha_menu/entity/suggest", entity_ids=bad)
+        assert msg["error"]["code"] == "invalid_format"
 
 
 async def test_check_template(hass: HomeAssistant, ws: Any) -> None:

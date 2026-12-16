@@ -479,6 +479,7 @@ Answer 200:
 | `ha_menu/import` | `data` (the parsed file), `format`: `auto` or `ha_menu` (both take only the own file of 6.9) | `{menu, format, notes, diff, warnings}`. Does not save. `notes`: list of `{path, text}`. `diff`: `{added: [ids], changed: [ids], removed: [ids]}` against the saved menu, or the stored menu that failed on load. `warnings`: list of `{path, code, message}`, the warnings of the validation and of the template time check (6.9, 7.5). |
 | `ha_menu/export` | none | `{file_name: "ha-menu.json", data: {...}}` (section 6.9). A stored menu that failed on load goes into the file with its errors. |
 | `ha_menu/area/suggest` | `area_id` | `{group, skipped}`: a draft group item (E13, 5.3), `skipped` the count of entities with no row type. |
+| `ha_menu/entity/suggest` | `entity_ids` (1 to 40 entity ids) | `{items}`: one draft item for each entity, in the given order (5.3). Does not save. |
 | `ha_menu/check_template` | `template` | `{result, error, slow}`. `slow` is true if `async_render_will_timeout(template_limit_s)` is true. |
 | `ha_menu/pin/set` | `item_id`, `pin` (4 to 8 digits) or `null` to remove | `{ok: true}`. The item must have `pin.mode` `check` in the saved menu. |
 | `ha_menu/pin/status` | none | `{items: {<item id>: {set: bool, locked_until: <unix s or null>}}}` |
@@ -533,13 +534,14 @@ The example shows 2 entries of `toggle_domains` and `level_domains`; the result 
 
 The template field preview uses the core command `render_template` with `report_errors: true` and `timeout: 3` (read, `ha/components/websocket_api/commands.py` line 806: params `template`, `entity_ids`, `variables`, `timeout`, `strict`, `report_errors`). It is a subscription: the panel unsubscribes when the field changes or closes.
 
-### 5.3 `ha_menu/area/suggest` rules (E13)
+### 5.3 `ha_menu/area/suggest` (E13) and `ha_menu/entity/suggest` rules
 
 - Entities of the area: entities whose `area_id` is the area, and entities of devices in the area with no own area (inferred, the usual HA rule; builder 1 uses `entity_registry` and `device_registry`).
-- One row for each entity, by domain: the toggle domains: `toggle`; `lock`: `toggle` with `confirm.when` "locked" (`{{ is_state('<entity>', 'locked') }}`); `cover`: `cover`; `climate`, `input_number`, `number`, `media_player`: `level`; `select`, `input_select`: `select`; `sensor`, `binary_sensor`: `info`; `scene`, `script`, `button`: `action`. Other domains: skipped.
+- One row for each entity, by domain: the toggle domains: `toggle`; `lock`: `toggle` with `confirm.when` "locked" (`{{ is_state('<entity>', 'locked') }}`); `cover`: `cover`; `climate`, `input_number`, `number`, `media_player`: `level`; `select`, `input_select`: `select`; `sensor`, `binary_sensor`: `info`; `scene`, `script`, `button`, `input_button`: `action`, with the service of the domain (`scene.turn_on`, `script.turn_on`, `button.press`, `input_button.press`) and the entity as `tap.target`. Other domains: skipped.
 - Entities with `entity_category` `config` or `diagnostic` come last, with `"hidden": true` (the panel shows them under a fold).
 - Max 30 rows. More: the first 30 by domain order above, `skipped` counts the rest.
 - Names: the friendly name, cut to 32 characters. Ids: new ids.
+- `ha_menu/entity/suggest` uses the same rows, names and ids for the entities that the user picked. 4 differences: the order is the order of `entity_ids` (a double counts once); another domain gives an `info` item, so no entity is skipped; a `config` or `diagnostic` entity is not hidden; an entity with no registry entry, or that does not exist now, also gets an item.
 
 ---
 
@@ -1707,7 +1709,7 @@ Run, from the repository root: `"$HA_MENU_DEV/venv/bin/python" -m pytest tests`.
 | `tests/test_domains.py` | the toggle, level, select and cover tables; range and step checks |
 | `tests/test_pin.py` | set, check, wrong, lockout after 5, unlock, restart keeps the lock, mode `code` puts the digits into the data, PIN not in export or diagnostics; a cover `open` and `stop` with a wrong PIN at once after 4 wrong PINs: both get 423 |
 | `tests/test_history.py` | uses the `recorder_mock` fixture (read: `pytest_homeassistant/plugins.py` line 2072); the 24 bars, carry forward, `null` before the first state, the cache, 422 `no_history` without the recorder and for an item with no history, 410 for an unknown item |
-| `tests/test_websocket.py` | each command of section 5; admin only (a non-admin gets `unauthorized`); `save` conflict; `preview` of a draft (`ok: true`, hidden items with `hidden: true`); `info` shape of 5.2; options writes do not reload the entry; `watches/forget` with the key string; `test_call`; `import` diff, a Garmin file refused; `export` shape; `area/suggest` |
+| `tests/test_websocket.py` | each command of section 5; admin only (a non-admin gets `unauthorized`); `save` conflict; `preview` of a draft (`ok: true`, hidden items with `hidden: true`); `info` shape of 5.2; options writes do not reload the entry; `watches/forget` with the key string; `test_call`; `import` diff, a Garmin file refused; `export` shape; `area/suggest`; `entity/suggest` |
 | `tests/test_token.py` | the user is created once, not admin, in `system-users`, not local only; a second press replaces the token (the old one gets 401 on `/api/ha_menu/info`, the new one 200); the user is added to the allowed users; no owner: error |
 | `tests/test_backup.py` | the import of 6.9: a duplicate id gets a new id (a note), the diff, a group changes only with its own fields, a file of another format is refused; export then import gives the same menu; the `warnings` of the validation; a slow template gives `slow_template`, and the import answers in less than 2 s |
 | `tests/test_emoji_removed.py` | the removed emoji rule: a stored menu of minor version 1 with `emoji_marks` loads with no load error, migrates to 1.2 (the field is gone) and renders the state as plain text; a file of minor version 2 with the field loads too; the import removes the field with a note; the warning `emoji` on each text field, and no warning for `°`, `%` and Slovak letters |

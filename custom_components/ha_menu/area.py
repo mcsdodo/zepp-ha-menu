@@ -1,4 +1,8 @@
-"""ha_menu/area/suggest (DESIGN.md 5.3, E13): a draft group from the entities of an area."""
+"""Draft items from entities (DESIGN.md 5.3).
+
+ha_menu/area/suggest (E13): a group from the entities of an area.
+ha_menu/entity/suggest: one item for each entity that the user picked.
+"""
 
 from __future__ import annotations
 
@@ -33,10 +37,16 @@ _SPECIFIC = {
     "scene": "action",
     "script": "action",
     "button": "action",
+    "input_button": "action",
 }
 _TOGGLES = [d for d in TOGGLE_DOMAINS if d not in _SPECIFIC]
 DOMAIN_ORDER: list[str] = [*_TOGGLES, *_SPECIFIC]
-ACTION_SERVICES = {"scene": "scene.turn_on", "script": "script.turn_on", "button": "button.press"}
+ACTION_SERVICES = {
+    "scene": "scene.turn_on",
+    "script": "script.turn_on",
+    "button": "button.press",
+    "input_button": "input_button.press",
+}
 
 
 class AreaNotFound(Exception):
@@ -49,27 +59,47 @@ def _row(domain: str) -> str | None:
     return _SPECIFIC.get(domain)
 
 
-def _name(hass: HomeAssistant, entry: er.RegistryEntry) -> str:
-    state = hass.states.get(entry.entity_id)
+def _name(hass: HomeAssistant, entity: str, entry: er.RegistryEntry | None) -> str:
+    state = hass.states.get(entity)
     name = state.attributes.get("friendly_name") if state is not None else None
     if not isinstance(name, str) or not name.strip():
-        name = entry.name or entry.original_name or entry.entity_id.split(".", 1)[1]
-    return str(name).strip()[: LIMITS["name"]]
+        name = (entry.name or entry.original_name) if entry is not None else None
+    return str(name or entity.split(".", 1)[1]).strip()[: LIMITS["name"]]
 
 
-def _item(hass: HomeAssistant, entry: er.RegistryEntry, taken: set[str]) -> dict[str, Any]:
-    entity = entry.entity_id
+def _item(hass: HomeAssistant, entity: str, entry: er.RegistryEntry | None, taken: set[str]) -> dict[str, Any]:
+    """The item of one entity. A domain with no row of 5.3 gives an info item."""
     domain = domain_of(entity)
-    row = _row(domain)
-    item: dict[str, Any] = {"id": new_id(taken), "type": row, "name": _name(hass, entry), "entity": entity}
+    row = _row(domain) or "info"
+    item: dict[str, Any] = {"id": new_id(taken), "type": row, "name": _name(hass, entity, entry), "entity": entity}
     if row == "lock":
         item["type"] = "toggle"
         item["confirm"] = {"when": "{{ is_state('%s', 'locked') }}" % entity}
     elif row == "action":
         item["tap"] = {"action": ACTION_SERVICES[domain], "target": {"entity_id": entity}}
-    if entry.entity_category in (EntityCategory.CONFIG, EntityCategory.DIAGNOSTIC):
+    return item
+
+
+def _is_late(entry: er.RegistryEntry) -> bool:
+    """A settings or diagnostic entity: last in the area group, and hidden."""
+    return entry.entity_category in (EntityCategory.CONFIG, EntityCategory.DIAGNOSTIC)
+
+
+def _area_item(hass: HomeAssistant, entry: er.RegistryEntry, taken: set[str]) -> dict[str, Any]:
+    item = _item(hass, entry.entity_id, entry, taken)
+    if _is_late(entry):
         item["hidden"] = True
     return item
+
+
+def suggest_entities(hass: HomeAssistant, entity_ids: list[str], taken: set[str]) -> dict[str, Any]:
+    """Return {items}: one item for each entity, in the given order. A double counts once.
+
+    An entity can have no registry entry (YAML, some helpers) and need not exist.
+    """
+    ent_reg = er.async_get(hass)
+    taken = set(taken)
+    return {"items": [_item(hass, e, ent_reg.async_get(e), taken) for e in dict.fromkeys(entity_ids)]}
 
 
 def suggest(hass: HomeAssistant, area_id: str, taken: set[str]) -> dict[str, Any]:
@@ -93,8 +123,7 @@ def suggest(hass: HomeAssistant, area_id: str, taken: set[str]) -> dict[str, Any
     skipped = len(found) - len(rows)
 
     def key(e: er.RegistryEntry) -> tuple[int, int, str]:
-        late = 1 if e.entity_category in (EntityCategory.CONFIG, EntityCategory.DIAGNOSTIC) else 0
-        return late, DOMAIN_ORDER.index(domain_of(e.entity_id)), _name(hass, e).lower()
+        return int(_is_late(e)), DOMAIN_ORDER.index(domain_of(e.entity_id)), _name(hass, e.entity_id, e).lower()
 
     rows.sort(key=key)
     skipped += max(len(rows) - MAX_ROWS, 0)
@@ -105,6 +134,6 @@ def suggest(hass: HomeAssistant, area_id: str, taken: set[str]) -> dict[str, Any
         "type": "group",
         "name": (area.name or area_id).strip()[: LIMITS["name"]] or area_id[: LIMITS["name"]],
         "icon": f"mdi:{icons.font_name(area.icon)}" if icons.font_name(area.icon) else "",
-        "items": [_item(hass, e, taken) for e in rows],
+        "items": [_area_item(hass, e, taken) for e in rows],
     }
     return {"group": group, "skipped": skipped}
