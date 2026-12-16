@@ -292,6 +292,25 @@ test('the settings checks send nothing: NOT_SET_UP, BAD_ADDRESS, BAD_TOKEN', asy
   assert.equal(calls.length, 0)
 })
 
+test('one valid address is enough: the other one gets no request', async () => {
+  for (const [init, host] of [
+    [{ haUrl2: 'https://second.example/lovelace/0' }, A],
+    [{ haUrl: 'first.example', haUrl2: B }, B]
+  ]) {
+    const calls = []
+    const h = make(storage(init), fakeFetch({}, { calls }))
+    // a CALL with no known address, then a read: no GET /info to pick, 1 address only
+    await h.handle({ method: 'CALL', params: { id: 'm2x1bb' } })
+    await h.handle({ method: 'MENU' })
+    assert.deepEqual(calls.map((c) => c.method + ' ' + c.host), ['POST ' + host, 'GET ' + host])
+  }
+  // The valid address is dead: no request goes to the other one.
+  const calls = []
+  const h = make(storage({ haUrl2: 'https://second.example/lovelace/0' }), fakeFetch({}, { dead: [A], calls }))
+  await assert.rejects(h.handle({ method: 'MENU' }), { code: 'NETWORK' })
+  assert.deepEqual(calls.map((c) => c.host), [A])
+})
+
 test('a settings change applies at the next request', async () => {
   const st = storage({ haUrl: '' })
   const h = make(st, fakeFetch())

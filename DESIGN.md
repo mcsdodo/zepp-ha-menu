@@ -1082,7 +1082,7 @@ The watch sends `{method, params}`. Every request has `params.ctx = {"src": <dev
 
 Errors are plain objects `{code, message, status?, demo}` (`demo`: the demo setting now, 8.7 "Demo switch") plus the extra fields of 4.6 (`confirm`, `tries_left`, `retry_after_s`, `retry_after_ms`, `api`, `api_min`). `toPlainError` of [errors.js](watch-app/app/shared/errors.js) must keep these fields.
 
-Before any fetch, the Side Service checks the settings: demo on: answer from the demo (8.10). No address or no token: `NOT_SET_UP` (the code `NO_ADDRESS` of [errors.js](watch-app/app/shared/errors.js) goes away: it becomes `NOT_SET_UP`). An address that is not `http(s)://host[:port]` with an optional `/` at the end: `BAD_ADDRESS`. A token that fails the character check (8.3): `BAD_TOKEN`. These send nothing to HA. The Side Service reads the settings at each request, so after a change of `demo`, an address or the token, the next request gets the demo, `NOT_SET_UP` or the real HA at once.
+Before any fetch, the Side Service checks the settings: demo on: answer from the demo (8.10). No address or no token: `NOT_SET_UP` (the code `NO_ADDRESS` of [errors.js](watch-app/app/shared/errors.js) goes away: it becomes `NOT_SET_UP`). No address that is `http(s)://host[:port]` with an optional `/` at the end: `BAD_ADDRESS`. If one address is valid and the other one is not, the Side Service uses only the valid one, and the other one gets no request. A token that fails the character check (8.3): `BAD_TOKEN`. These send nothing to HA. The Side Service reads the settings at each request, so after a change of `demo`, an address or the token, the next request gets the demo, `NOT_SET_UP` or the real HA at once.
 
 ### 8.3 Settings App
 
@@ -1091,7 +1091,7 @@ Labels follow the phone language (critique N15; inferred: the Settings App reads
 | Key | Control | Default | Rule |
 |---|---|---|---|
 | `haUrl` | TextInput "HA address" | `""` (placeholder `https://homeassistant.local:8123`) | The private default goes away (E2). A new non-empty value writes `demo` = `"0"` (critique I2). |
-| `haUrl2` | TextInput "Second address" | `""` | optional |
+| `haUrl2` | TextInput "Second address" | `""` | optional. `haUrl` and `haUrl2`: a value that is not `http(s)://host[:port]` shows a red line "This address is not used. Write it as http(s)://host[:port], with no path." (sk-SK "Táto adresa sa nepoužíva. Napíš ju ako http(s)://host[:port], bez cesty.") under its field. |
 | `token` | TextInput "Token" | `""` | Never shown, as now ([settings.js](watch-app/app/shared/settings.js) `tokenPlaceholder`). Character check: `^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$` (a JWT, 3 parts). A failed check shows a red line "The token is not complete or has a wrong character. Copy it again." under the field. |
 | `demo` | Toggle "Demo mode" | `"0"` | 8.10 |
 | `haptics` | Toggle "Buzz on the result" | `"0"` | 8.8 |
@@ -1315,7 +1315,7 @@ The zml codes keep their meaning ([texts.js](watch-app/app/shared/texts.js) `err
 | `stop` | Stop | Stop |
 | `close` | Close | Zatvoriť |
 
-The Settings App keys (`haAddress`, `secondAddress`, `token`, `tokenHidden`, `tokenBadChars`, `test`, `testRunning`, `testOk` "OK, {n} items" / "OK, {n} položiek" with the Slovak plural of [texts.js](watch-app/app/shared/texts.js) `itemsWord`, `addressLine`, `demoMode`, `haptics`, `screenOn`, `resetCache`, `supportText`, and the 8.3 result texts) follow the same rules. Builder 3 writes them.
+The Settings App keys (`haAddress`, `secondAddress`, `addressNotUsed`, `token`, `tokenHidden`, `tokenBadChars`, `test`, `testRunning`, `testOk` "OK, {n} items" / "OK, {n} položiek" with the Slovak plural of [texts.js](watch-app/app/shared/texts.js) `itemsWord`, `addressLine`, `demoMode`, `haptics`, `screenOn`, `resetCache`, `supportText`, and the 8.3 result texts) follow the same rules. Builder 3 writes them.
 
 ### 8.10 Demo mode (M2, critique I2)
 

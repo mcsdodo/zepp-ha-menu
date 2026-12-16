@@ -36,12 +36,14 @@ export function joinUrl(base, path) {
   return b + '/' + p.replace(/^\/+/, '')
 }
 
-// The HA addresses to try, in order: the first, then the second.
+// The HA addresses to try, in order: the first, then the second. Only valid
+// ones: the token never goes to an address that fails the check.
 export function baseUrls(settings) {
   const out = []
   for (const value of [settings.haUrl, settings.haUrl2]) {
+    if (!isValidAddress(value)) continue
     const b = normalizeBaseUrl(value)
-    if (b && out.indexOf(b) === -1) out.push(b)
+    if (out.indexOf(b) === -1) out.push(b)
   }
   return out
 }

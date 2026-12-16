@@ -18,6 +18,9 @@ msgstr "Druhá adresa"
 msgid "secondAddressHint"
 msgstr "nepovinné"
 
+msgid "addressNotUsed"
+msgstr "Táto adresa sa nepoužíva. Napíš ju ako http(s)://host[:port], bez cesty."
+
 msgid "token"
 msgstr "Token"
 

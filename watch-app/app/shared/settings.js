@@ -6,7 +6,7 @@
 // No @zos imports here.
 
 import { ERROR_CODES } from './errors.js'
-import { isValidAddress } from './url.js'
+import { isValidAddress, baseUrls } from './url.js'
 
 export const SETTINGS_KEYS = {
   haUrl: 'haUrl',
@@ -80,13 +80,12 @@ export function tokenLooksValid(token) {
 }
 
 // The setup error of the settings, or null (DESIGN.md 8.2). These send
-// nothing to HA. An address that is set must be valid, also the second one.
+// nothing to HA. One valid address is enough: url.js baseUrls leaves out an
+// address that is not valid, and the Settings App shows a red line for it.
 export function settingsError(settings) {
   if (!settings.haUrl && !settings.haUrl2) return ERROR_CODES.NOT_SET_UP
   if (!settings.token) return ERROR_CODES.NOT_SET_UP
-  for (const a of [settings.haUrl, settings.haUrl2]) {
-    if (a && !isValidAddress(a)) return ERROR_CODES.BAD_ADDRESS
-  }
+  if (baseUrls(settings).length === 0) return ERROR_CODES.BAD_ADDRESS
   if (!tokenLooksValid(settings.token)) return ERROR_CODES.BAD_TOKEN
   return null
 }
@@ -99,6 +98,11 @@ export function phoneBlock(settings) {
     screen_on: !!settings.screenOn,
     reset: settings.reset || ''
   }
+}
+
+// True for an address that is set and not valid: the app does not use it.
+export function addressNotUsed(value) {
+  return asText(value) !== '' && !isValidAddress(value)
 }
 
 // The writes of the Settings App when the first address changes to value:

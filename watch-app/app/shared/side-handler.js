@@ -6,7 +6,7 @@
 //   1. DEMO writes the setting demo and answers { ok: true }.
 //   2. The settings are read again (a change applies at the next request).
 //      Demo on: the answer comes from demo.js, no request leaves the phone.
-//   3. No address or no token: NOT_SET_UP. A bad address: BAD_ADDRESS. A
+//   3. No address or no token: NOT_SET_UP. No valid address: BAD_ADDRESS. A
 //      token that fails the character check: BAD_TOKEN. Nothing goes to HA.
 //   4. The request goes to the integration (ha-client.js).
 // Each answer gets glyph next to each icon, and MENU and STATES get the

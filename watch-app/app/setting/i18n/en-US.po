@@ -18,6 +18,9 @@ msgstr "Second address"
 msgid "secondAddressHint"
 msgstr "optional"
 
+msgid "addressNotUsed"
+msgstr "This address is not used. Write it as http(s)://host[:port], with no path."
+
 msgid "token"
 msgstr "Token"
 

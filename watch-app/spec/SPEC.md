@@ -220,8 +220,8 @@ Why a focus ring, and SELECT held for the refresh: this is the Zepp OS practice,
 
 | Field | Default | Note |
 |---|---|---|
-| HA adresa | empty | `http(s)://host[:port]`. The placeholder is `https://homeassistant.local:8123`. A new address turns the demo off. |
-| Druhá adresa | empty | Optional, for use away from home. Tried when the first address fails. One tap goes to one address only. After a tap with no answer, the next tap looks for the address that answers. |
+| HA adresa | empty | `http(s)://host[:port]`. The placeholder is `https://homeassistant.local:8123`. A new address turns the demo off. An address that is not right gets the red line "Táto adresa sa nepoužíva. Napíš ju ako http(s)://host[:port], bez cesty." under the field. |
+| Druhá adresa | empty | Optional, for use away from home. It gets the same red line. If one address is right and the other one is not, the app uses the right one. Tried when the first address fails. One tap goes to one address only. After a tap with no answer, the next tap looks for the address that answers. |
 | Token | empty | The long-lived token of the HA user "Watch", from the button "Make a watch token" on the HA page. Never shown. A token that is not complete or has a wrong character gets the red line "The token is not complete or has a wrong character. Copy it again." under the field. |
 | Demo režim | off | "Setup and demo" |
 | Vibrovať pri výsledku | off | A short buzz for a good result, a longer buzz for an error. No buzz for a tap. |
@@ -242,7 +242,7 @@ The texts of the Settings App follow the language of the phone. The table shows 
 ## Setup and demo
 
 - **Not set up.** With no HA address or no token, and no cache, the app shows "Nie je nastavené", the hint "Aplikácia Zepp: hodinky, HA Menu, Nastavenia. Zadaj adresu HA a token." and one row "Vyskúšať demo".
-- **Setup errors.** A red strip names the cause: "Zlá adresa", "Zlý token", "Nainštaluj HA Menu v HA", "Používateľ nemá prístup", "Aktualizuj aplikáciu", "Aktualizuj HA Menu v HA". The Side Service finds 3 setup errors itself, with no call to HA: no address or no token (the screen "Not set up" when there is no cache), an address that is not `http(s)://host[:port]` ("Zlá adresa"), and a token that is not complete or has a wrong character ("Zlý token"). The other errors come from HA.
+- **Setup errors.** A red strip names the cause: "Zlá adresa", "Zlý token", "Nainštaluj HA Menu v HA", "Používateľ nemá prístup", "Aktualizuj aplikáciu", "Aktualizuj HA Menu v HA". The Side Service finds 3 setup errors itself, with no call to HA: no address or no token (the screen "Not set up" when there is no cache), no address that is `http(s)://host[:port]` ("Zlá adresa"), and a token that is not complete or has a wrong character ("Zlý token"). The other errors come from HA.
 - **Demo.** A sample home that the phone answers from: at least one item of each type, a group, 2 chips, a card title and a PIN item with the PIN 1234. No request leaves the phone. An action changes the demo state and answers after 0.6 s. Each screen shows "Demo: nič sa neposiela", and the card shows "Demo".
 - The demo starts only from the row "Vyskúšať demo" or the phone option "Demo režim". It never starts by itself. A new HA address turns it off.
 - When the demo starts or ends, the watch clears its cache and reads the menu again. So the demo items never stay on the screen or on the card after the demo.

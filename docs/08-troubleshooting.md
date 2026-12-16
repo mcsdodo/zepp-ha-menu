@@ -11,7 +11,7 @@ A setup error shows as a red strip on the watch. With no cache, "Not set up" sho
 | The watch shows | Cause | Fix |
 |---|---|---|
 | Not set up | No HA address or no token on the phone. | Set them in the Settings App ([Set up](./04-set-up.md)). Or tap **Try the demo**. |
-| Wrong address | The address is not `http(s)://host[:port]`. | Correct the HA address. |
+| Wrong address | No address is `http(s)://host[:port]`. | Correct the address with the red line in the Settings App. Remove a path such as `/lovelace/0`. |
 | Check the token | The token is not complete or has a wrong character, or HA refused it (HTTP 401). | Copy the token again. Make a new one on the Settings tab of the HA page if necessary. A new token stops the old one. |
 | HA unreachable | The phone cannot reach HA, or HA did not answer. | Check that the phone is on a network that reaches HA. For use away from home, set a second address. |
 | Phone unreachable | The watch has no Bluetooth connection to the phone. | Check the phone and the Zepp App. The rows stay visible, dimmed. |

@@ -27,6 +27,8 @@ test('baseUrls: first, then second, no empty and no duplicate', () => {
   assert.deepEqual(baseUrls({ haUrl: 'http://a:8123', haUrl2: 'https://b' }), ['http://a:8123', 'https://b'])
   assert.deepEqual(baseUrls({ haUrl: '', haUrl2: 'https://b' }), ['https://b'])
   assert.deepEqual(baseUrls({ haUrl: 'https://b/', haUrl2: 'https://b' }), ['https://b'])
+  assert.deepEqual(baseUrls({ haUrl: 'https://a', haUrl2: 'https://b/lovelace/0' }), ['https://a'], 'a bad address is not used')
+  assert.deepEqual(baseUrls({ haUrl: 'a.example', haUrl2: 'https://b' }), ['https://b'])
 })
 
 test('isValidAddress: http(s)://host[:port] with an optional / at the end', () => {

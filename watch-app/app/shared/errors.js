@@ -5,7 +5,7 @@
 export const ERROR_CODES = {
   // Settings, found by the Side Service with no request to HA (DESIGN.md 8.2)
   NOT_SET_UP: 'NOT_SET_UP', // no address or no token
-  BAD_ADDRESS: 'BAD_ADDRESS', // an address that is not http(s)://host[:port]
+  BAD_ADDRESS: 'BAD_ADDRESS', // no address that is http(s)://host[:port]
   BAD_TOKEN: 'BAD_TOKEN', // the token fails the character check
   // The way to HA
   NETWORK: 'NETWORK', // fetch failed: no route, DNS, TLS

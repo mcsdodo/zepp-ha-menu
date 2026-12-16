@@ -357,7 +357,7 @@
       "result": ["Adresa 1: OK, HA Menu 1.0.0, používateľ Watch", "Adresa 2: HA nedostupný", "OK, 6 položiek"],
       "text": [
         "The Settings App runs in the Zepp App: Profile, the watch, Apps, HA Menu, Settings. Its texts follow the phone language; the picture shows Slovak.",
-        "The HA address is empty after the install. The token is a long-lived token of the HA user \"Watch\", from the button \"Make a watch token\" on the HA page. It stays on the phone. The watch gets only names, states, icons and item ids.",
+        "The HA address is empty after the install. An address that is not right gets a red line under its field, and the app uses only the other address. The token is a long-lived token of the HA user \"Watch\", from the button \"Make a watch token\" on the HA page. It stays on the phone. The watch gets only names, states, icons and item ids.",
         "\"Test\" asks each address for the HA Menu version and the user, then reads the menu once: one line for each address and \"OK, N položiek\" or the error. The support text has no address, no token and no names."
       ],
       "width": 380

@@ -73,7 +73,7 @@ test('each .po pair has the same keys and no empty text', () => {
 
 test('the Settings App has the setting keys of DESIGN.md 8.9 and the error texts of 8.6', () => {
   const en = loadPo('setting', 'en-US')
-  for (const k of ['haAddress', 'secondAddress', 'token', 'tokenHidden', 'tokenBadChars', 'test', 'testRunning',
+  for (const k of ['haAddress', 'secondAddress', 'token', 'tokenHidden', 'tokenBadChars', 'addressNotUsed', 'test', 'testRunning',
     'testOkOne', 'testOkFew', 'testOkMany', 'testAddressLine', 'demoMode', 'haptics', 'screenOn', 'resetCache',
     'supportText', 'testUserNotAllowed', 'testUpdateIntegration', 'testUpdateApp']) {
     assert.ok(en[k], k)

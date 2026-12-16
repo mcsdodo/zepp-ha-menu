@@ -5,6 +5,7 @@ import {
   ADDRESS_PLACEHOLDER,
   readSettings,
   addressWrites,
+  addressNotUsed,
   tokenLooksValid,
   tokenPlaceholder,
   tokenFromInput,
@@ -29,15 +30,20 @@ function note(text, color) {
 }
 
 // An address field. A new non-empty address turns the demo off (critique I2).
+// An address that is not valid gets a red line under the field.
 function addressField(storage, current, name, label, placeholder) {
-  return TextInput({
-    label: label,
-    placeholder: placeholder,
-    value: current[name],
-    onChange: (value) => {
-      for (const [key, v] of addressWrites(name, current[name], value)) storage.setItem(key, v)
-    }
-  })
+  const parts = [
+    TextInput({
+      label: label,
+      placeholder: placeholder,
+      value: current[name],
+      onChange: (value) => {
+        for (const [key, v] of addressWrites(name, current[name], value)) storage.setItem(key, v)
+      }
+    })
+  ]
+  if (addressNotUsed(current[name])) parts.push(note(t('addressNotUsed'), COLORS.error))
+  return View({}, parts)
 }
 
 // The token field: the value is always '', the placeholder shows the hidden
