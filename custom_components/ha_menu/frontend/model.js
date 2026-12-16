@@ -221,6 +221,15 @@ export function addItems(menu, items, groupId = null) {
   return { menu: fresh.reduce((m, it) => addItem(m, it, groupId), menu), ids: fresh.map((it) => it.id) }
 }
 
+// A copy of the item directly under it, with new ids for it and its children.
+// Returns {menu, id of the copy}, or null when the id is not in the menu.
+export function copyItem(menu, id) {
+  const f = find(menu, id)
+  if (!f) return null
+  const [copy] = freshIds(menu, [f.item])
+  return { menu: addItem(menu, copy, f.parent ? f.parent.id : null, f.index + 1), id: copy.id }
+}
+
 // The number of rows that a list can still take (DESIGN.md 6.7).
 export function roomIn(menu, groupId, max) {
   return Math.max(0, max - (listOf(menu, groupId) || []).length)

@@ -147,6 +147,7 @@
   "mark.lock": "lock",
   "mark.lock-open": "open lock",
   "mark.pause": "pause",
+  "more.copy": "Copy item",
   "more.delete": "Delete item",
   "more.deleteText": "Delete \"{name}\" and the items in it? Save makes it final.",
   "more.deleteTitle": "Delete the item",

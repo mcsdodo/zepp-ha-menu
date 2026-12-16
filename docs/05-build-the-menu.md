@@ -136,13 +136,14 @@ After 5 wrong PINs in a row, HA locks the item for 5 min. In the mode "The code 
 
 ### More
 
-![The block "More": Show only when..., Hidden, Go to the watch face after, Card tile, List and Delete item.](./images/panel-more.png)
+![The block "More": Show only when..., Hidden, Go to the watch face after, Card tile, List, Copy item and Delete item.](./images/panel-more.png)
 
 - **Show only when...**: a template. While it is false, the watch does not draw the row. The row keeps its place and comes back when the template is true.
 - **Hidden**: the item does not leave HA. The watch does not get it. The page still shows it, grey.
 - **Go to the watch face after**: after a good result, the row shows "done" for 1 s, then the watch shows the watch face. Not for info, group and app items.
 - **Card tile**: none, 1, 2 or 3. The item is then a tile of the shortcut card.
 - **List**: the list of the item, to move it into a group.
+- **Copy item**: a copy of the item, directly under it. A copied group holds copies of its items. A copy is not a card tile. If the item has a PIN that HA checks, set a PIN for the copy too: until then, the tap of the copy fails.
 - **Delete item**.
 
 ## Icons

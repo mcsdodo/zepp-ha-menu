@@ -666,6 +666,12 @@ class ItemEditor extends HTMLElement {
     }
     this.tileBox = h('div', { class: 'grid2' })
     add(box, this.tileBox)
+    this.copyBtn = F.button(t('more.copy'), () => {
+      const r = M.copyItem(this.store.draft, it.id)
+      if (!r) return
+      this.store.setDraft(r.menu, 'editor')
+      this.store.select(r.id)
+    })
     this.drawTileAndMove()
     const del = F.button(t('more.delete'), async () => {
       const cur = this.item() || it
@@ -674,7 +680,7 @@ class ItemEditor extends HTMLElement {
       this.store.setDraft(M.removeItem(this.store.draft, it.id), 'editor-delete')
       this.store.select(null)
     }, { danger: true })
-    add(box, h('div', { class: 'row-wrap' }, del))
+    add(box, h('div', { class: 'row-wrap' }, this.copyBtn, del))
     return box
   }
 
@@ -705,6 +711,10 @@ class ItemEditor extends HTMLElement {
     const f = M.find(menu, it.id)
     const targets = M.moveTargets(menu, it.id, this.store.limits.list_levels || 3)
     const cur = f && f.parent ? f.parent.id : ''
+    const max = this.store.limits.items_per_list || 40
+    const full = M.roomIn(menu, cur || null, max) === 0
+    this.copyBtn.disabled = full
+    this.copyBtn.title = full ? t('add.full', { list: cur ? f.parent.name : t('more.home'), n: 0, max }) : ''
     const opts = [{ value: '', label: t('more.home') }].concat(targets.map((g) => ({ value: g.id, label: '  '.repeat(g.depth - 1) + g.name })))
     if (cur && !opts.find((o) => o.value === cur)) opts.push({ value: cur, label: f.parent.name })
     const move = F.selectField({

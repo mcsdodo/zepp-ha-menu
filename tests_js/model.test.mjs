@@ -401,3 +401,19 @@ test('roomIn: the free rows of a list', () => {
   assert.equal(M.roomIn(m, 'g5h7hh', 3), 1)
   assert.equal(M.roomIn(m, null, 2), 0)
 })
+
+test('copyItem: the copy is under the original, with new ids and no card tile', () => {
+  const m = example()
+  const group = M.find(m, 'g5h7hh')
+  const r = M.copyItem(m, 'g5h7hh')
+  const f = M.find(r.menu, r.id)
+  assert.equal(f.index, group.index + 1)
+  assert.deepEqual(r.menu.card, m.card)
+  const ids = M.subtreeIds(f.item)
+  assert.equal(ids.length, M.subtreeIds(group.item).length)
+  for (const id of ids) assert.ok(M.ID_RE.test(id) && !M.allIds(m).has(id), id)
+  const bare = (it) => ({ ...it, id: 0, items: it.items && it.items.map(bare) })
+  assert.deepEqual(bare(f.item), bare(group.item))
+  assert.deepEqual(m, example()) // the input stays as it is
+  assert.equal(M.copyItem(m, 'nope00'), null)
+})

@@ -147,6 +147,7 @@
   "mark.lock": "zámok",
   "mark.lock-open": "otvorený zámok",
   "mark.pause": "pauza",
+  "more.copy": "Kopírovať položku",
   "more.delete": "Vymazať položku",
   "more.deleteText": "Vymazať \"{name}\" a položky v nej? Uložením je to konečné.",
   "more.deleteTitle": "Vymazať položku",
