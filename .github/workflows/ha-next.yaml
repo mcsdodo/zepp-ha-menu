@@ -1,0 +1,66 @@
+# The backend tests on the newest Home Assistant on PyPI, also a beta.
+# A file of its own: a failure here does not change a pull request or the
+# badge of validate.yaml. GitHub sends the failure mail to the person who
+# made this schedule.
+name: Next Home Assistant
+
+on:
+  schedule:
+    # Monday and Thursday. The beta of HA is the week before a release.
+    - cron: "37 4 * * 1,4"
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  PYTHON_VERSION: "3.14"
+  UV_VERSION: "0.13.13"
+
+jobs:
+  backend:
+    name: Backend (pytest)
+    runs-on: "ubuntu-24.04"
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: "actions/checkout@v7"
+        with:
+          persist-credentials: false
+      - uses: "actions/setup-python@v7"
+        with:
+          python-version: "${{ env.PYTHON_VERSION }}"
+      - name: Make a venv
+        run: |
+          python -m pip install --quiet "uv==$UV_VERSION"
+          uv venv --python "$(command -v python)" "$RUNNER_TEMP/venv"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      # A beta only for these 2 packages. A lower bound such as ">=2026.11.0b0"
+      # gives the last stable HA, and --prerelease=allow also takes an rc of other packages.
+      - name: Install the newest Home Assistant and the test packages
+        run: |
+          uv pip install --prerelease-package homeassistant=allow --prerelease-package pytest-homeassistant=allow pytest-homeassistant markdown fonttools
+      - name: Install the frontend version that this Home Assistant names
+        run: |
+          uv pip install $(python -c 'import json, pathlib, homeassistant as h; print(*json.loads((pathlib.Path(h.__file__).parent / "components/frontend/manifest.json").read_text())["requirements"])')
+      - name: Show the version
+        run: python -c "import homeassistant.const as c; print('homeassistant', c.__version__)" | tee -a "$GITHUB_STEP_SUMMARY"
+      # A new HA can need a newer Python. uv then takes an older HA and gives no error.
+      - name: Check that it is the newest version
+        run: |
+          python - <<'EOF'
+          from importlib.metadata import version
+          import json
+          from urllib.request import urlopen
+
+          from packaging.version import Version
+
+          releases = json.load(urlopen("https://pypi.org/pypi/pytest-homeassistant/json"))["releases"]
+          newest = max(Version(v) for v, files in releases.items() if any(not f["yanked"] for f in files))
+          installed = Version(version("pytest-homeassistant"))
+          if installed != newest:
+              raise SystemExit(f"{installed} is installed, the newest is {newest}. Look at PYTHON_VERSION.")
+          EOF
+      - name: Run the tests
+        run: python -m pytest -q -rs tests

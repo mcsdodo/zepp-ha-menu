@@ -128,11 +128,12 @@ GitHub Actions runs the tests with no test HA and no secret:
 | Workflow | When | What |
 |---|---|---|
 | [tests.yaml](../.github/workflows/tests.yaml) | Each push to `main`, each pull request | The backend, panel and watch app suites, each in its own job, with fixed versions of HA, Python and Node.js |
+| [ha-next.yaml](../.github/workflows/ha-next.yaml) | Monday and Thursday | The backend suite on the newest HA of PyPI, also a beta. A failure does not block anything. Look at the log, and correct the integration before that HA comes out |
 | [validate.yaml](../.github/workflows/validate.yaml) | Each push, each pull request, each day | The HACS check and hassfest |
 
 `npx zeus build` and `dev/e2e/all.sh` do not run in CI. Run them here before a release.
 
-When you change `HA_VERSION` in [setup.sh](./setup.sh), change it in `tests.yaml` too. GitHub stops the schedule of a public repository after 60 days with no activity. To start it again, open the workflow on the tab Actions and select **Enable workflow**.
+When you change `HA_VERSION` in [setup.sh](./setup.sh), change it in `tests.yaml` too. GitHub stops the two schedules of a public repository after 60 days with no activity. To start them again, open the workflow on the tab Actions and select **Enable workflow**.
 
 ## Release
 

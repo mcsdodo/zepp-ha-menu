@@ -52,7 +52,18 @@ def test_the_versions_are_the_versions_of_the_dev_setup() -> None:
     assert all(re.fullmatch(r"\d+\.\d+\.\d+", v) for v in env.values()), env
 
 
-@pytest.mark.parametrize("name", ["tests.yaml"])
+def test_the_run_on_the_next_ha_is_a_workflow_of_its_own() -> None:
+    """A failure there must not turn a pull request or the badge of validate.yaml red."""
+    workflow = _workflow("ha-next.yaml")
+    assert set(workflow["on"]) == {"schedule", "workflow_dispatch"}
+    runs = _runs(workflow, "backend")
+    assert "--prerelease-package homeassistant=allow" in runs
+    assert "--prerelease-package pytest-homeassistant=allow" in runs
+    assert "installed != newest" in runs, "an old HA must not give a green run"
+    assert "-m pytest -q -rs tests" in runs
+
+
+@pytest.mark.parametrize("name", ["tests.yaml", "ha-next.yaml"])
 def test_a_job_has_only_read_access_and_a_time_limit(name: str) -> None:
     workflow = _workflow(name)
     assert workflow["permissions"] == {}
