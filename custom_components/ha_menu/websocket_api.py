@@ -58,7 +58,7 @@ Msg = dict[str, Any]
 
 # The info tables: null is "from the entity attribute" (6.6). The fallback
 # steps of 6.6 are shown where the attribute may be missing.
-_LEVEL_FALLBACK_STEP = {"fan": 10, "climate": 0.5}
+_LEVEL_FALLBACK_STEP = {"fan": 10, "climate": 0.5, "humidifier": 5, "water_heater": 1}
 
 
 def _level_domains() -> dict[str, dict[str, Any]]:

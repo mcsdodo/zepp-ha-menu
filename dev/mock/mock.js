@@ -58,6 +58,8 @@ export const INFO = {
     input_number: { min: null, max: null, step: null, unit: null, service: 'input_number.set_value' },
     number: { min: null, max: null, step: null, unit: null, service: 'number.set_value' },
     media_player: { min: 0, max: 100, step: 5, unit: '%', service: 'media_player.volume_set' },
+    humidifier: { min: null, max: null, step: 5, unit: '%', service: 'humidifier.set_humidity' },
+    water_heater: { min: null, max: null, step: 1, unit: null, service: 'water_heater.set_temperature' },
   },
   select_domains: { select: { service: 'select.select_option' }, input_select: { service: 'input_select.select_option' } },
   cover_domains: { cover: { open: 'cover.open_cover', stop: 'cover.stop_cover', close: 'cover.close_cover' } },

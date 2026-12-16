@@ -180,6 +180,16 @@ test('level: a known value off the grid shows, and SELECT sends only after UP or
   assert.equal(last(s.reqs).params.value, 40)
 })
 
+test('level: a water heater at 45 with the limits 44 and 60: UP gives 46, DOWN goes back', () => {
+  const m = fx.menu()
+  m.items.find((i) => i.id === LIGHT).level = { value: 45, min: 44, max: 60, step: 1, unit: '°C' }
+  const lv = createLevelScreen(setup(LIGHT, {}, m).o)
+  lv.step(1)
+  assert.equal(lv.view(tEn).text, '46 °C')
+  lv.step(-1)
+  assert.equal(lv.view(tEn).text, '45 °C')
+})
+
 test('select: a press sends option; the check moves after the answer', async () => {
   const s = setup(SPEED)
   const call = createItemCall(s.o)

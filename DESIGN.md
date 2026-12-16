@@ -668,8 +668,10 @@ All service calls send `{"entity_id": "<entity>"}` as `target`. A toggle on anot
 | `input_number` | value | attributes `min`, `max`, `step`, `unit_of_measurement` | `input_number.set_value` `{"value": v}` | state |
 | `number` | value | attributes `min`, `max`, `step`, `unit_of_measurement` | `number.set_value` `{"value": v}` | state |
 | `media_player` | volume in % | 0, 100, 5, `%` | `media_player.volume_set` `{"volume_level": v / 100}` | `round(volume_level * 100)` |
+| `humidifier` | target humidity in % | attributes `min_humidity`, `max_humidity`, `target_humidity_step` or 5, `%` | `humidifier.set_humidity` `{"humidity": v}` | attribute `humidity` |
+| `water_heater` | target temperature | attributes `min_temp` (up to a multiple of the step), `max_temp` (down to it), `target_temp_step` or 1, unit of HA | `water_heater.set_temperature` `{"temperature": v}` | attribute `temperature` |
 
-`level` overrides in the item win over the defaults. The call checks `min <= value <= max`, and that `(value - min) / step` is a whole number (tolerance 1e-6) or that `value == max` (so `max` is reachable when it is not on the step grid, for example min 5, max 100, step 10). Else 422 `bad_value`.
+The watch rounds a value to the decimals of the step. HA gives a water heater the default minimum 43.3 °C, so with a step of 1 the limits must be on the step: 43.3 gives 44. `level` overrides in the item win over the defaults. The call checks `min <= value <= max`, and that `(value - min) / step` is a whole number (tolerance 1e-6) or that `value == max` (so `max` is reachable when it is not on the step grid, for example min 5, max 100, step 10). Else 422 `bad_value`.
 
 **Fan steps.** HA gives `percentage_step` = 100 / speeds, for example 33.333333 (read, `ha/components/fan/entity.py`), and `fan.set_percentage` cuts the decimals of its value (read, `ha/components/fan/services.py`: `Coerce(int)`). The watch rounds a value to the decimals of the step, at most 4. So the integration does not send `percentage_step` as it is:
 

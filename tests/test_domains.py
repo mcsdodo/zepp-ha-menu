@@ -40,7 +40,7 @@ def test_toggle_table() -> None:
 
 
 def test_other_tables() -> None:
-    assert set(LEVEL_DOMAINS) == {"light", "fan", "cover", "valve", "climate", "input_number", "number", "media_player"}
+    assert set(LEVEL_DOMAINS) == {"light", "fan", "cover", "valve", "climate", "input_number", "number", "media_player", "humidifier", "water_heater"}
     assert SELECT_DOMAINS == {"select": {"service": "select.select_option"}, "input_select": {"service": "input_select.select_option"}}
     assert COVER_DOMAINS["cover"] == {"open": "cover.open_cover", "stop": "cover.stop_cover", "close": "cover.close_cover"}
     assert SYSTEM_APPS == ["music", "find_phone", "countdown", "alarm", "calendar", "todo"]
@@ -61,12 +61,25 @@ def test_other_tables() -> None:
         ("climate.x", "off", {"min_temp": 7, "max_temp": 35, "temperature": None}, {"value": None, "min": 7, "max": 35, "step": 0.5, "unit": "°C"}),
         ("input_number.x", "3.0", {"min": 1, "max": 9, "step": 0.5, "unit_of_measurement": "kW"}, {"value": 3, "min": 1, "max": 9, "step": 0.5, "unit": "kW"}),
         ("number.x", "unavailable", {"min": 1, "max": 9, "step": 1}, {"value": None, "min": 1, "max": 9, "step": 1, "unit": None}),
+        ("humidifier.x", "on", {"min_humidity": 30, "max_humidity": 80, "humidity": 45}, {"value": 45, "min": 30, "max": 80, "step": 5, "unit": "%"}),
+        ("humidifier.x", "off", {"humidity": 50, "target_humidity_step": 1}, {"value": 50, "min": 0, "max": 100, "step": 1, "unit": "%"}),
+        ("water_heater.x", "eco", {"min_temp": 30, "max_temp": 65, "temperature": 45}, {"value": 45, "min": 30, "max": 65, "step": 1, "unit": "°C"}),
+        # The HA default limits in Celsius. The watch rounds a value to the decimals of the step, so the limits are on the step.
+        ("water_heater.x", "eco", {"min_temp": 43.3, "max_temp": 60.5, "temperature": 45}, {"value": 45, "min": 44, "max": 60, "step": 1, "unit": "°C"}),
+        ("water_heater.x", "off", {"min_temp": 30, "max_temp": 65, "target_temp_step": 0.5}, {"value": None, "min": 30, "max": 65, "step": 0.5, "unit": "°C"}),
         ("media_player.x", "playing", {"volume_level": 0.42}, {"value": 42, "min": 0, "max": 100, "step": 5, "unit": "%"}),
     ],
 )
 async def test_level_spec(hass: HomeAssistant, entity: str, state: str, attrs: dict, expected: dict) -> None:
     hass.states.async_set(entity, state, attrs)
     assert level_spec(hass, {"entity": entity}, hass.states.get(entity)) == expected
+
+
+async def test_water_heater_override_wins_over_the_grid(hass: HomeAssistant) -> None:
+    hass.states.async_set("water_heater.x", "eco", {"min_temp": 43.3, "max_temp": 60, "temperature": 45})
+    now = hass.states.get("water_heater.x")
+    assert level_spec(hass, {"entity": "water_heater.x", "level": {"min": 40, "step": 5}}, now)["min"] == 40
+    assert level_spec(hass, {"entity": "water_heater.x", "level": {"step": 0.1}}, now)["min"] == 43.3
 
 
 async def test_level_overrides(hass: HomeAssistant) -> None:
@@ -105,4 +118,6 @@ def test_level_call() -> None:
     assert level_call("climate.x", 21.5) == ("climate.set_temperature", {"temperature": 21.5})
     assert level_call("input_number.x", 3) == ("input_number.set_value", {"value": 3})
     assert level_call("number.x", 3) == ("number.set_value", {"value": 3})
+    assert level_call("humidifier.x", 45) == ("humidifier.set_humidity", {"humidity": 45})
+    assert level_call("water_heater.x", 47.5) == ("water_heater.set_temperature", {"temperature": 47.5})
     assert level_call("media_player.x", 35) == ("media_player.volume_set", {"volume_level": 0.35})

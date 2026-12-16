@@ -49,6 +49,10 @@ Level domains:
 | `climate` | target temperature | the limits and the step of the entity |
 | `input_number`, `number` | the value | the limits and the step of the entity |
 | `media_player` | volume in % | 0, 100, 5 |
+| `humidifier` | target humidity in % | the limits and the step of the entity, or a step of 5 |
+| `water_heater` | target temperature | the limits and the step of the entity, or a step of 1 |
+
+A water heater with the minimum 43.3 and a step of 1 starts at 44 on the watch.
 
 Apps of the watch: music, find phone, countdown, alarm, calendar, to-do.
 

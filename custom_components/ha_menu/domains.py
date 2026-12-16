@@ -70,6 +70,8 @@ LEVEL_DOMAINS: dict[str, dict[str, Any]] = {
     "input_number": {"min": None, "max": None, "step": None, "unit": None, "service": "input_number.set_value"},
     "number": {"min": None, "max": None, "step": None, "unit": None, "service": "number.set_value"},
     "media_player": {"min": 0, "max": 100, "step": 5, "unit": "%", "service": "media_player.volume_set"},
+    "humidifier": {"min": None, "max": None, "step": None, "unit": "%", "service": "humidifier.set_humidity"},
+    "water_heater": {"min": None, "max": None, "step": None, "unit": None, "service": "water_heater.set_temperature"},
 }
 
 # Select domains (DESIGN.md 6.6, M5).
@@ -244,10 +246,16 @@ def level_spec(hass: HomeAssistant, item: dict[str, Any], state: State | None) -
     elif domain in ("cover", "valve"):
         if available:
             value = _num(attrs.get("current_position"))
-    elif domain == "climate":
+    elif domain == "humidifier":
+        lo = _num(attrs.get("min_humidity")) or 0
+        hi = _num(attrs.get("max_humidity")) or 100
+        step = _num(attrs.get("target_humidity_step")) or 5
+        if available:
+            value = _num(attrs.get("humidity"))
+    elif domain in ("climate", "water_heater"):
         lo = _num(attrs.get("min_temp"))
         hi = _num(attrs.get("max_temp"))
-        step = _num(attrs.get("target_temp_step")) or 0.5
+        step = _num(attrs.get("target_temp_step")) or (0.5 if domain == "climate" else 1)
         unit = hass.config.units.temperature_unit
         if available:
             value = _num(attrs.get("temperature"))
@@ -272,6 +280,13 @@ def level_spec(hass: HomeAssistant, item: dict[str, Any], state: State | None) -
         step = over["step"]
     if "unit" in over and over["unit"] is not None:
         unit = over["unit"]
+    if domain == "water_heater" and step and step > 0:
+        # HA gives 43.3 as the default minimum in Celsius. The watch rounds each
+        # value to the decimals of the step, so it cannot use 44.3 with step 1.
+        if lo is not None and over.get("min") is None:
+            lo = math.ceil(lo / step - 1e-6) * step
+        if hi is not None and over.get("max") is None:
+            hi = math.floor(hi / step + 1e-6) * step
     return {
         "value": tidy(value),
         "min": tidy(lo),
@@ -317,8 +332,10 @@ def level_call(entity_id: str, value: float) -> tuple[str, dict[str, Any]]:
         return "cover.set_cover_position", {"position": v}
     if domain == "valve":
         return "valve.set_valve_position", {"position": v}
-    if domain == "climate":
-        return "climate.set_temperature", {"temperature": v}
+    if domain in ("climate", "water_heater"):
+        return f"{domain}.set_temperature", {"temperature": v}
+    if domain == "humidifier":
+        return "humidifier.set_humidity", {"humidity": v}
     if domain in ("input_number", "number"):
         return f"{domain}.set_value", {"value": v}
     if domain == "media_player":

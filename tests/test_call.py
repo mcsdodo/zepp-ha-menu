@@ -750,6 +750,62 @@ async def test_real_services(hass: HomeAssistant, phone: Any, runtime: HaMenuRun
     assert hass.states.get("input_number.level").state == "25.0"
 
 
+DEMO_MENU: dict[str, Any] = {
+    "version": 1,
+    "title": "Demo",
+    "chips": [],
+    "card": {"tiles": [], "title": ""},
+    "items": [
+        {"id": "dhu001", "type": "level", "name": "Humidity", "entity": "humidifier.humidifier"},
+        {"id": "dwh001", "type": "level", "name": "Boiler", "entity": "water_heater.demo_water_heater_celsius"},
+    ],
+}
+
+
+@pytest.fixture
+async def demo(hass: HomeAssistant, runtime: HaMenuRuntime) -> Any:
+    """The real climate, fan, humidifier and water heater entities of the demo integration.
+
+    Returns a function that makes the call body of an item of DEMO_MENU.
+    """
+    platforms = ["climate", "fan", "humidifier", "water_heater"]
+    assert await async_setup_component(hass, "homeassistant", {})
+    demo_entry = MockConfigEntry(domain="demo")
+    demo_entry.add_to_hass(hass)
+    with (
+        patch("homeassistant.components.demo.COMPONENTS_WITH_CONFIG_ENTRY_DEMO_PLATFORM", platforms),
+        patch("homeassistant.components.demo.COMPONENTS_WITH_DEMO_PLATFORM", []),
+    ):
+        assert await hass.config_entries.async_setup(demo_entry.entry_id)
+        await hass.async_block_till_done()
+    await save_menu(runtime, DEMO_MENU)
+
+    def make(item_id: str, **extra: Any) -> dict[str, Any]:
+        item = next(i for i in DEMO_MENU["items"] if i["id"] == item_id)
+        return {"id": item_id, "arev": item_arev(item, runtime.secrets.arev_key), "request_id": rid(), **extra}
+
+    return make
+
+
+async def test_level_of_demo_entities(hass: HomeAssistant, phone: Any, demo: Any) -> None:
+    """The humidity and the water temperature reach the real HA services."""
+    status, answer = await post(phone, demo("dhu001", value=45))
+    assert status == 200, answer
+    assert hass.states.get("humidifier.humidifier").attributes["humidity"] == 45
+    assert answer["item"]["level"] == {"value": 45, "min": 0, "max": 100, "step": 5, "unit": "%"}
+    assert answer["item"]["state"] == "45 %"
+    assert (await post(phone, demo("dhu001", value=47)))[1]["code"] == "bad_value"
+
+    water = "water_heater.demo_water_heater_celsius"
+    attrs = hass.states.get(water).attributes
+    assert (attrs["min_temp"], attrs["temperature"]) == (43.3, 45)
+    assert (await post(phone, demo("dwh001", value=43)))[1]["code"] == "bad_value"
+    status, answer = await post(phone, demo("dwh001", value=46))  # UP on the watch: 45 to 46
+    assert status == 200, answer
+    await hass.async_block_till_done()
+    assert hass.states.get(water).attributes["temperature"] == 46
+
+
 async def test_426_on_call(phone: Any, calls: HaMenuRuntime) -> None:
     resp = await phone.post("/api/ha_menu/call", json=body("bed001"), headers={"X-HA-Menu-Api": "0"})
     assert resp.status == 426

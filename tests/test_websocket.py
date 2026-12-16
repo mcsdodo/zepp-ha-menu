@@ -105,6 +105,7 @@ async def test_info(ws: Any, runtime: HaMenuRuntime, entry: MockConfigEntry) -> 
     assert info["level_domains"]["climate"] == {
         "min": None, "max": None, "step": 0.5, "unit": None, "service": "climate.set_temperature",
     }
+    assert info["level_domains"]["humidifier"]["step"] == 5 and info["level_domains"]["water_heater"]["step"] == 1
     assert info["select_domains"]["input_select"] == {"service": "input_select.select_option"}
     assert info["cover_domains"]["cover"]["stop"] == "cover.stop_cover"
     assert info["system_apps"] == ["music", "find_phone", "countdown", "alarm", "calendar", "todo"]

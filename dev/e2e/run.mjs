@@ -41,7 +41,7 @@ check('setup', 'one ha_menu config entry, loaded', entries.length === 1 && entri
 const ENTRY = entries[0] && entries[0].entry_id
 const winfo = await a.call('ha_menu/info')
 check('setup', 'ws info shape 5.2', sameKeys(winfo, ['integration', 'api', 'api_min', 'rev', 'saved_at', 'entry_id', 'toggle_domains', 'level_domains', 'select_domains', 'cover_domains', 'system_apps', 'limits']) && winfo.entry_id === ENTRY, Object.keys(winfo))
-check('setup', 'ws info 13 toggle domains, 8 level domains', Object.keys(winfo.toggle_domains).length === 13 && Object.keys(winfo.level_domains).length === 8, winfo)
+check('setup', 'ws info 13 toggle domains, 10 level domains', Object.keys(winfo.toggle_domains).length === 13 && Object.keys(winfo.level_domains).length === 10, winfo)
 
 // ---------- 2. token (9.3) ----------
 const tok1 = await a.call('ha_menu/token/create', { name: 'Watch' })
