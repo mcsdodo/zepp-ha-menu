@@ -53,6 +53,18 @@ jobs:
       - name: Install the frontend version that this Home Assistant names
         run: |
           uv pip install $(python -c 'import json, pathlib, homeassistant as h; print(*json.loads((pathlib.Path(h.__file__).parent / "components/frontend/manifest.json").read_text())["requirements"])')
+      # tests/test_call.py loads the demo integration. HA installs its requirements only when it
+      # starts, and pytest does not start HA. Install them at the versions that this HA names.
+      - name: Install the requirements of the demo integration
+        run: |
+          uv pip install $(python -c 'import json, pathlib, homeassistant as h
+          c = pathlib.Path(h.__file__).parent / "components"; todo, seen, req = ["demo"], set(), set()
+          while todo:
+              d = todo.pop()
+              if d in seen: continue
+              seen.add(d); m = json.loads((c / d / "manifest.json").read_text())
+              req.update(m.get("requirements", [])); todo += m.get("dependencies", [])
+          print(*sorted(req))')
       # tests/test_spec_page.py skips with no error when these are not there.
       - name: Check the modules of the spec page
         run: python3 -I -c "import markdown, fontTools"

@@ -84,3 +84,11 @@ def test_a_job_has_only_read_access_and_a_time_limit(name: str) -> None:
 def test_the_release_steps_name_each_file_with_a_version(path: str) -> None:
     steps = _read("dev/README.md").split("\n## Release\n", 1)[1]
     assert f"(../{path})" in steps
+
+
+@pytest.mark.parametrize("name", ["tests.yaml", "ha-next.yaml"])
+def test_the_requirements_of_the_demo_integration_are_installed(name: str) -> None:
+    """tests/test_call.py loads the demo integration, and pytest does not install its requirements."""
+    steps = [s for s in _workflow(name)["jobs"][next(iter(_workflow(name)["jobs"]))]["steps"] if "run" in s]
+    run = next(s["run"] for s in steps if s.get("name") == "Install the requirements of the demo integration")
+    assert '["demo"]' in run and "dependencies" in run
