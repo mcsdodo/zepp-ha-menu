@@ -49,8 +49,8 @@ Each feature that the operator sees has one row here.
 | UC17 | Choose the 3 card tiles and a card title on the HA page | `card.tiles`, `card.title` | "Shortcut card", screen "Shortcut card, title and tiles from HA" | built |
 | UC18 | See up to 3 home chips with counts or states | `chips` | "Home chips", screen "Home chips" | built |
 | UC19 | Open, stop or close a cover from its own screen | type `cover` | "Item screens", screen "Cover screen" | built |
-| UC20 | Set a level: a brightness, a temperature, a humidity, a volume, a position | type `level` | "Item screens", screen "Level screen" | built |
-| UC21 | Choose an option of a select entity, or a mode of a thermostat, a fan, a humidifier or a water heater | type `select` | "Item screens", screen "Select list" | built |
+| UC20 | Set a level: a brightness, a temperature, a volume, a position | type `level` | "Item screens", screen "Level screen" | built |
+| UC21 | Choose an option of a select entity | type `select` | "Item screens", screen "Select list" | built |
 | UC22 | Open a watch app from a row, for example the music player | type `app` | "Item screens", screen "New row types" | built |
 | UC23 | Enter a PIN before an action, and disarm the alarm with its code | `pin` | "Item screens", screens "PIN pad", "PIN pad, wrong PIN" | built |
 | UC24 | See a value with no action, and 6 h of its history | type `info`, `history` | "Item screens", screens "New row types", "Sensor history" | built |
@@ -70,6 +70,8 @@ Each feature that the operator sees has one row here.
 | UC38 | Open the app from the card with the SELECT key | the card | "Shortcut card", "Keys and gestures" | verified |
 | UC39 | Choose on the HA page what SELECT on the card does: open the app, or act on an item | `card.select` | "Shortcut card", "Keys and gestures" | built |
 | UC40 | Use HA Menu on another round 480 x 480 Amazfit watch, and see its model name on the Watches tab | all | "Goal" (Watches), "Keys and gestures" | planned |
+| UC41 | Set the humidity of a humidifier, and the temperature of a water heater | type `level` | "Item screens", screen "Level screen" | planned |
+| UC42 | Choose a mode of a thermostat, a fan, a humidifier or a water heater | type `select` | "Item screens", screen "Select list" | planned |
 
 **To check on the watch.** Each `built` row is a check for the operator. These checks have a fixed step:
 
