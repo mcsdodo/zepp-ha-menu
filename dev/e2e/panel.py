@@ -4,6 +4,10 @@ Run: "$HA_MENU_DEV/venv/bin/python" dev/e2e/panel.py (or all.sh)
 Screenshots: $HA_MENU_DEV/shots/e2e/. Not committed."""
 import json, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pw"))
+
+# The app version of the harness phone (the Side Service sends it).
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "watch-app", "app", "shared", "ctx.js"), encoding="utf-8") as _f:
+    APP_VERSION = re.search(r"APP_VERSION = '([^']+)'", _f.read())[1]
 from halogin import BASE, login
 from playwright.sync_api import sync_playwright
 
@@ -419,7 +423,7 @@ with sync_playwright() as p:
         sleep(2)
         wtext = ev("window.__p.shadowRoot.querySelector('ha-menu-watches-tab').textContent")
         trs = ev("Array.from(window.__p.shadowRoot.querySelector('ha-menu-watches-tab').querySelectorAll('tbody tr')).map(tr => Array.from(tr.children).map(td => td.textContent))")
-        check("watches", "harness phone row: Watch | T-Rex 3 Pro 48mm | 1.0.0 (API 1) | rev, current", any(r[0] == "Watch" and r[1] == "T-Rex 3 Pro 48mm" and r[2] == "1.0.0 (API 1)" and re.match(r"^[0-9a-f]{4}, (old|current)$", r[3]) for r in trs), trs)
+        check("watches", f"harness phone row: Watch | T-Rex 3 Pro 48mm | {APP_VERSION} (API 1) | rev, current", any(r[0] == "Watch" and r[1] == "T-Rex 3 Pro 48mm" and r[2] == f"{APP_VERSION} (API 1)" and re.match(r"^[0-9a-f]{4}, (old|current)$", r[3]) for r in trs), trs)
         shot("10-watches")
 
         # Watches tab: Forget the admin row, Download diagnostics.

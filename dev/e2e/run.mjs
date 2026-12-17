@@ -131,7 +131,7 @@ const tryReq = async (method, params, h = H) => {
 
 // Settings Test (info then menu)
 const test = await H.test()
-check('info', 'Settings Test: line ok, user, version', test.lines.length === 1 && test.lines[0].ok && test.lines[0].user === wu.name && test.lines[0].version === '1.0.0' && test.last.ok && test.last.count === 15, test)
+check('info', 'Settings Test: line ok, user, version', test.lines.length === 1 && test.lines[0].ok && test.lines[0].user === wu.name && test.lines[0].version === APP_VERSION && test.last.ok && test.last.count === 15, test)
 const infoRaw = raw.find((r) => r.path === '/api/ha_menu/info')
 check('info', 'GET info 200, shape 4.4', infoRaw && infoRaw.status === 200 && sameKeys(infoRaw.body, ['integration', 'api', 'api_min', 'rev', 'allowed', 'user']) && infoRaw.body.allowed === true && infoRaw.body.api === 1 && infoRaw.body.api_min === 1, infoRaw)
 check('info', 'GET info under 100 ms', infoRaw && infoRaw.ms < 100, infoRaw && infoRaw.ms)
