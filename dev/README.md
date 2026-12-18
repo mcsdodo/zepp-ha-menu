@@ -158,6 +158,7 @@ A release is a GitHub release of an annotated tag `vX.Y.Z`. The Marketplace (HAC
    ```sh
    gh release create vX.Y.Z --verify-tag --title "HA Menu X.Y.Z" --notes-file <notes file>
    ```
+   If the watch app changed, the workflow "Store package" ([../.github/workflows/store.yaml](../.github/workflows/store.yaml)) then attaches 2 files to the release: `HA_Menu-X.Y.Z.zab`, and `HA_Menu-store-X.Y.Z.zip` with the files of the store form. It stops when `app.json` does not have the version of the tag. Upload them in the Zepp Console ([../watch-app/store/README.md](../watch-app/store/README.md)). A release of the integration only needs no store upload. To make the files again: `gh workflow run store.yaml -f tag=vX.Y.Z`.
 5. If the spec of the release is the approved spec, move the local tag `ha-app-approved` to the release:
    ```sh
    git tag -f -a ha-app-approved -m "approved: the spec of release vX.Y.Z" "vX.Y.Z^{commit}"

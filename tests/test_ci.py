@@ -92,3 +92,28 @@ def test_the_requirements_of_the_demo_integration_are_installed(name: str) -> No
     steps = [s for s in _workflow(name)["jobs"][next(iter(_workflow(name)["jobs"]))]["steps"] if "run" in s]
     run = next(s["run"] for s in steps if s.get("name") == "Install the requirements of the demo integration")
     assert '["demo"]' in run and "dependencies" in run
+
+
+def test_the_store_package_is_attached_to_each_release() -> None:
+    """The Zepp store has no upload API: CI makes the files, the maintainer uploads them."""
+    workflow = _workflow("store.yaml")
+    assert workflow["on"]["release"] == {"types": ["published"]}
+    assert "workflow_dispatch" in workflow["on"]
+    assert workflow["permissions"] == {}
+    job = workflow["jobs"]["package"]
+    assert job["permissions"] == {"contents": "write"}
+    assert job["timeout-minutes"] <= 15
+    runs = _runs(workflow, "package")
+    assert "npx zeus build" in runs
+    assert "watch-app/tools/store_kit.py" in runs and "--package" in runs
+    assert "gh release upload" in runs
+    # The tag reaches the shell only as an environment variable, never as ${{ }} in a run line.
+    assert "${{" not in runs
+    env = workflow["env"]
+    assert env["NODE_VERSION"] == _workflow("tests.yaml")["env"]["NODE_VERSION"]
+    assert env["PYTHON_VERSION"] == _workflow("tests.yaml")["env"]["PYTHON_VERSION"]
+
+
+def test_the_release_steps_name_the_store_package() -> None:
+    steps = _read("dev/README.md").split("\n## Release\n", 1)[1]
+    assert "Store package" in steps

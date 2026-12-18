@@ -33,6 +33,10 @@ The Zepp page gives no length limit for a text. If the Console refuses a text be
 
 ## Prepare the files
 
+The workflow "Store package" ([../../.github/workflows/store.yaml](../../.github/workflows/store.yaml)) does these steps in a clean checkout of each release tag. It attaches `HA_Menu-X.Y.Z.zab` and `HA_Menu-store-X.Y.Z.zip` to the GitHub release. Download both, unpack the zip, and look at each image. The Zepp store has no upload API, so the submission stays a step of the maintainer.
+
+To make the files on your own machine:
+
 1. Build the package in a clean clone, in [../app/](../app/). The package also contains the files of that folder (`.ip-package`), so a private file there goes to Zepp.
 
    ```sh

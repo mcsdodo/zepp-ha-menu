@@ -1,0 +1,79 @@
+# The files of the Zepp store form, attached to the GitHub release of the tag.
+# The Zepp store has no upload API: the maintainer uploads them in the Console
+# (watch-app/store/README.md). tests/test_ci.py checks this file.
+name: Store package
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release tag, for example v1.1.0"
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: store-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "24.15.0"
+  PYTHON_VERSION: "3.14.10"
+  PILLOW_VERSION: "13.0.0"
+
+jobs:
+  package:
+    name: Build the package and the store files
+    runs-on: "ubuntu-24.04"
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check the tag
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a release tag: $TAG"; exit 1; }
+      - uses: "actions/checkout@v7"
+        with:
+          ref: "${{ env.TAG }}"
+          persist-credentials: false
+      # The package must have the version of the tag, else the Console shows another version.
+      - name: Check that the app version is the version of the tag
+        run: |
+          app=$(python3 -I -c 'import json; print(json.load(open("watch-app/app/app.json"))["app"]["version"]["name"])')
+          [ "v$app" = "$TAG" ] || { echo "app.json has $app, the tag is $TAG. Set the app version (dev/README.md, Release)."; exit 1; }
+          echo "APP_VERSION=$app" >> "$GITHUB_ENV"
+      - uses: "actions/setup-node@v7"
+        with:
+          node-version: "${{ env.NODE_VERSION }}"
+          package-manager-cache: false
+      # zeus build needs no login. It reads the device list of Zepp from the network.
+      - name: Build the package
+        working-directory: watch-app/app
+        run: |
+          npm ci --no-audit --no-fund
+          npx zeus build </dev/null
+          ls dist/*.zab
+      - uses: "actions/setup-python@v7"
+        with:
+          python-version: "${{ env.PYTHON_VERSION }}"
+      - name: Make the store files and check the package
+        run: |
+          python -m pip install --quiet "pillow==$PILLOW_VERSION"
+          zab=(watch-app/app/dist/*.zab)
+          [ "${#zab[@]}" = 1 ] || { echo "Expected one package: ${zab[*]}"; exit 1; }
+          out="$RUNNER_TEMP/HA_Menu-store-$APP_VERSION"
+          python -I watch-app/tools/store_kit.py --out "$out" --package "${zab[0]}"
+          cp "${zab[0]}" "$RUNNER_TEMP/HA_Menu-$APP_VERSION.zab"
+          (cd "$RUNNER_TEMP" && zip -qr "HA_Menu-store-$APP_VERSION.zip" "HA_Menu-store-$APP_VERSION")
+      - name: Attach the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "$TAG" --clobber \
+            "$RUNNER_TEMP/HA_Menu-$APP_VERSION.zab" \
+            "$RUNNER_TEMP/HA_Menu-store-$APP_VERSION.zip"
