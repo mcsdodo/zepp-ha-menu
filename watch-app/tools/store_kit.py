@@ -1,6 +1,6 @@
 """HA Menu: make the files of the Zepp store form, and check the package.
 
-    python -I watch-app/tools/store_kit.py [--out DIR] [--package FILE.zab]
+    python -I watch-app/tools/store_kit.py [--out DIR | --page DIR] [--package FILE.zab]
 
 Default DIR: $HA_MENU_DEV/store (HA_MENU_DEV default ~/.cache/zepp-ha-menu). Keep it outside the
 repository. The form and the steps: watch-app/store/README.md.
@@ -11,7 +11,11 @@ The script writes to DIR:
   - LANG/name.txt, profile.txt, details.txt, whats-new.txt   from watch-app/store/LANG.md
   - privacy.txt             docs/privacy.md as plain text
   - review-notes.txt        from watch-app/store/review-notes.md
+  - permissions.txt         the permissions of app.json
   - index.html              all of this on one page, with a Copy button for each text
+
+--page DIR writes the files to DIR/X.Y.Z, and DIR/index.html with a tab for each release in DIR.
+The folders of the older releases stay as they are.
 
 The script stops (exit 1) if the part "New in X.Y.Z" of LANG.md is not for the version of
 watch-app/app/app.json: each store version needs its own text.
@@ -45,6 +49,7 @@ SS = 4             # supersampling of the circle
 LANGUAGES = ('en-US', 'sk-SK')
 PARTS = {'App name': 'name', 'Profile': 'profile', 'Details': 'details', 'New in': 'whats-new'}
 LABELS = {'name': 'App name', 'profile': 'App profile', 'details': 'App details', 'whats-new': 'New Version Introduction'}
+COMMON = {'privacy': 'Privacy statement', 'review-notes': 'Review notes', 'permissions': 'Calling permissions'}
 
 
 def read(*path):
@@ -103,32 +108,59 @@ def plain(md):
     return md.replace('`', '').replace('**', '')
 
 
-def form_page(app, texts, privacy, notes):
-    """One page in the order of the form, with a Copy button for each text (watch-app/store/form.html)."""
-    def field(label, text):
-        return ('<section><header><h3>%s <small>%d characters</small></h3><button type="button">Copy</button></header>'
-                '<pre>%s</pre></section>' % (html.escape(label), len(text), html.escape(text)))
+def form_panel(folder, prefix, version):
+    """The form of one release, from the files of its kit. A kit of an older release can have fewer files."""
+    def text(*path):
+        path = os.path.join(folder, *path)
+        if not os.path.exists(path):
+            return None
+        with open(path, encoding='utf-8') as f:
+            return f.read().strip()
 
-    def picture(path, label):
-        return '<figure><img src="%s" alt="%s"><figcaption>%s</figcaption></figure>' % (path, label, label)
+    def field(label, value):
+        if value is None:
+            return ''
+        return ('<section><header><h3>%s <small>%d characters</small></h3><button type="button" class="copy">Copy</button></header>'
+                '<pre>%s</pre></section>' % (html.escape(label), len(value), html.escape(value)))
 
-    body = []
-    for lang, files in texts.items():
+    def picture(path):
+        name = html.escape(os.path.basename(path))
+        return ('<figure><img src="%s" alt="%s"><figcaption>%s</figcaption>'
+                '<button type="button" class="save" aria-label="Download %s" hidden>Download</button></figure>'
+                % (html.escape(prefix + path), name, name, name))
+
+    body = ['<p>Upload the package HA_Menu-%s.zab. Then copy each text into its field.</p>' % version]
+    for lang in LANGUAGES:
         body.append('<h2>%s</h2>' % lang)
-        body += [field(LABELS[name], files[name]) for name in LABELS]
+        body += [field(label, text(lang, name + '.txt')) for name, label in LABELS.items()]
     body.append('<h2>All languages</h2>')
-    body.append(field('Privacy statement', privacy))
-    body.append(field('Review notes', notes))
-    body.append('<section><header><h3>Calling permissions</h3></header><pre>%s</pre></section>'
-                % html.escape('\n'.join(app['permissions'])))
+    body += [field(label, text(name + '.txt')) for name, label in COMMON.items()]
+    shots = sorted(os.listdir(os.path.join(folder, 'screenshots')), key=lambda n: int(n.split('-')[0]))
     body.append('<h2>Pictures</h2><p>The same screenshots for each language, in this order.</p><div class="shots">')
-    body.append(picture('icon-240.png', 'icon-240.png'))
-    body += [picture('screenshots/%d-%s.png' % (i, n), '%d-%s.png' % (i, n)) for i, n in enumerate(SHOTS, 1)]
+    body += [picture('icon-240.png')] + [picture('screenshots/' + n) for n in shots]
     body.append('</div>')
+    return '\n'.join(body)
+
+
+def form_page(app_id, kits):
+    """The forms of the releases, [(version, folder, prefix)], newest first, with a tab for each one."""
+    tabs, panels = [], []
+    for i, (version, folder, prefix) in enumerate(kits):
+        key = 'v' + version.replace('.', '-')
+        tabs.append('<button type="button" role="tab" id="tab-%s" aria-controls="%s" aria-selected="%s">%s</button>'
+                    % (key, key, 'false' if i else 'true', version))
+        panels.append('<div role="tabpanel" id="%s" aria-labelledby="tab-%s"%s>\n%s\n</div>'
+                      % (key, key, ' hidden' if i else '', form_panel(folder, prefix, version)))
     page = read('watch-app', 'store', 'form.html')
-    for key, value in (('VERSION', app['app']['version']['name']), ('APPID', str(app['app']['appId'])), ('BODY', '\n'.join(body))):
+    for key, value in (('APPID', str(app_id)), ('TABS', '\n'.join(tabs)), ('PANELS', '\n'.join(panels))):
         page = page.replace('@%s@' % key, value)
     return page
+
+
+def release_folders(folder):
+    """The folders X.Y.Z in folder, newest first."""
+    names = [n for n in os.listdir(folder) if re.fullmatch(r'\d+\.\d+\.\d+', n)]
+    return sorted(names, key=lambda n: [int(x) for x in n.split('.')], reverse=True)
 
 
 def check_package(path):
@@ -153,6 +185,7 @@ def main():
     dev = os.environ.get('HA_MENU_DEV') or os.path.expanduser('~/.cache/zepp-ha-menu')
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', default=os.path.join(dev, 'store'), help='the folder of the files (default: %(default)s)')
+    ap.add_argument('--page', help='the folder of the page with a tab for each release')
     ap.add_argument('--package', help='the .zab of `zeus build` to check')
     args = ap.parse_args()
 
@@ -174,6 +207,8 @@ def main():
                  % (lang, version, want, want))
     privacy = plain(read('docs', 'privacy.md')).strip()
     notes = sections('review-notes')['Text'].strip()
+    if args.page:
+        args.out = os.path.join(args.page, want)
 
     for lang, files in texts.items():
         for name, text in files.items():
@@ -181,7 +216,7 @@ def main():
             print('%s %s: %d characters' % (lang, name, len(text)))
     write(os.path.join(args.out, 'privacy.txt'), privacy)
     write(os.path.join(args.out, 'review-notes.txt'), notes)
-    write(os.path.join(args.out, 'index.html'), form_page(app, texts, privacy, notes))
+    write(os.path.join(args.out, 'permissions.txt'), '\n'.join(app['permissions']))
     shots = os.path.join(args.out, 'screenshots')
     os.makedirs(shots, exist_ok=True)
     for name in os.listdir(shots):
@@ -192,7 +227,12 @@ def main():
             os.path.join(shots, '%d-%s.png' % (i, name)), optimize=True)
     subprocess.run([sys.executable, '-I', os.path.join(HERE, 'make_app_icon.py'), '--store',
                     os.path.join(args.out, 'icon-240.png')], check=True)
-    print('wrote %s' % args.out)
+    app_id = app['app']['appId']
+    write(os.path.join(args.out, 'index.html'), form_page(app_id, [(want, args.out, '')]))
+    if args.page:
+        kits = [(v, os.path.join(args.page, v), v + '/') for v in release_folders(args.page)]
+        write(os.path.join(args.page, 'index.html'), form_page(app_id, kits))
+    print('wrote %s' % (args.page or args.out))
 
 
 if __name__ == '__main__':

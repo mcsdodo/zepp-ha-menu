@@ -56,6 +56,14 @@ To make the files on your own machine:
 
 3. Look at each image.
 
+For one page with a tab for each release, use `--page`. It adds the release of [../app/app.json](../app/app.json) and keeps the older ones:
+
+```sh
+"$HA_MENU_DEV/venv/bin/python" -I watch-app/tools/store_kit.py --page "$HA_MENU_DEV/store-page"
+```
+
+Each folder `X.Y.Z` there is the unpacked store zip of a release. If an older folder is missing, unpack the zip of that release into it, then run the command again. The Download buttons of the images work only when the page is a claude.ai artefact.
+
 ## Submit (only the maintainer)
 
 1. Log in to the Console. Check that your nickname has no private data: the store shows it.

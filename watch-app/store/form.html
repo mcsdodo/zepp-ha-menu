@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>HA Menu store form</title>
-<meta name="claude:search" content="The texts, the icon and the screenshots of the HA Menu release form in the Zepp Console, in the order of the form. Each text has a Copy button. A copy sheet for an app store submission.">
+<meta name="claude:search" content="The texts, the icon and the screenshots of the HA Menu release form in the Zepp Console, in the order of the form, with a tab for each release. Each text has a Copy button and each picture has a Download button. A copy sheet for an app store submission.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f1114);--ink:light-dark(#14171a,#eceef0);--dim:light-dark(#59616a,#a0a8b0);--line:light-dark(#d5d9dd,#30363c);--box:light-dark(#f3f5f6,#191d21);--go:light-dark(#b34700,#ff9b33);--on:light-dark(#fff,#1a0f00)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -17,12 +17,18 @@ h3{font-size:16px;margin:0}small{font-size:13px;color:var(--dim);font-weight:400
 pre{margin:0;padding:12px;background:var(--box);border-radius:8px;font:14px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
 button{flex:none;min-width:96px;min-height:44px;border:0;border-radius:8px;background:var(--go);color:var(--on);font:600 16px system-ui,sans-serif;cursor:pointer}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 16px}
+nav button{background:var(--box);color:var(--ink)}nav [aria-selected=true]{background:var(--ink);color:var(--bg)}
+[hidden]{display:none!important}figure button{display:block;margin:8px auto 0}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 figure{margin:0;font-size:13px;color:var(--dim);text-align:center}img{width:100%;max-width:180px;height:auto}
 </style></head><body><main>
-<h1>HA Menu @VERSION@, Zepp store form</h1>
-<p>Open the app with the appId @APPID@ in the <a href="https://console.zepp.com">Zepp Console</a>. Upload the package HA_Menu-@VERSION@.zab. Then copy each text into its field.</p>
-@BODY@
+<h1>HA Menu, Zepp store form</h1>
+<p>Open the app with the appId @APPID@ in the <a href="https://console.zepp.com">Zepp Console</a>.</p>
+<nav role="tablist" aria-label="Release">
+@TABS@
+</nav>
+@PANELS@
 </main><script>{
 async function copy(text){
   try{await navigator.clipboard.writeText(text);return true}catch(e){}
@@ -30,8 +36,41 @@ async function copy(text){
   let ok=false;try{ok=document.execCommand('copy')}catch(e){}
   a.remove();return ok
 }
-for(const b of document.querySelectorAll('button'))b.addEventListener('click',async()=>{
-  const ok=await copy(b.closest('section').querySelector('pre').textContent)
-  b.textContent=ok?'Copied':'Select it';setTimeout(()=>{b.textContent='Copy'},1600)
+function say(b,text,label){b.textContent=text;setTimeout(()=>{b.textContent=label},1800)}
+for(const b of document.querySelectorAll('.copy'))b.addEventListener('click',async()=>{
+  say(b,await copy(b.closest('section').querySelector('pre').textContent)?'Copied':'Select it','Copy')
 })
+// The tabs: the hash of the address names the release, for example #v1-1-0.
+const tabs=[...document.querySelectorAll('[role=tab]')]
+function show(id){
+  const on=tabs.find(t=>t.getAttribute('aria-controls')===id)||tabs[0]
+  for(const t of tabs){
+    const sel=t===on
+    t.setAttribute('aria-selected',sel);t.tabIndex=sel?0:-1
+    document.getElementById(t.getAttribute('aria-controls')).hidden=!sel
+  }
+}
+tabs.forEach((t,i)=>{
+  t.addEventListener('click',()=>{const id=t.getAttribute('aria-controls');show(id);history.replaceState(null,'','#'+id)})
+  t.addEventListener('keydown',e=>{
+    const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return
+    const n=tabs[(i+d+tabs.length)%tabs.length];n.focus();n.click()
+  })
+})
+addEventListener('hashchange',()=>show(location.hash.slice(1)))
+show(location.hash.slice(1))
+// Download works only on the claude.ai page. In the unpacked zip, the pictures are files next to this page.
+window.claude?.use?.('downloads').then(downloads=>{
+  if(!downloads)return
+  for(const b of document.querySelectorAll('.save')){
+    b.hidden=false
+    b.addEventListener('click',async()=>{
+      const img=b.closest('figure').querySelector('img')
+      try{
+        const r=await fetch(img.src);if(!r.ok)throw new Error(r.status)
+        await downloads.save({filename:img.alt,data:await r.blob()});say(b,'Saved','Download')
+      }catch(e){say(b,e.code==='declined'?'Not saved':'Try again','Download')}
+    })
+  }
+}).catch(()=>{})
 }</script></body></html>

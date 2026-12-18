@@ -71,13 +71,32 @@ def test_the_page_has_each_text_and_each_picture_of_the_kit(tmp_path: Path) -> N
     assert _kit("--out", str(tmp_path)).returncode == 0
     page = (tmp_path / "index.html").read_text(encoding="utf-8")
     texts = sorted(tmp_path.rglob("*.txt"))
-    assert len(texts) == 2 * 4 + 2
+    assert len(texts) == 2 * 4 + 3
     for path in texts:
         assert f"<pre>{html.escape(path.read_text(encoding='utf-8').strip())}</pre>" in page, path.name
-    assert page.count('<button type="button">Copy</button>') == len(texts)
+    assert page.count('class="copy"') == len(texts)
     for path in tmp_path.rglob("*.png"):
         assert f'src="{path.relative_to(tmp_path).as_posix()}"' in page
     assert APP["app"]["version"]["name"] in page and not re.search(r"@[A-Z]+@", page)
+
+
+def test_the_page_of_all_releases_keeps_the_older_ones(tmp_path: Path) -> None:
+    """--page adds the release of app.json. Each folder X.Y.Z is a tab, the newest first."""
+    version = APP["app"]["version"]["name"]
+    assert _kit("--out", str(tmp_path / "0.9.0")).returncode == 0
+    (tmp_path / "0.9.0" / "en-US" / "whats-new.txt").write_text("The text of 0.9.0.\n", encoding="utf-8")
+    (tmp_path / "0.9.0" / "review-notes.txt").unlink()
+    shutil.copytree(tmp_path / "0.9.0", tmp_path / "0.10.0")
+    r = _kit("--page", str(tmp_path))
+    assert r.returncode == 0, r.stderr
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert re.findall(r'role="tab" [^>]*>([^<]+)<', page) == [version, "0.10.0", "0.9.0"]
+    assert re.findall(r'role="tabpanel" id="([^"]+)"[^>]*?( hidden)?>', page) == [
+        (f"v{version.replace('.', '-')}", ""), ("v0-10-0", " hidden"), ("v0-9-0", " hidden")]
+    assert page.count("The text of 0.9.0.") == 2
+    for src in re.findall(r'<img src="([^"]+)"', page):
+        assert (tmp_path / src).is_file(), src
+    assert page.count('class="save"') == page.count("<img ")
 
 
 def test_the_text_of_an_older_version_is_refused(tmp_path: Path) -> None:
