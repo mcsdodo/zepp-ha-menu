@@ -32,8 +32,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
 ROOT = os.path.dirname(APP)
 
-# The order of the form. watch-card-demo.png is not here: take it again with the present card first.
-SHOTS = ('demo', 'group', 'cover', 'level', 'history', 'select', 'card-confirm')
+# The order of the form.
+SHOTS = ('demo', 'group', 'cover', 'level', 'history', 'select', 'card-demo', 'card-confirm')
 SHOT_SIZE = 360    # "The output size" of the store
 SS = 4             # supersampling of the circle
 LANGUAGES = ('en-US', 'sk-SK')
