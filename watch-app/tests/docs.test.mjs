@@ -38,6 +38,7 @@ const DOCS = [
   'watch-app/store/README.md',
   'watch-app/store/en-US.md',
   'watch-app/store/sk-SK.md',
+  'watch-app/store/review-notes.md',
   'watch-app/spec/SPEC.md',
   'watch-app/spec/screens.json',
   'watch-app/app/README.md',

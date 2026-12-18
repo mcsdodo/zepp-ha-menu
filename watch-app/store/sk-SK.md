@@ -41,3 +41,11 @@ Otestované na T-Rex 3 Pro (48 mm). Aplikácia sa nainštaluje aj na ďalšie ho
 Návod a podpora: https://github.com/mcsdodo/zepp-ha-menu
 
 HA Menu je nezávislý projekt. Nevytvoril ho ani neschválil Home Assistant, Open Home Foundation ani Nabu Casa a nie je s nimi nijako prepojený.
+
+## New in 1.1.0
+
+Prvá verzia v obchode Zepp.
+- Vaše menu z Home Assistant na hodinkách: akcie, prepínače, brány a žalúzie, úrovne, výbery, informácie a skupiny.
+- Karta skratiek s 3 dlaždicami.
+- Potvrdenia a PIN pre dvere, zámky a alarmy.
+- Ukážka, ktorá nepotrebuje žiadne nastavenie.

@@ -41,3 +41,11 @@ Tested on the T-Rex 3 Pro (48mm). It also installs on other Amazfit watches with
 User manual and support: https://github.com/mcsdodo/zepp-ha-menu
 
 HA Menu is an independent project. It is not made by, approved by or affiliated with Home Assistant, the Open Home Foundation or Nabu Casa.
+
+## New in 1.1.0
+
+First version in the Zepp store.
+- Your Home Assistant menu on the watch: actions, toggles, covers, levels, selects, info and groups.
+- A shortcut card with 3 tiles.
+- Confirms and PINs for doors, locks and alarms.
+- A demo that needs no setup.

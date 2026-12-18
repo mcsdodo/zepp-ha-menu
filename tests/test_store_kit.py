@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import html
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -58,10 +60,45 @@ def test_the_kit_has_each_file_of_the_form_in_its_format(tmp_path: Path) -> None
         assert im.getchannel("A").getbbox() == (0, 0, w, h), "no margin around the circle"
     assert {Image.open(p).size for p in shots} == {(360, 360)}
     for lang in LANGUAGES:
-        for part in ("name", "profile", "details"):
+        for part in ("name", "profile", "details", "whats-new"):
             assert (tmp_path / lang / f"{part}.txt").read_text(encoding="utf-8").strip()
     privacy = (tmp_path / "privacy.txt").read_text(encoding="utf-8")
     assert "#" not in privacy and "90 days" in privacy
+
+
+def test_the_page_has_each_text_and_each_picture_of_the_kit(tmp_path: Path) -> None:
+    """index.html has a Copy button for each text, so the maintainer opens no other file."""
+    assert _kit("--out", str(tmp_path)).returncode == 0
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    texts = sorted(tmp_path.rglob("*.txt"))
+    assert len(texts) == 2 * 4 + 2
+    for path in texts:
+        assert f"<pre>{html.escape(path.read_text(encoding='utf-8').strip())}</pre>" in page, path.name
+    assert page.count('<button type="button">Copy</button>') == len(texts)
+    for path in tmp_path.rglob("*.png"):
+        assert f'src="{path.relative_to(tmp_path).as_posix()}"' in page
+    assert APP["app"]["version"]["name"] in page and not re.search(r"@[A-Z]+@", page)
+
+
+def test_the_text_of_an_older_version_is_refused(tmp_path: Path) -> None:
+    """Each store version needs its own "New in X.Y.Z"."""
+    app = tmp_path / "watch-app"
+    shutil.copytree(STORE, app / "store")
+    (app / "tools").mkdir()
+    (app / "app").mkdir()
+    tool = shutil.copy(REPO / "watch-app" / "tools" / "store_kit.py", app / "tools")
+    newer = json.loads(json.dumps(APP))
+    newer["app"]["version"]["name"] = "99.0.0"
+    (app / "app" / "app.json").write_text(json.dumps(newer), encoding="utf-8")
+    r = subprocess.run([sys.executable, "-I", tool, "--out", str(tmp_path / "kit")], capture_output=True, text=True, check=False)
+    assert r.returncode == 1 and "Write what is new in 99.0.0" in r.stderr
+    assert not (tmp_path / "kit").exists()
+
+
+def test_the_review_notes_name_each_permission_and_the_demo() -> None:
+    text = (STORE / "review-notes.md").read_text(encoding="utf-8")
+    assert all(f"- {p}: " in text for p in APP["permissions"])
+    assert "Try the demo" in text
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
@@ -80,7 +117,7 @@ def test_a_change_in_one_language_only_is_refused(tmp_path: Path) -> None:
     text = app / "store" / "sk-SK.md"
     text.write_text(text.read_text(encoding="utf-8") + "\nEšte jeden riadok.\n", encoding="utf-8")
     r = subprocess.run([sys.executable, "-I", tool, "--out", str(tmp_path / "kit")], capture_output=True, text=True, check=False)
-    assert r.returncode == 1 and 'do not have the same lines in "details"' in r.stderr
+    assert r.returncode == 1 and 'do not have the same lines in "whats-new"' in r.stderr
     assert not (tmp_path / "kit").exists()
 
 

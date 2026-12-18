@@ -8,8 +8,13 @@ repository. The form and the steps: watch-app/store/README.md.
 The script writes to DIR:
   - icon-240.png            the store icon, from make_app_icon.py
   - screenshots/N-NAME.png  360 x 360, round, transparent outside the circle, from docs/images/
-  - LANG/name.txt, profile.txt, details.txt   from watch-app/store/LANG.md
+  - LANG/name.txt, profile.txt, details.txt, whats-new.txt   from watch-app/store/LANG.md
   - privacy.txt             docs/privacy.md as plain text
+  - review-notes.txt        from watch-app/store/review-notes.md
+  - index.html              all of this on one page, with a Copy button for each text
+
+The script stops (exit 1) if the part "New in X.Y.Z" of LANG.md is not for the version of
+watch-app/app/app.json: each store version needs its own text.
 
 --package reads the manifest.json of a `zeus build` package. The script stops (exit 1) if its
 version or its watches are not those of watch-app/app/app.json.
@@ -19,6 +24,7 @@ Other PNG files in DIR/screenshots are removed: a picture of an older run must n
 Only Pillow is needed (the venv of dev/setup.sh has it).
 """
 import argparse
+import html
 import json
 import os
 import re
@@ -37,7 +43,8 @@ SHOTS = ('demo', 'group', 'cover', 'level', 'history', 'select', 'card-demo', 'c
 SHOT_SIZE = 360    # "The output size" of the store
 SS = 4             # supersampling of the circle
 LANGUAGES = ('en-US', 'sk-SK')
-PARTS = {'App name': 'name', 'Profile': 'profile', 'Details': 'details'}
+PARTS = {'App name': 'name', 'Profile': 'profile', 'Details': 'details', 'New in': 'whats-new'}
+LABELS = {'name': 'App name', 'profile': 'App profile', 'details': 'App details', 'whats-new': 'New Version Introduction'}
 
 
 def read(*path):
@@ -66,12 +73,22 @@ def round_shot(src):
     return out
 
 
+def sections(name):
+    """The parts of watch-app/store/NAME.md: {heading: text}."""
+    return dict(re.findall(r'^## (.+)\n+((?:(?!## ).*\n?)*)', read('watch-app', 'store', name + '.md'), re.M))
+
+
 def parts(lang):
-    """The parts of watch-app/store/LANG.md: {file name: text}."""
-    found = dict(re.findall(r'^## (.+)\n+((?:(?!## ).*\n?)*)', read('watch-app', 'store', lang + '.md'), re.M))
+    """The parts of watch-app/store/LANG.md, {file name: text}, and the version of its part "New in X.Y.Z"."""
+    found, version = {}, None
+    for heading, text in sections(lang).items():
+        new = re.fullmatch(r'New in (\d+\.\d+\.\d+)', heading)
+        if new:
+            heading, version = 'New in', new[1]
+        found[heading] = text
     if sorted(found) != sorted(PARTS):
         fail('%s.md must have the parts %s, it has %s' % (lang, ', '.join(PARTS), ', '.join(found)))
-    return {PARTS[k]: v.strip() for k, v in found.items()}
+    return {PARTS[k]: v.strip() for k, v in found.items()}, version
 
 
 def shape(text):
@@ -84,6 +101,34 @@ def plain(md):
     md = re.sub(r'^#+ ', '', md, flags=re.M)
     md = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', r'\1 (\2)', md)
     return md.replace('`', '').replace('**', '')
+
+
+def form_page(app, texts, privacy, notes):
+    """One page in the order of the form, with a Copy button for each text (watch-app/store/form.html)."""
+    def field(label, text):
+        return ('<section><header><h3>%s <small>%d characters</small></h3><button type="button">Copy</button></header>'
+                '<pre>%s</pre></section>' % (html.escape(label), len(text), html.escape(text)))
+
+    def picture(path, label):
+        return '<figure><img src="%s" alt="%s"><figcaption>%s</figcaption></figure>' % (path, label, label)
+
+    body = []
+    for lang, files in texts.items():
+        body.append('<h2>%s</h2>' % lang)
+        body += [field(LABELS[name], files[name]) for name in LABELS]
+    body.append('<h2>All languages</h2>')
+    body.append(field('Privacy statement', privacy))
+    body.append(field('Review notes', notes))
+    body.append('<section><header><h3>Calling permissions</h3></header><pre>%s</pre></section>'
+                % html.escape('\n'.join(app['permissions'])))
+    body.append('<h2>Pictures</h2><p>The same screenshots for each language, in this order.</p><div class="shots">')
+    body.append(picture('icon-240.png', 'icon-240.png'))
+    body += [picture('screenshots/%d-%s.png' % (i, n), '%d-%s.png' % (i, n)) for i, n in enumerate(SHOTS, 1)]
+    body.append('</div>')
+    page = read('watch-app', 'store', 'form.html')
+    for key, value in (('VERSION', app['app']['version']['name']), ('APPID', str(app['app']['appId'])), ('BODY', '\n'.join(body))):
+        page = page.replace('@%s@' % key, value)
+    return page
 
 
 def check_package(path):
@@ -113,17 +158,30 @@ def main():
 
     if args.package:
         check_package(args.package)
-    texts = {lang: parts(lang) for lang in LANGUAGES}
+    texts, versions = {}, {}
+    for lang in LANGUAGES:
+        texts[lang], versions[lang] = parts(lang)
     for lang in LANGUAGES[1:]:
         for name, text in texts[lang].items():
             if shape(text) != shape(texts[LANGUAGES[0]][name]):
                 fail('%s.md and %s.md do not have the same lines in "%s"' % (LANGUAGES[0], lang, name))
 
+    app = json.loads(read('watch-app', 'app', 'app.json'))
+    want = app['app']['version']['name']
+    for lang, version in versions.items():
+        if version != want:
+            fail('%s.md has the part "New in %s", app.json has the version %s. Write what is new in %s.'
+                 % (lang, version, want, want))
+    privacy = plain(read('docs', 'privacy.md')).strip()
+    notes = sections('review-notes')['Text'].strip()
+
     for lang, files in texts.items():
         for name, text in files.items():
             write(os.path.join(args.out, lang, name + '.txt'), text)
             print('%s %s: %d characters' % (lang, name, len(text)))
-    write(os.path.join(args.out, 'privacy.txt'), plain(read('docs', 'privacy.md')))
+    write(os.path.join(args.out, 'privacy.txt'), privacy)
+    write(os.path.join(args.out, 'review-notes.txt'), notes)
+    write(os.path.join(args.out, 'index.html'), form_page(app, texts, privacy, notes))
     shots = os.path.join(args.out, 'screenshots')
     os.makedirs(shots, exist_ok=True)
     for name in os.listdir(shots):

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>HA Menu store form</title>
+<meta name="claude:search" content="The texts, the icon and the screenshots of the HA Menu release form in the Zepp Console, in the order of the form. Each text has a Copy button. A copy sheet for an app store submission.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1114);--ink:light-dark(#14171a,#eceef0);--dim:light-dark(#59616a,#a0a8b0);--line:light-dark(#d5d9dd,#30363c);--box:light-dark(#f3f5f6,#191d21);--go:light-dark(#b34700,#ff9b33);--on:light-dark(#fff,#1a0f00)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:28px 16px 60px}
+h1{font-size:32px;line-height:1.1;margin:0 0 8px}h2{font-size:22px;margin:40px 0 4px}
+p{margin:0 0 8px;color:var(--dim)}a{color:var(--go)}
+section{border-top:1px solid var(--line);padding:14px 0}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px}
+h3{font-size:16px;margin:0}small{font-size:13px;color:var(--dim);font-weight:400}
+pre{margin:0;padding:12px;background:var(--box);border-radius:8px;font:14px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+button{flex:none;min-width:96px;min-height:44px;border:0;border-radius:8px;background:var(--go);color:var(--on);font:600 16px system-ui,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+figure{margin:0;font-size:13px;color:var(--dim);text-align:center}img{width:100%;max-width:180px;height:auto}
+</style></head><body><main>
+<h1>HA Menu @VERSION@, Zepp store form</h1>
+<p>Open the app with the appId @APPID@ in the <a href="https://console.zepp.com">Zepp Console</a>. Upload the package HA_Menu-@VERSION@.zab. Then copy each text into its field.</p>
+@BODY@
+</main><script>{
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);return true}catch(e){}
+  const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select()
+  let ok=false;try{ok=document.execCommand('copy')}catch(e){}
+  a.remove();return ok
+}
+for(const b of document.querySelectorAll('button'))b.addEventListener('click',async()=>{
+  const ok=await copy(b.closest('section').querySelector('pre').textContent)
+  b.textContent=ok?'Copied':'Select it';setTimeout(()=>{b.textContent='Copy'},1600)
+})
+}</script></body></html>

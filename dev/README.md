@@ -141,7 +141,7 @@ A release is a GitHub release of an annotated tag `vX.Y.Z`. The Marketplace (HAC
 
 1. Set the versions, and commit them as `chore: release X.Y.Z`:
    - The integration, each time: `version` in [../custom_components/ha_menu/manifest.json](../custom_components/ha_menu/manifest.json) and `INTEGRATION_VERSION` in [../custom_components/ha_menu/const.py](../custom_components/ha_menu/const.py), both `X.Y.Z`.
-   - The watch app, when `git diff --stat <last release tag> -- watch-app/app` shows a change: in [../watch-app/app/app.json](../watch-app/app/app.json) `version.name` is `X.Y.Z` and `version.code` is the old code plus 1. `APP_VERSION` and `APP_BUILD` in [../watch-app/app/shared/ctx.js](../watch-app/app/shared/ctx.js) have the same 2 values. With no change, leave all 4 as they are.
+   - The watch app, when `git diff --stat <last release tag> -- watch-app/app` shows a change: in [../watch-app/app/app.json](../watch-app/app/app.json) `version.name` is `X.Y.Z` and `version.code` is the old code plus 1. `APP_VERSION` and `APP_BUILD` in [../watch-app/app/shared/ctx.js](../watch-app/app/shared/ctx.js) have the same 2 values. Also write what is new in the part "New in X.Y.Z" of [../watch-app/store/en-US.md](../watch-app/store/en-US.md) and [../watch-app/store/sk-SK.md](../watch-app/store/sk-SK.md): a test fails with the text of another version. With no change, leave all of these as they are.
 2. Run all the tests ("Test commands" above).
 3. Push `main`, then wait until the workflows Tests and Validate are green for this commit:
    ```sh
