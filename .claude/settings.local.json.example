@@ -2,6 +2,7 @@
   "env": {
     "HA_MENU_DEV": "/absolute/path/to/your/state/folder",
     "HA_MENU_SPEC_ARTIFACT": "",
-    "HA_MENU_DESIGN_ARTIFACT": ""
+    "HA_MENU_DESIGN_ARTIFACT": "",
+    "HA_MENU_STORE_ARTIFACT": ""
   }
 }

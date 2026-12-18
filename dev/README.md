@@ -51,7 +51,7 @@ The install steps are in the skill [deploying-ha-app](../.claude/skills/deployin
 | Pictures of the manual | `"$HA_MENU_DEV/venv/bin/python" dev/docs/panel_shots.py` | The test HA, Chrome | `--task test-ha` |
 | Spec page | `python3 -I watch-app/tools/spec_page.py` | The Python modules `markdown` and `fontTools` | `--task spec` |
 | Install on a watch | `python3 -I watch-app/tools/deploy.py` | `npm ci` in `watch-app/app`, `zeus login`, Bridge on in the Zepp App | `--task watch --bridge` |
-| Publish the review pages | The skill [reviewing-ha-app-changes](../.claude/skills/reviewing-ha-app-changes/SKILL.md), [CLAUDE.md](../CLAUDE.md), "Design artefact" | Optional: `HA_MENU_SPEC_ARTIFACT`, `HA_MENU_DESIGN_ARTIFACT`. Without them the pages stay local | all tasks |
+| Publish the review pages | The skill [reviewing-ha-app-changes](../.claude/skills/reviewing-ha-app-changes/SKILL.md), [CLAUDE.md](../CLAUDE.md), "Design artefact" | Optional: `HA_MENU_SPEC_ARTIFACT`, `HA_MENU_DESIGN_ARTIFACT`, `HA_MENU_STORE_ARTIFACT`. Without them the pages stay local | all tasks |
 
 Only the install on a watch needs a `zeus login`. The tests, the build, the test HA and the spec page work without it. `npx zeus build` prints a long license notice first.
 
@@ -71,6 +71,7 @@ Run times on a fresh machine (an empty uv cache): `dev/setup.sh` about 1.5 min, 
 | `HA_MENU_MIN_FREE_GB` | `3` | The free disk (GB) that a first `dev/setup.sh` needs in `$HA_MENU_DEV`. `0`: no check, for example when the uv cache on the same disk already has the packages (uv then links them). |
 | `HA_MENU_SPEC_ARTIFACT` | not set | The slug of the artefact of the spec page. Not set or empty: the page stays local. |
 | `HA_MENU_DESIGN_ARTIFACT` | not set | The slug of the artefact of the design boards. Not set or empty: the boards stay in the repository. |
+| `HA_MENU_STORE_ARTIFACT` | not set | The slug of the artefact of the store page, with a tab for each release. Not set or empty: the page stays local. |
 
 For Claude Code, put them in `.claude/settings.local.json` (gitignored), key `env`. To start, copy [../.claude/settings.local.json.example](../.claude/settings.local.json.example) to that name. Then put your own absolute path into `HA_MENU_DEV`, or remove that line to use the default. Leave a slug empty if you have no artefact. A value there goes to the Claude Code sessions, not to your shell: export the same values in the shell, or run the scripts from a session.
 
@@ -159,7 +160,8 @@ A release is a GitHub release of an annotated tag `vX.Y.Z`. The Marketplace (HAC
    gh release create vX.Y.Z --verify-tag --title "HA Menu X.Y.Z" --notes-file <notes file>
    ```
    If the watch app changed, the workflow "Store package" ([../.github/workflows/store.yaml](../.github/workflows/store.yaml)) then attaches 2 files to the release: `HA_Menu-X.Y.Z.zab`, and `HA_Menu-store-X.Y.Z.zip` with the files of the store form. It stops when `app.json` does not have the version of the tag. Upload them in the Zepp Console ([../watch-app/store/README.md](../watch-app/store/README.md)). A release of the integration only needs no store upload. To make the files again: `gh workflow run store.yaml -f tag=vX.Y.Z`.
-5. If the spec of the release is the approved spec, move the local tag `ha-app-approved` to the release:
+5. If the watch app changed, add the tab of the release to the store page: [../watch-app/store/README.md](../watch-app/store/README.md), "The page of all releases".
+6. If the spec of the release is the approved spec, move the local tag `ha-app-approved` to the release:
    ```sh
    git tag -f -a ha-app-approved -m "approved: the spec of release vX.Y.Z" "vX.Y.Z^{commit}"
    ```

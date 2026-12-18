@@ -56,13 +56,21 @@ To make the files on your own machine:
 
 3. Look at each image.
 
-For one page with a tab for each release, use `--page`. It adds the release of [../app/app.json](../app/app.json) and keeps the older ones:
+## The page of all releases
+
+This page has a tab for each release, with a Copy button for each text. Update it with each release of the watch app. `--page` adds the release of [../app/app.json](../app/app.json) and keeps the older ones:
 
 ```sh
 "$HA_MENU_DEV/venv/bin/python" -I watch-app/tools/store_kit.py --page "$HA_MENU_DEV/store-page"
 ```
 
 Each folder `X.Y.Z` there is the unpacked store zip of a release. If an older folder is missing, unpack the zip of that release into it, then run the command again. The Download buttons of the images work only when the page is a claude.ai artefact.
+
+To publish, when `HA_MENU_STORE_ARTIFACT` is set (not set or empty: the page stays local):
+
+1. Call `get_artifact` with the slug in `$HA_MENU_STORE_ARTIFACT`. It gives `base_version`.
+2. If `publish_files` refuses the files of `$HA_MENU_DEV`, copy the folder `store-page` to a folder that the session can read.
+3. Call `publish_files` with the slug, `base_version`, `mode: "patch"`, and one entry for `index.html` and for each PNG file of the new `X.Y.Z/`. `as` is the path in `store-page`. The files of the older releases stay.
 
 ## Submit (only the maintainer)
 

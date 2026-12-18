@@ -345,7 +345,8 @@ def check_spec():
 
 def check_artefacts():
     for key, what in (('HA_MENU_SPEC_ARTIFACT', 'the spec page (skill reviewing-ha-app-changes)'),
-                      ('HA_MENU_DESIGN_ARTIFACT', 'the design boards (CLAUDE.md, "Design artefact")')):
+                      ('HA_MENU_DESIGN_ARTIFACT', 'the design boards (CLAUDE.md, "Design artefact")'),
+                      ('HA_MENU_STORE_ARTIFACT', 'the store page (watch-app/store/README.md)')):
         if os.environ.get(key):
             say('ok', '%s is set: the skills publish %s to that artefact' % (key, what))
         else:
