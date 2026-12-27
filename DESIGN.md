@@ -1135,6 +1135,8 @@ The key `menuPath` goes away. The Side Service ignores it.
 
 **Order.** A status line, then 3 sections: "Home Assistant" (HA address, token, second address, demo, Test), "Watch options" (haptics, screen on), "Troubleshooting" (Reset cache, support text, Remove token).
 
+**Look.** The dark page of the spec picture. A box shows the value of its field, the hidden token, or "(empty)". The on/off rows are `View`s with a tap, because `Toggle` has no style prop.
+
 **Status line.** The first rule that is true gives the text: the demo is on; a settings error of 8.2; the Test runs; no Test; the last line of the Test result ("Test OK, 9 items" or the error).
 
 **Edit.** A changed address, a new or removed token and a changed demo option write `testRequest` = `""` before the new value, so an old result never shows for new values. The `DEMO` request of the watch does the same.

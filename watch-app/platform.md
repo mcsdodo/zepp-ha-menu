@@ -67,6 +67,7 @@ The watch and the Side Service talk through `@zeppos/zml`. I read the git source
 - The Settings App cannot talk to the Device App: "Direct communication between "Device App" and "Settings App" is not possible and requires a "Side Service"." (read, [architecture page](https://docs.zepp.com/docs/guides/architecture/arc/)).
 - "Both the "Side Service" and the "Settings App" can access the data stored via `settingsStorage`." The values are strings (read, [settingsStorage](https://docs.zepp.com/docs/reference/side-service-api/settings-storage/)).
 - The Settings App runs its `build` again at each change of `settingsStorage` (read, docs). zml gives the Side Service the hook `onSettingsChange`. zml also calls it when a settings change starts the Side Service, with no check, so a Side Service must always define it (read, zml source).
+- The components of the Settings App have a light look: a light page and black texts. A TextInput with no input focus shows its `label` and its `value` as 2 lines of text, with no box. It does not show its `placeholder`, and it joins the lines of a `value` (seen on an Android phone). Its `labelStyle` and `subStyle` style the 2 texts. `Toggle` has no style prop (read, docs).
 - So a Test button goes through `settingsStorage`: the Settings App writes a request key, the Side Service sees the change, runs the test and writes a result key, and the Settings App shows it. The Zepp sample `post-health-data` uses this pattern (read).
 
 ## Zepp OS problems that AmazHA fixed

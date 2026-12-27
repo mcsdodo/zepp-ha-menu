@@ -194,3 +194,6 @@ msgstr "Yes, remove"
 
 msgid "cancel"
 msgstr "Cancel"
+
+msgid "fieldEmpty"
+msgstr "(empty)"

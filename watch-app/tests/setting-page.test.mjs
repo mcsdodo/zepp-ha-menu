@@ -36,6 +36,8 @@ function nodesOf(settings) {
   const buttons = {}
   const walk = (n) => {
     if (n.name === 'Button') buttons[n.props.label] = n.props.onClick
+    // an on/off row: a View with a tap, its label is the first text
+    if (n.name === 'View' && n.props.onClick) buttons[n.children[0].children[0]] = n.props.onClick
     if (typeof n === 'string') out.push(n)
     else {
       if (n.props && n.props.label) out.push('[' + n.props.label + ']')
@@ -52,19 +54,22 @@ test('an address that is not valid gets a red line under its field; an empty or 
   assert.equal(linesOf(good).includes(NOTE), false)
   assert.equal(linesOf({}).includes(NOTE), false)
   const second = linesOf({ ...good, haUrl2: 'https://second.example/lovelace/0' })
-  assert.equal(second[second.indexOf('[Second address]') + 1], NOTE)
+  assert.equal(second[second.indexOf('Second address') + 1], NOTE)
   assert.equal(second.filter((l) => l === NOTE).length, 1)
   const first = linesOf({ ...good, haUrl: 'first.example', haUrl2: 'https://second.example' })
-  assert.equal(first[first.indexOf('[HA address]') + 1], NOTE)
+  assert.equal(first[first.indexOf('HA address') + 1], NOTE)
 })
 
 test('the order of the page, with the status line first', () => {
   const lines = linesOf({ haUrl: 'https://first.example', token: TEST_TOKEN })
   assert.equal(lines[0], 'Not tested')
   assert.deepEqual(
-    lines.filter((l) => l.startsWith('[')),
-    ['[HA address]', '[Token]', '[Second address]', '[Demo mode]', '[Test]', '[Buzz on the result]', '[Screen stays on]',
-      '[Reset cache]', '[Support text]', '[Remove token]']
+    lines.slice(1),
+    ['Home Assistant', 'HA address', 'Token', '[' + TEST_TOKEN.slice(0, 10) + '... (hidden)]', globalThis.__texts.tokenHint,
+      'Second address', '[(empty)]', globalThis.__texts.secondAddressHint, 'Demo mode', '[Test]',
+      'Watch options', 'Buzz on the result', 'Screen stays on',
+      'Troubleshooting', '[Reset cache]', globalThis.__texts.resetCacheHint, 'Support text', '[(empty)]',
+      globalThis.__texts.supportTextHint, '[Remove token]']
   )
 })
 
@@ -90,4 +95,29 @@ test('Reset cache shows the time of the press; a running Test shows the hint', (
   assert.ok(linesOf(s).some((l) => /^Last requested: \d\d:\d\d\.$/.test(l)))
   nodesOf(s).buttons.Test()
   assert.ok(linesOf(s).includes(globalThis.__texts.testRunningHint))
+})
+
+test('an on/off row switches its option; the demo row removes the old Test result', () => {
+  const s = { haUrl: 'https://first.example', token: TEST_TOKEN, testRequest: 'x' }
+  nodesOf(s).buttons['Buzz on the result']()
+  assert.equal(s.haptics, '1')
+  assert.equal(s.testRequest, 'x')
+  nodesOf(s).buttons['Buzz on the result']()
+  assert.equal(s.haptics, '0')
+  nodesOf(s).buttons['Demo mode']()
+  assert.equal(s.demo, '1')
+  assert.equal(s.testRequest, '')
+  assert.equal(linesOf(s)[0], 'Demo: nothing is sent')
+})
+
+test('each text has a color, and the token is in no property of the page', () => {
+  const s = { haUrl: 'https://first.example', token: TEST_TOKEN, supportText: 'x' }
+  const walk = (n) => {
+    if (typeof n === 'string') return
+    if (n.name === 'Text') assert.ok(n.props.style.color, n.children[0])
+    if (n.name === 'TextInput') assert.ok((n.props.value ? n.props.subStyle : n.props.labelStyle).color)
+    assert.equal(JSON.stringify(n.props).includes(TEST_TOKEN), false)
+    n.children.forEach(walk)
+  }
+  walk(page.build({ settingsStorage: { getItem: (k) => s[k], setItem: () => {} } }))
 })
