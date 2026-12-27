@@ -27,13 +27,13 @@ In the Zepp App: your watch, HA Menu, Settings.
 | Field | What to put in |
 |---|---|
 | HA address | The address of HA, `http(s)://host[:port]`, for example `https://homeassistant.local:8123`. A new address turns the demo mode off. |
-| Second address | Optional. An address for use away from home. The phone tries it when the first address fails. The first tap after you leave home can show "No answer" or "HA unreachable": see [Troubleshooting](./08-troubleshooting.md#away-from-home). |
 | Token | Paste the token. The field never shows the token. If the token is not complete or has a wrong character, a red line says "The token is not complete or has a wrong character. Copy it again.". |
+| Second address | Optional. An address for use away from home. The phone tries it when the first address fails. The first tap after you leave home can show "No answer" or "HA unreachable": see [Troubleshooting](./08-troubleshooting.md#away-from-home). |
 | Demo mode | Off. See [Demo mode](./07-demo-mode.md). |
 | Buzz on the result | Optional. A short buzz for a good result, a longer buzz for an error. No buzz for a tap. |
 | Screen stays on | Optional. While the app is open, the screen stays on until 5 min after the last key or tap. |
 
-Then select **Test**. The result has one line for each address, and a last line:
+Then select **Test**. The line at the top of the page shows the result, for example "Test OK, 9 items". After you change an address, the token or the demo mode, it shows "Not tested": select **Test** again. Under the button, the result has one line for each address, and a last line:
 
 ```
 Address 1: OK, HA Menu 1.0.0, user Watch
@@ -43,11 +43,12 @@ OK, 9 items
 
 If a red line under an address says "This address is not used. Write it as http(s)://host[:port], with no path.", correct that address. Until then, the phone uses only the other address.
 
-If a line of the Test shows an error, see [Troubleshooting](./08-troubleshooting.md).
+If a line of the Test shows an error, the fix is under it. For more, see [Troubleshooting](./08-troubleshooting.md).
 
 Other parts of the Settings App:
 
-- **Reset cache**: the watch clears its cache at its next read, then reads the menu again.
+- **Reset cache**: the watch clears its cache at its next read, then reads the menu again. The page shows the time of your last press for 24 h.
+- **Remove token**: the phone forgets the token, after a second tap on **Yes, remove**. The token stays valid in HA. An empty token field does not remove the token.
 - **Support text**: the app and integration versions, the watch model, the last error and the last test. It has no address, no token and no names. Copy it by hand into a report.
 
 The texts of the Settings App follow the language of the phone.

@@ -4,10 +4,10 @@ msgid "sectionHa"
 msgstr "Home Assistant"
 
 msgid "sectionOptions"
-msgstr "Možnosti"
+msgstr "Možnosti hodiniek"
 
 msgid "sectionSupport"
-msgstr "Podpora"
+msgstr "Riešenie problémov"
 
 msgid "haAddress"
 msgstr "HA adresa"
@@ -16,7 +16,7 @@ msgid "secondAddress"
 msgstr "Druhá adresa"
 
 msgid "secondAddressHint"
-msgstr "nepovinné"
+msgstr "Nepovinné. Pre použitie mimo domu."
 
 msgid "addressNotUsed"
 msgstr "Táto adresa sa nepoužíva. Napíš ju ako http(s)://host[:port], bez cesty."
@@ -152,3 +152,45 @@ msgstr "Nastav PIN v HA"
 
 msgid "historyNone"
 msgstr "Bez histórie"
+
+msgid "tokenHint"
+msgstr "V HA: HA Menu, Nastavenia, Vytvoriť token pre hodinky."
+
+msgid "statusDemo"
+msgstr "Demo: nič sa neposiela"
+
+msgid "statusNotTested"
+msgstr "Neotestované"
+
+msgid "statusTestOk"
+msgstr "Test {text}"
+
+msgid "testRunningHint"
+msgstr "Ak to trvá viac ako 30 s, ťukni na Test znova."
+
+msgid "fixAddress"
+msgstr "Napíš ju ako http(s)://host[:port], bez cesty."
+
+msgid "fixToken"
+msgstr "Skopíruj token znova. Ak treba, vytvor v HA nový. Nový token zruší starý."
+
+msgid "fixNetwork"
+msgstr "Skontroluj, či sa telefón v tejto sieti dostane k HA."
+
+msgid "fixIntegration"
+msgstr "Nainštaluj integráciu HA Menu a pridaj ju v HA."
+
+msgid "fixNotAllowed"
+msgstr "V HA: HA Menu, Nastavenia. Pridaj ho medzi používateľov, ktorí môžu použiť HA Menu."
+
+msgid "resetCacheAt"
+msgstr "Naposledy vyžiadané: {time}."
+
+msgid "removeToken"
+msgstr "Odstrániť token"
+
+msgid "removeTokenYes"
+msgstr "Áno, odstrániť"
+
+msgid "cancel"
+msgstr "Zrušiť"

@@ -324,10 +324,11 @@ test('an unknown method: UNKNOWN_METHOD with demo', async () => {
 })
 
 test('DEMO writes the setting demo and answers { ok: true }', async () => {
-  const st = storage()
+  const st = storage({ testRequest: 'old' })
   const h = make(st, fakeFetch())
   assert.deepEqual(await h.handle({ method: 'DEMO', params: { on: true } }), { ok: true })
   assert.equal(st.data.demo, '1')
+  assert.equal(st.data.testRequest, '', 'the old Test result goes away')
   await h.handle({ method: 'DEMO', params: { on: false } })
   assert.equal(st.data.demo, '0')
 })

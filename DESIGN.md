@@ -1126,11 +1126,18 @@ Labels follow the phone language (critique N15; inferred: the Settings App reads
 | `demo` | Toggle "Demo mode" | `"0"` | 8.10 |
 | `haptics` | Toggle "Buzz on the result" | `"0"` | 8.8 |
 | `screenOn` | Toggle "Screen stays on" | `"0"` | 8.8 |
-| `resetCache` | Button "Reset cache" | | writes a new id (as `testRequest` does now). The Side Service clears its memory and sends the id in `phone.reset`. The watch clears its cache when the id is new, then reads `MENU`. |
+| `tokenRemove` | Button "Remove token", shows only when a token is set | | The first tap writes `"1"`: the page shows the buttons "Yes, remove" and "Cancel". "Yes, remove" writes `token` = `""`. Each of the two, and a new token, writes `tokenRemove` = `""`. The token stays valid in HA. |
+| `resetCache` | Button "Reset cache" | | writes a new id (as `testRequest` does now). The id starts with the time of the press in ms, `<ms>-<number>`: the page shows that time for 24 h. The Side Service clears its memory and sends the id in `phone.reset`. The watch clears its cache when the id is new, then reads `MENU`. |
 | `testRequest`, `testResult` | Button "Test" and its result | | below |
 | `supportText` | TextInput, multiline, "Support text" | | written by the Side Service; the user copies it by hand (critique N12: no clipboard API is documented) |
 
 The key `menuPath` goes away. The Side Service ignores it.
+
+**Order.** A status line, then 3 sections: "Home Assistant" (HA address, token, second address, demo, Test), "Watch options" (haptics, screen on), "Troubleshooting" (Reset cache, support text, Remove token).
+
+**Status line.** The first rule that is true gives the text: the demo is on; a settings error of 8.2; the Test runs; no Test; the last line of the Test result ("Test OK, 9 items" or the error).
+
+**Edit.** A changed address, a new or removed token and a changed demo option write `testRequest` = `""` before the new value, so an old result never shows for new values. The `DEMO` request of the watch does the same.
 
 **Test** (critique I11 #29). For each address that is set, in order: `GET /info`. Then, on the first address that answered with `allowed: true`: `GET /menu`. The result has one line for each address and a last line:
 
@@ -1140,7 +1147,9 @@ Address 2: HA unreachable
 OK, 9 items
 ```
 
-The text of a failed line comes from the error code (8.6). `allowed: false` gives "User Watch is not allowed in HA Menu". `api` below the app minimum gives "Update the HA Menu integration". `api_min` above the app API gives "Update the HA Menu app". In demo mode the Test sends nothing: it answers from the demo menu with no address line, only "OK, N items" (N: the items of the demo home screen), and the support text does not change.
+When no address is good, there is no last line: the status line has the error. A failed line has its fix under it for `BAD_ADDRESS`, `BAD_TOKEN`, `AUTH`, `NETWORK`, `TIMEOUT`, `NO_INTEGRATION` and `NOT_ALLOWED`. While the Test runs, a hint says to tap Test again after 30 s: a new id starts the Side Service again.
+
+The text of a failed line comes from the error code (8.6). `allowed: false` gives "User Watch is not allowed in HA Menu". `api` below the app minimum gives "Update the HA Menu integration". `api_min` above the app API gives "Update the HA Menu app". In demo mode the Test sends nothing: the stored result has `demo: true`, and it answers from the demo menu with no address line, only "Demo: nothing is sent" and "OK, N items" (N: the items of the demo home screen), and the support text does not change.
 
 **Support text** (E12). Written after each Test and after each watch request that failed. No address, no token, no names:
 
@@ -1345,7 +1354,7 @@ The zml codes keep their meaning ([texts.js](watch-app/app/shared/texts.js) `err
 | `stop` | Stop | Stop |
 | `close` | Close | Zatvoriť |
 
-The Settings App keys (`haAddress`, `secondAddress`, `addressNotUsed`, `token`, `tokenHidden`, `tokenBadChars`, `test`, `testRunning`, `testOk` "OK, {n} items" / "OK, {n} položiek" with the Slovak plural of [texts.js](watch-app/app/shared/texts.js) `itemsWord`, `addressLine`, `demoMode`, `haptics`, `screenOn`, `resetCache`, `supportText`, and the 8.3 result texts) follow the same rules. Builder 3 writes them.
+The Settings App keys (`haAddress`, `secondAddress`, `addressNotUsed`, `token`, `tokenHidden`, `tokenBadChars`, `test`, `testRunning`, `testOk` "OK, {n} items" / "OK, {n} položiek" with the Slovak plural of [texts.js](watch-app/app/shared/texts.js) `itemsWord`, `addressLine`, `demoMode`, `haptics`, `screenOn`, `resetCache`, `supportText`, `removeToken`, the `status`, `fix` and hint texts, and the 8.3 result texts) follow the same rules. Builder 3 writes them.
 
 ### 8.10 Demo mode (M2, critique I2)
 

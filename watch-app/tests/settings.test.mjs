@@ -6,6 +6,10 @@ import {
   settingsError,
   phoneBlock,
   addressWrites,
+  tokenWrites,
+  removeTokenWrites,
+  demoWrites,
+  buttonTime,
   tokenLooksValid,
   tokenPlaceholder,
   tokenFromInput,
@@ -73,10 +77,10 @@ test('phoneBlock', () => {
 })
 
 test('a new non-empty first address turns the demo off (critique I2)', () => {
-  assert.deepEqual(addressWrites('haUrl', '', 'https://a'), [['haUrl', 'https://a'], ['demo', '0']])
+  assert.deepEqual(addressWrites('haUrl', '', 'https://a'), [['testRequest', ''], ['haUrl', 'https://a'], ['demo', '0']])
   assert.deepEqual(addressWrites('haUrl', 'https://a', ' https://a '), [['haUrl', 'https://a']])
-  assert.deepEqual(addressWrites('haUrl', 'https://a', ''), [['haUrl', '']])
-  assert.deepEqual(addressWrites('haUrl2', '', 'https://b'), [['haUrl2', 'https://b'], ['demo', '0']])
+  assert.deepEqual(addressWrites('haUrl', 'https://a', ''), [['testRequest', ''], ['haUrl', '']])
+  assert.deepEqual(addressWrites('haUrl2', '', 'https://b'), [['testRequest', ''], ['haUrl2', 'https://b'], ['demo', '0']])
 })
 
 test('the token is never shown, and the placeholder is not a token', () => {
@@ -85,4 +89,24 @@ test('the token is never shown, and the placeholder is not a token', () => {
   assert.equal(tokenFromInput(''), null)
   assert.equal(tokenFromInput(TEST_TOKEN.slice(0, 10) + '... (skrytý)'), null)
   assert.equal(tokenFromInput(' ' + TEST_TOKEN + ' '), TEST_TOKEN)
+})
+
+test('a new token, a removed token and the demo option remove the old Test result first', () => {
+  assert.deepEqual(tokenWrites('', TEST_TOKEN), [['testRequest', ''], ['tokenRemove', ''], ['token', TEST_TOKEN]])
+  assert.deepEqual(tokenWrites(TEST_TOKEN, TEST_TOKEN), [])
+  assert.deepEqual(tokenWrites(TEST_TOKEN, ''), [], 'an empty field keeps the token')
+  assert.deepEqual(removeTokenWrites(), [['testRequest', ''], ['tokenRemove', ''], ['token', '']])
+  assert.deepEqual(demoWrites(true), [['testRequest', ''], ['demo', '1']])
+  assert.deepEqual(demoWrites(false), [['testRequest', ''], ['demo', '0']])
+})
+
+test('buttonTime: the local time of a press, for 24 h', () => {
+  const at = new Date(2030, 0, 2, 4, 5).getTime()
+  const day = 24 * 3600 * 1000
+  assert.equal(buttonTime(at + '-12', at + 1000), '04:05')
+  assert.equal(buttonTime(at + '-12', at + day - 1), '04:05')
+  assert.equal(buttonTime(at + '-12', at + day), '')
+  assert.equal(buttonTime(at + '-12', at - 1), '')
+  assert.equal(buttonTime('', at), '')
+  assert.equal(buttonTime('r1', at), '')
 })

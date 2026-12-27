@@ -16,6 +16,8 @@ export const SETTINGS_KEYS = {
   demo: 'demo',
   haptics: 'haptics',
   screenOn: 'screenOn',
+  // '1' while the Settings App asks "Remove the token?".
+  tokenRemove: 'tokenRemove',
   // Reset cache: the Settings App writes a new id. The Side Service sends it
   // to the watch in phone.reset; the watch clears its cache for a new id.
   resetCache: 'resetCache',
@@ -107,12 +109,35 @@ export function addressNotUsed(value) {
 
 // The writes of the Settings App when the first address changes to value:
 // [[key, value], ...]. A new non-empty address turns the demo off
-// (DESIGN.md 8.3, critique I2).
+// (DESIGN.md 8.3, critique I2). A changed address removes the old Test result.
 export function addressWrites(key, oldValue, value) {
   const v = asText(value)
-  const out = [[SETTINGS_KEYS[key], v]]
-  if (v !== '' && v !== asText(oldValue)) out.push([SETTINGS_KEYS.demo, '0'])
+  const changed = v !== asText(oldValue)
+  const out = changed ? [CLEAR_TEST] : []
+  out.push([SETTINGS_KEYS[key], v])
+  if (v !== '' && changed) out.push([SETTINGS_KEYS.demo, '0'])
   return out
+}
+
+// The write that removes the result of the last Test. It goes before the
+// new value, so the page never shows an old result for new values.
+export const CLEAR_TEST = [SETTINGS_KEYS.testRequest, '']
+
+// The writes of a text in the token field. No change: no writes.
+export function tokenWrites(oldToken, value) {
+  const token = tokenFromInput(value)
+  if (token === null || token === asText(oldToken)) return []
+  return [CLEAR_TEST, [SETTINGS_KEYS.tokenRemove, ''], [SETTINGS_KEYS.token, token]]
+}
+
+// The writes of "Yes, remove".
+export function removeTokenWrites() {
+  return [CLEAR_TEST, [SETTINGS_KEYS.tokenRemove, ''], [SETTINGS_KEYS.token, '']]
+}
+
+// The writes of the demo toggle.
+export function demoWrites(on) {
+  return [CLEAR_TEST, [SETTINGS_KEYS.demo, on ? '1' : '0']]
 }
 
 // The token in the Settings App. The TextInput of the Settings App has no
@@ -144,4 +169,16 @@ export function tokenFromInput(value) {
 // that the storage change fires also when the button is pressed twice.
 export function newButtonId(now, rand) {
   return String(now) + '-' + String(Math.floor(rand * 1e6))
+}
+
+// The time of a button id as "14:32", or '' when there is no press in the
+// last 24 h before now (ms).
+export function buttonTime(id, now) {
+  const m = /^(\d+)-\d+$/.exec(asText(id))
+  if (!m) return ''
+  const ms = Number(m[1])
+  if (ms > now || now - ms >= 24 * 3600 * 1000) return ''
+  const d = new Date(ms)
+  const two = (n) => (n < 10 ? '0' : '') + n
+  return two(d.getHours()) + ':' + two(d.getMinutes())
 }

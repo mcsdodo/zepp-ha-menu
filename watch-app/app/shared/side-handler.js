@@ -28,7 +28,7 @@ import {
   CALL_FIELDS,
   callBudgetMs
 } from './messages.js'
-import { SETTINGS_KEYS, readSettings, settingsError, phoneBlock } from './settings.js'
+import { CLEAR_TEST, SETTINGS_KEYS, readSettings, settingsError, phoneBlock } from './settings.js'
 import { createHaClient } from './ha-client.js'
 import { baseUrls } from './url.js'
 import { itemWithGlyphs, chipsWithGlyphs, recordsWithGlyphs, withGlyph } from './icons.js'
@@ -256,6 +256,7 @@ export function createRequestHandler({ getItem, setItem, fetch, timers, now }) {
     let settings = null
     try {
       if (method === METHODS.DEMO) {
+        write(CLEAR_TEST[0], CLEAR_TEST[1])
         write(SETTINGS_KEYS.demo, params.on === true ? '1' : '0')
         return { ok: true }
       }

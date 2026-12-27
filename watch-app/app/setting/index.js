@@ -8,10 +8,13 @@ import {
   addressNotUsed,
   tokenLooksValid,
   tokenPlaceholder,
-  tokenFromInput,
+  tokenWrites,
+  removeTokenWrites,
+  demoWrites,
+  buttonTime,
   newButtonId
 } from '../shared/settings.js'
-import { testView } from '../shared/settings-test.js'
+import { testView, statusView } from '../shared/settings-test.js'
 import { makeT } from '../shared/i18n.js'
 
 // Settings App (Zepp App on the phone; SPEC.md, "Settings (phone)";
@@ -23,7 +26,11 @@ import { makeT } from '../shared/i18n.js'
 
 const t = makeT(gettext)
 
-const COLORS = { ok: '#3ddc84', error: '#ff5a52', running: '#9aa0a6', none: '#9aa0a6', hint: '#9aa0a6' }
+const COLORS = { ok: '#3ddc84', error: '#ff5a52', demo: '#ff9933', running: '#9aa0a6', none: '#9aa0a6', hint: '#9aa0a6' }
+
+function writeAll(storage, writes) {
+  for (const [key, value] of writes) storage.setItem(key, value)
+}
 
 function note(text, color) {
   return Text({ paragraph: true, style: { color: color, fontSize: '12px', marginTop: '4px' } }, [text])
@@ -31,18 +38,17 @@ function note(text, color) {
 
 // An address field. A new non-empty address turns the demo off (critique I2).
 // An address that is not valid gets a red line under the field.
-function addressField(storage, current, name, label, placeholder) {
+function addressField(storage, current, name, label, placeholder, hint) {
   const parts = [
     TextInput({
       label: label,
       placeholder: placeholder,
       value: current[name],
-      onChange: (value) => {
-        for (const [key, v] of addressWrites(name, current[name], value)) storage.setItem(key, v)
-      }
+      onChange: (value) => writeAll(storage, addressWrites(name, current[name], value))
     })
   ]
   if (addressNotUsed(current[name])) parts.push(note(t('addressNotUsed'), COLORS.error))
+  if (hint) parts.push(note(hint, COLORS.hint))
   return View({}, parts)
 }
 
@@ -55,13 +61,11 @@ function tokenField(storage, current) {
       label: t('token'),
       placeholder: tokenPlaceholder(current.token, t('tokenEmpty'), t('tokenHidden')),
       value: '',
-      onChange: (value) => {
-        const token = tokenFromInput(value)
-        if (token !== null) storage.setItem(SETTINGS_KEYS.token, token)
-      }
+      onChange: (value) => writeAll(storage, tokenWrites(current.token, value))
     })
   ]
   if (current.token && !tokenLooksValid(current.token)) parts.push(note(t('tokenBadChars'), COLORS.error))
+  parts.push(note(t('tokenHint'), COLORS.hint))
   return View({}, parts)
 }
 
@@ -73,44 +77,77 @@ function toggle(storage, current, name, label) {
   })
 }
 
+// The status line at the top: the last Test, or what is missing.
+function statusLine(status) {
+  const color = COLORS[status.tone]
+  return View({ style: { border: '1px solid ' + color, borderRadius: '12px', padding: '10px 14px', marginBottom: '12px' } }, [
+    Text({ bold: true, paragraph: true, style: { color: color } }, [status.text])
+  ])
+}
+
+// The lines under the Test button, each error with its fix.
+function testResult(result) {
+  const parts = []
+  for (const line of result.lines) {
+    parts.push(Text({ paragraph: true, style: { color: COLORS[line.tone] } }, [line.text]))
+    if (line.fix) parts.push(note(line.fix, COLORS.hint))
+  }
+  if (result.state === 'running') parts.push(note(t('testRunningHint'), COLORS.hint))
+  return View({ style: { marginTop: '8px' } }, parts)
+}
+
+// "Remove token", only when a token is set. The first tap asks.
+function removeToken(storage, current) {
+  if (!current.token) return []
+  if (storage.getItem(SETTINGS_KEYS.tokenRemove) !== '1') {
+    return [Button({ label: t('removeToken'), style: { color: COLORS.error }, onClick: () => storage.setItem(SETTINGS_KEYS.tokenRemove, '1') })]
+  }
+  return [
+    Button({ label: t('removeTokenYes'), style: { color: COLORS.error }, onClick: () => writeAll(storage, removeTokenWrites()) }),
+    Button({ label: t('cancel'), onClick: () => storage.setItem(SETTINGS_KEYS.tokenRemove, '') })
+  ]
+}
+
 AppSettingsPage({
   build(props) {
     const storage = props.settingsStorage
-    const current = readSettings((key) => storage.getItem(key))
-    const result = testView((key) => storage.getItem(key), t)
+    const getItem = (key) => storage.getItem(key)
+    const current = readSettings(getItem)
     const support = storage.getItem(SETTINGS_KEYS.supportText) || ''
+    const resetAt = buttonTime(current.reset, Date.now())
 
     return View({ style: { padding: '12px 20px' } }, [
+      statusLine(statusView(getItem, current, t)),
       Section({ title: t('sectionHa') }, [
-        addressField(storage, current, 'haUrl', t('haAddress'), ADDRESS_PLACEHOLDER),
-        addressField(storage, current, 'haUrl2', t('secondAddress'), t('secondAddressHint')),
-        tokenField(storage, current)
-      ]),
-      // Test: GET /info on each address, then GET /menu (shared/settings-test.js).
-      Section({}, [
+        addressField(storage, current, 'haUrl', t('haAddress'), ADDRESS_PLACEHOLDER, ''),
+        tokenField(storage, current),
+        addressField(storage, current, 'haUrl2', t('secondAddress'), '', t('secondAddressHint')),
+        Toggle({
+          label: t('demoMode'),
+          value: current.demo,
+          onChange: (value) => writeAll(storage, demoWrites(value))
+        }),
+        // Test: GET /info on each address, then GET /menu (shared/settings-test.js).
         Button({
           label: t('test'),
           color: 'primary',
           onClick: () => storage.setItem(SETTINGS_KEYS.testRequest, newButtonId(Date.now(), Math.random()))
         }),
-        View(
-          { style: { marginTop: '8px' } },
-          result.lines.map((line) => Text({ paragraph: true, style: { color: COLORS[result.state] } }, [line]))
-        )
+        testResult(testView(getItem, t))
       ]),
       Section({ title: t('sectionOptions') }, [
-        toggle(storage, current, 'demo', t('demoMode')),
         toggle(storage, current, 'haptics', t('haptics')),
-        toggle(storage, current, 'screenOn', t('screenOn')),
+        toggle(storage, current, 'screenOn', t('screenOn'))
+      ]),
+      Section({ title: t('sectionSupport') }, [
         Button({
           label: t('resetCache'),
           onClick: () => storage.setItem(SETTINGS_KEYS.resetCache, newButtonId(Date.now(), Math.random()))
         }),
-        note(t('resetCacheHint'), COLORS.hint)
-      ]),
-      // Support text (E12): written by the Side Service. No clipboard API is
-      // documented, so the user selects and copies it by hand (critique N12).
-      Section({ title: t('sectionSupport') }, [
+        ...(resetAt ? [note(t('resetCacheAt', { time: resetAt }), COLORS.hint)] : []),
+        note(t('resetCacheHint'), COLORS.hint),
+        // Support text (E12): written by the Side Service. No clipboard API is
+        // documented, so the user selects and copies it by hand (critique N12).
         TextInput({
           label: t('supportText'),
           multiline: true,
@@ -120,7 +157,8 @@ AppSettingsPage({
             // read only: the Side Service writes it
           }
         }),
-        note(t('supportTextHint'), COLORS.hint)
+        note(t('supportTextHint'), COLORS.hint),
+        ...removeToken(storage, current)
       ])
     ])
   }

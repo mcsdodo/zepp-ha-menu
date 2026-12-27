@@ -123,17 +123,38 @@ function failText(item, t) {
   return errorText(item, t)
 }
 
-// The text lines of a result for the Settings App.
+// The keys of the fixes. An update error has no fix: its text says what to do.
+const FIX_KEYS = {
+  BAD_ADDRESS: 'fixAddress',
+  BAD_TOKEN: 'fixToken',
+  AUTH: 'fixToken',
+  NETWORK: 'fixNetwork',
+  TIMEOUT: 'fixNetwork',
+  NO_INTEGRATION: 'fixIntegration',
+  NOT_ALLOWED: 'fixNotAllowed'
+}
+
+function fixText(code, t) {
+  return Object.prototype.hasOwnProperty.call(FIX_KEYS, code) ? t(FIX_KEYS[code]) : ''
+}
+
+// The lines of a result for the Settings App: [{ text, tone, fix }], tone
+// 'ok', 'error' or 'demo', fix '' for none. When no address is good, the
+// last line would repeat the error of an address, so it is left out.
 export function testLines(result, t) {
   if (!result || typeof result !== 'object') return []
   const out = []
-  for (const l of Array.isArray(result.lines) ? result.lines : []) {
+  if (result.demo === true) out.push({ text: t('statusDemo'), tone: 'demo', fix: '' })
+  const lines = Array.isArray(result.lines) ? result.lines : []
+  for (const l of lines) {
     const text = l.ok ? t('testAddressOk', { version: l.version || '?', user: l.user || '?' }) : failText(l, t)
-    out.push(t('testAddressLine', { n: l.n, text: text }))
+    out.push({ text: t('testAddressLine', { n: l.n, text: text }), tone: l.ok ? 'ok' : 'error', fix: l.ok ? '' : fixText(l.code, t) })
   }
   const last = result.last
-  if (last && last.ok) out.push(t(testOkKey(last.count), { n: last.count }))
-  else if (last) out.push(failText(last, t))
+  if (last && last.ok) out.push({ text: t(testOkKey(last.count), { n: last.count }), tone: 'ok', fix: '' })
+  else if (last && (lines.length === 0 || lines.some((l) => l.ok))) {
+    out.push({ text: failText(last, t), tone: 'error', fix: fixText(last.code, t) })
+  }
   return out
 }
 
@@ -147,14 +168,29 @@ export function parseTestResult(raw) {
   }
 }
 
-// What the Settings App shows under the button: { lines, state } with state
+// What the Settings App shows under the button: { lines (testLines), state } with state
 // 'none' (never tested), 'running', 'ok' or 'error'.
 export function testView(getItem, t) {
   const id = getItem(SETTINGS_KEYS.testRequest)
   if (typeof id !== 'string' || id === '') return { lines: [], state: 'none' }
   const r = parseTestResult(getItem(SETTINGS_KEYS.testResult))
-  if (!r || r.id !== id) return { lines: [t('testRunning')], state: 'running' }
+  if (!r || r.id !== id) return { lines: [{ text: t('testRunning'), tone: 'running', fix: '' }], state: 'running' }
   return { lines: testLines(r.result, t), state: r.ok ? 'ok' : 'error' }
+}
+
+// The status line at the top of the Settings App: { text, tone }, tone
+// 'demo', 'none', 'running', 'ok' or 'error'. settings: readSettings().
+export function statusView(getItem, settings, t) {
+  if (settings.demo) return { text: t('statusDemo'), tone: 'demo' }
+  const setup = settingsError(settings)
+  if (setup !== null) return { text: errorText({ code: setup }, t), tone: setup === ERROR_CODES.NOT_SET_UP ? 'none' : 'error' }
+  const state = testView(getItem, t).state
+  if (state === 'none') return { text: t('statusNotTested'), tone: 'none' }
+  if (state === 'running') return { text: t('testRunning'), tone: 'running' }
+  const result = parseTestResult(getItem(SETTINGS_KEYS.testResult)).result
+  const last = (result && result.last) || {}
+  if (last.ok) return { text: t('statusTestOk', { text: t(testOkKey(last.count), { n: last.count }) }), tone: 'ok' }
+  return { text: failText(last, t), tone: 'error' }
 }
 
 // The Side Service part. Call check() on each settings change and at start.
@@ -185,6 +221,7 @@ export function createTestRunner({ getItem, setItem, run }) {
     running = null
     const ok = !!(result && result.last && result.last.ok)
     const stored = { lines: result.lines, last: result.last }
+    if (result.demo === true) stored.demo = true
     setItem(SETTINGS_KEYS.testResult, JSON.stringify({ id: id, ok: ok, result: stored }))
     // A newer press while the test ran: that id runs on the next change.
     if (getItem(SETTINGS_KEYS.testRequest) !== id) return check()

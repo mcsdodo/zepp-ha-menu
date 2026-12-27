@@ -4,10 +4,10 @@ msgid "sectionHa"
 msgstr "Home Assistant"
 
 msgid "sectionOptions"
-msgstr "Options"
+msgstr "Watch options"
 
 msgid "sectionSupport"
-msgstr "Support"
+msgstr "Troubleshooting"
 
 msgid "haAddress"
 msgstr "HA address"
@@ -16,7 +16,7 @@ msgid "secondAddress"
 msgstr "Second address"
 
 msgid "secondAddressHint"
-msgstr "optional"
+msgstr "Optional. For use away from home."
 
 msgid "addressNotUsed"
 msgstr "This address is not used. Write it as http(s)://host[:port], with no path."
@@ -152,3 +152,45 @@ msgstr "Set the PIN in HA"
 
 msgid "historyNone"
 msgstr "No history"
+
+msgid "tokenHint"
+msgstr "In HA: HA Menu, Settings, Make a watch token."
+
+msgid "statusDemo"
+msgstr "Demo: nothing is sent"
+
+msgid "statusNotTested"
+msgstr "Not tested"
+
+msgid "statusTestOk"
+msgstr "Test {text}"
+
+msgid "testRunningHint"
+msgstr "If this takes more than 30 s, tap Test again."
+
+msgid "fixAddress"
+msgstr "Write it as http(s)://host[:port], with no path."
+
+msgid "fixToken"
+msgstr "Copy the token again. If necessary, make a new one in HA. A new token stops the old one."
+
+msgid "fixNetwork"
+msgstr "Check that the phone can reach HA on this network."
+
+msgid "fixIntegration"
+msgstr "Install the HA Menu integration and add it in HA."
+
+msgid "fixNotAllowed"
+msgstr "In HA: HA Menu, Settings. Add the user to the users that may use HA Menu."
+
+msgid "resetCacheAt"
+msgstr "Last requested: {time}."
+
+msgid "removeToken"
+msgstr "Remove token"
+
+msgid "removeTokenYes"
+msgstr "Yes, remove"
+
+msgid "cancel"
+msgstr "Cancel"
