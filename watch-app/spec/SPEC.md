@@ -72,6 +72,8 @@ Each feature that the operator sees has one row here.
 | UC40 | Use HA Menu on another round 480 x 480 Amazfit watch, and see its model name on the Watches tab | all | "Goal" (Watches), "Keys and gestures" | planned |
 | UC41 | Set the humidity of a humidifier, and the temperature of a water heater | type `level` | "Item screens", screen "Level screen" | planned |
 | UC42 | Choose a mode of a thermostat, a fan, a humidifier or a water heater | type `select` | "Item screens", screen "Select list" | planned |
+| UC43 | See on the phone if the setup works, and how to fix each error | `GET /api/ha_menu/info`, `GET /api/ha_menu/menu` | "Settings (phone)", screens "Settings (phone)", "Settings (phone), error" | planned |
+| UC44 | Remove the token from the phone | no call | "Settings (phone)" | planned |
 
 **To check on the watch.** Each `built` row is a check for the operator. These checks have a fixed step:
 
@@ -220,19 +222,51 @@ Why a focus ring, and SELECT held for the refresh: this is the Zepp OS practice,
 
 ## Settings (phone)
 
+The page has a line at the top and 3 parts, in this order:
+
+1. **Home Assistant:** HA adresa, Token, Druhá adresa, Demo režim, Test.
+2. **Možnosti hodiniek:** Vibrovať pri výsledku, Displej ostane zapnutý.
+3. **Riešenie problémov:** Vymazať cache, Text pre podporu, Odstrániť token.
+
+**The line at the top.** It shows the first of these that is true:
+
+| State | Text | Color |
+|---|---|---|
+| The demo is on | "Demo: nič sa neposiela" | orange |
+| No address or no token | "Nie je nastavené" | grey |
+| No right address, or a token that is not complete | "Zlá adresa", "Zlý token" | red |
+| The Test runs | "Testujem..." | grey |
+| No Test since the last edit | "Neotestované" | grey |
+| The last Test read the menu | "Test OK, N položiek" | green |
+| The last Test failed | the error | red |
+
+An edit of an address, of the token or of the demo option removes the result of the last Test, so an old "OK" never stands for new values.
+
 | Field | Default | Note |
 |---|---|---|
 | HA adresa | empty | `http(s)://host[:port]`. The placeholder is `https://homeassistant.local:8123`. A new address turns the demo off. An address that is not right gets the red line "Táto adresa sa nepoužíva. Napíš ju ako http(s)://host[:port], bez cesty." under the field. |
+| Token | empty | The long-lived token of the HA user "Watch", from the button "Make a watch token" on the HA page. Never shown. A token that is not complete or has a wrong character gets the red line "The token is not complete or has a wrong character. Copy it again." under the field. Under the field: "V HA: HA Menu, Nastavenia, Vytvoriť token pre hodinky." |
 | Druhá adresa | empty | Optional, for use away from home. It gets the same red line. If one address is right and the other one is not, the app uses the right one. Tried when the first address fails. One tap goes to one address only. After a tap with no answer, the next tap looks for the address that answers. |
-| Token | empty | The long-lived token of the HA user "Watch", from the button "Make a watch token" on the HA page. Never shown. A token that is not complete or has a wrong character gets the red line "The token is not complete or has a wrong character. Copy it again." under the field. |
 | Demo režim | off | "Setup and demo" |
+| Test | button | One line for each address (the HA Menu version and the user, or the error), then "OK, N položiek" or the error. A line with an error has its fix under it ("Fixes"). While the Test runs: "Testujem..." and "Ak to trvá viac ako 30 s, ťukni na Test znova." In demo mode: "Demo: nič sa neposiela", then "OK, N položiek". |
 | Vibrovať pri výsledku | off | A short buzz for a good result, a longer buzz for an error. No buzz for a tap. |
 | Displej ostane zapnutý | off | While the app is open, the screen stays on until 5 min after the last key or tap. |
-| Vymazať cache | button | The watch clears its cache at its next read, then reads the menu again. |
-| Test | button | One line for each address (the HA Menu version and the user, or the error), then "OK, N položiek" or the error. |
+| Vymazať cache | button | The watch clears its cache at its next read, then reads the menu again. After a press, the page shows the time of the press for 24 h: "Naposledy vyžiadané: 14:32." |
 | Text pre podporu | text, written by the phone | The app and integration versions, the watch model, the last error, the last test. No address, no token, no names. Copy it by hand. |
+| Odstrániť token | button | Shows only when a token is set. A tap shows 2 buttons: "Áno, odstrániť" and "Zrušiť". The phone then forgets the token. The token stays valid in HA. An empty token field does not remove the token. |
 
-The texts of the Settings App follow the language of the phone. The table shows the Slovak texts.
+**Fixes.** The text under a Test line with an error:
+
+| Error | Fix |
+|---|---|
+| Zlá adresa | "Napíš ju ako http(s)://host[:port], bez cesty." |
+| Zlý token | "Skopíruj token znova. Ak treba, vytvor v HA nový. Nový token zruší starý." |
+| HA nedostupný, Bez odpovede | "Skontroluj, či sa telefón v tejto sieti dostane k HA." |
+| Nainštaluj HA Menu v HA | "Nainštaluj integráciu HA Menu a pridaj ju v HA." |
+| Používateľ nemá prístup | "V HA: HA Menu, Nastavenia. Pridaj ho medzi používateľov, ktorí môžu použiť HA Menu." |
+| Aktualizuj aplikáciu, Aktualizuj HA Menu v HA | no fix: the error says what to do |
+
+The texts of the Settings App follow the language of the phone. The tables show the Slovak texts.
 
 ## Texts and language
 

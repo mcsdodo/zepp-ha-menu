@@ -341,24 +341,66 @@
     {
       "id": "settings",
       "name": "Settings (phone)",
-      "status": "built",
+      "status": "planned",
       "kind": "phone",
       "fields": [
+        {"label": "Test OK, 6 položiek", "kind": "status", "tone": "ok"},
+        {"label": "Home Assistant", "kind": "section"},
         ["HA adresa", "http://homeassistant.local:8123"],
-        ["Druhá adresa", "(prázdne)"],
         ["Token", "eyJhbGciOi... (skrytý)"],
+        {"kind": "hint", "value": ["V HA: HA Menu, Nastavenia, Vytvoriť token pre hodinky."]},
+        ["Druhá adresa", "https://ha.example.com"],
+        {"kind": "hint", "value": ["Nepovinné. Pre použitie mimo domu."]},
         {"label": "Demo režim", "kind": "toggle", "on": false},
+        {"label": "Test", "kind": "test"},
+        {"label": "Možnosti hodiniek", "kind": "section"},
         {"label": "Vibrovať pri výsledku", "kind": "toggle", "on": false},
         {"label": "Displej ostane zapnutý", "kind": "toggle", "on": false},
+        {"label": "Riešenie problémov", "kind": "section"},
         {"label": "Vymazať cache", "kind": "button"},
-        {"label": "Test", "kind": "test", "bad": 1},
-        {"label": "Text pre podporu", "kind": "lines", "value": ["HA Menu app 1.0.0 (API 1), watch 10551552", "Integration 1.0.0 (API 1, min 1)", "Last error: none", "Test: address 1 OK, address 2 NETWORK"]}
+        {"kind": "hint", "value": ["Naposledy vyžiadané: 14:32.", "Hodinky vymažú cache pri ďalšom čítaní."]},
+        {"label": "Text pre podporu", "kind": "lines", "value": ["HA Menu app 1.0.0 (API 1), watch 10551552", "Integration 1.0.0 (API 1, min 1)", "Last error: none", "Test: address 1 OK, address 2 NETWORK"]},
+        {"kind": "hint", "value": ["Skopíruj ho ručne. Nemá adresu, token ani mená."]},
+        {"label": "Odstrániť token", "kind": "button", "danger": true}
       ],
-      "result": ["Adresa 1: OK, HA Menu 1.0.0, používateľ Watch", "Adresa 2: HA nedostupný", "OK, 6 položiek"],
+      "result": ["Adresa 1: OK, HA Menu 1.0.0, používateľ Watch", {"text": "Adresa 2: HA nedostupný", "tone": "bad", "fix": ["Skontroluj, či sa telefón v tejto sieti", "dostane k HA."]}, "OK, 6 položiek"],
       "text": [
         "The Settings App runs in the Zepp App: Profile, the watch, Apps, HA Menu, Settings. Its texts follow the phone language; the picture shows Slovak.",
+        "The line at the top gives the state of the setup: the result of the last Test, or what is missing. The page has 3 parts: the connection to HA, the options of the watch, and the help for problems.",
         "The HA address is empty after the install. An address that is not right gets a red line under its field, and the app uses only the other address. The token is a long-lived token of the HA user \"Watch\", from the button \"Make a watch token\" on the HA page. It stays on the phone. The watch gets only names, states, icons and item ids.",
-        "\"Test\" asks each address for the HA Menu version and the user, then reads the menu once: one line for each address and \"OK, N položiek\" or the error. The support text has no address, no token and no names."
+        "\"Test\" asks each address for the HA Menu version and the user, then reads the menu once: one line for each address and \"OK, N položiek\" or the error. A line with an error has its fix under it. The support text has no address, no token and no names."
+      ],
+      "width": 380
+    },
+    {
+      "id": "settings-error",
+      "name": "Settings (phone), error",
+      "status": "planned",
+      "kind": "phone",
+      "fields": [
+        {"label": "Zlý token", "kind": "status", "tone": "bad"},
+        {"label": "Home Assistant", "kind": "section"},
+        ["HA adresa", "http://homeassistant.local:8123"],
+        ["Token", "eyJhbGciOi... (skrytý)"],
+        {"kind": "hint", "value": ["V HA: HA Menu, Nastavenia, Vytvoriť token pre hodinky."]},
+        ["Druhá adresa", "(prázdne)"],
+        {"kind": "hint", "value": ["Nepovinné. Pre použitie mimo domu."]},
+        {"label": "Demo režim", "kind": "toggle", "on": false},
+        {"label": "Test", "kind": "test"},
+        {"label": "Možnosti hodiniek", "kind": "section"},
+        {"label": "Vibrovať pri výsledku", "kind": "toggle", "on": false},
+        {"label": "Displej ostane zapnutý", "kind": "toggle", "on": false},
+        {"label": "Riešenie problémov", "kind": "section"},
+        {"label": "Vymazať cache", "kind": "button"},
+        {"kind": "hint", "value": ["Naposledy vyžiadané: 14:32.", "Hodinky vymažú cache pri ďalšom čítaní."]},
+        {"label": "Text pre podporu", "kind": "lines", "value": ["HA Menu app 1.0.0 (API 1), watch 10551552", "Integration 1.0.0 (API 1, min 1)", "Last error: BAD_TOKEN (HTTP 401)", "Test: address 1 BAD_TOKEN"]},
+        {"kind": "hint", "value": ["Skopíruj ho ručne. Nemá adresu, token ani mená."]},
+        {"label": "Odstrániť token", "kind": "button", "danger": true}
+      ],
+      "result": [{"text": "Adresa 1: Zlý token", "tone": "bad", "fix": ["Skopíruj token znova. Ak treba, vytvor v HA nový.", "Nový token zruší starý."]}],
+      "text": [
+        "When no address works, the line at the top is red and names the error. The fix is under the line of the address.",
+        "An edit of an address, of the token or of the demo option removes the old Test result. The line at the top then says \"Neotestované\"."
       ],
       "width": 380
     },

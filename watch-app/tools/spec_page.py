@@ -549,33 +549,57 @@ def setup_body(s):
 
 def phone_svg(s):
     """The Settings App. A field is [label, value] (a text field) or an object: {"label", "kind":
-    "toggle" with "on", "button", "text" with "value", "lines" with "value" (a list, a multiline
-    field)}. "result": one line or a list of lines under the Test button."""
+    "toggle" with "on", "button" (with "danger": red), "text" with "value", "lines" with "value" (a
+    list, a multiline field), "section" (a heading), "status" with "tone" (the line at the top), "hint"
+    with "value" (a list of lines)}. "result": one line or a list of lines under the Test button; a line
+    is a text or {"text", "tone", "fix": [lines]}."""
     W = s.get('width', 300)
     fields = [f if isinstance(f, dict) else {'label': f[0], 'kind': 'text', 'value': f[1]} for f in s['fields']]
     result = s['result'] if isinstance(s['result'], list) else [s['result']]
-    out, y = [], 124
+    out, y, kind = [], 124, ''
     for f in fields:
-        kind = f.get('kind', 'text')
+        prev, kind = kind, f.get('kind', 'text')
         if kind == 'toggle':
             out.append(text(24, y + 20, f['label'], 14, '#e6e8ea', 500))
             on = f.get('on')
             out.append('<rect x="%d" y="%d" width="40" height="22" rx="11" fill="%s"/><circle cx="%d" cy="%d" r="8" fill="#fff"/>' % (
                 W - 64, y + 5, ACC if on else '#3a3d42', W - 34 if on else W - 54, y + 16))
             y += 38
+        elif kind == 'section':
+            out.append('<line x1="24" y1="%d" x2="%d" y2="%d" stroke="#34383d"/>' % (y + 6, W - 24, y + 6))
+            out.append(text(24, y + 34, f['label'], 16, '#fff', 700))
+            y += 60
+        elif kind == 'status':
+            c = TONE[f['tone']]
+            out.append('<rect x="24" y="%d" width="%d" height="44" rx="12" fill="%s" fill-opacity=".14" stroke="%s"/>' % (y - 8, W - 48, c, c))
+            out.append('<circle cx="44" cy="%d" r="6" fill="%s"/>' % (y + 14, c))
+            out.append(text(60, y + 19, f['label'], 15, c, 700))
+            y += 58
+        elif kind == 'hint':
+            y += 14 if prev == 'button' else 0
+            for v in f['value']:
+                out.append(text(24, y - 2, v, 12, '#9aa0a6', 500))
+                y += 17
+            y += 12
         elif kind == 'button':
-            out.append('<rect x="24" y="%d" width="%d" height="38" rx="19" fill="none" stroke="#34383d"/>' % (y + 2, W - 48))
-            out.append(text(W / 2, y + 26, f['label'], 15, '#e6e8ea', 600, 'middle'))
+            c = TONE['bad'] if f.get('danger') else '#e6e8ea'
+            out.append('<rect x="24" y="%d" width="%d" height="38" rx="19" fill="none" stroke="%s"/>' % (
+                y + 2, W - 48, TONE['bad'] if f.get('danger') else '#34383d'))
+            out.append(text(W / 2, y + 26, f['label'], 15, c, 600, 'middle'))
             y += 50
         elif kind == 'test':
             out.append('<rect x="24" y="%d" width="%d" height="44" rx="22" fill="%s"/>' % (y + 4, W - 48, ACC))
             out.append(text(W / 2, y + 32, f['label'], 17, '#000', 700, 'middle'))
             y += 56
             for i, line in enumerate(result):
-                c = TONE['bad'] if f.get('bad') == i else TONE['ok']
+                line = line if isinstance(line, dict) else {'text': line, 'tone': 'bad' if f.get('bad') == i else 'ok'}
+                c = TONE[line['tone']]
                 out.append('<circle cx="30" cy="%d" r="5" fill="%s"/>' % (y + 8, c))
-                out.append(text(42, y + 13, line, 11.5, c, 600))
+                out.append(text(42, y + 13, line['text'], 11.5, c, 600))
                 y += 22
+                for v in line.get('fix', []):
+                    out.append(text(42, y + 10, v, 11.5, '#e6e8ea', 500))
+                    y += 17
             y += 22
         else:
             lines = f['value'] if kind == 'lines' else [f['value']]
@@ -846,8 +870,9 @@ img.shot { width: 100%; max-width: 300px; border-radius: 50%; display: block; }
 .cmp h2 { margin: 0; padding: 0; border: 0; }
 .cmp h3 small { font: 500 .8rem var(--body); color: var(--accent); }
 .dscr, .dsec { display: grid; gap: 10px; }
-.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .pair figure { margin: 0; display: grid; gap: 6px; justify-items: center; }
+.pair svg.phone { max-width: 380px; }
 .pair figcaption { color: var(--muted); font-size: .85rem; }
 .pair .none div { width: 100%; max-width: 300px; aspect-ratio: 1; border: 2px dashed var(--line); border-radius: 50%; display: grid; place-items: center; color: var(--muted); font-size: .9rem; text-align: center; padding: 20px; }
 .diff { font: .86rem/1.5 var(--mono); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
