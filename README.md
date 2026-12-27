@@ -71,7 +71,7 @@ The integration:
 2. Restart Home Assistant.
 3. Add the integration: Settings, Devices and services, Add integration, "HA Menu". Then open "HA Menu" in the sidebar.
 
-The watch app is not in the Zepp store. Install it as a developer with the Zeus CLI and a QR code in the Developer Mode of the Zepp App.
+The watch app is in the Zepp store: in the Zepp App, open the app store of your watch, search for "HA Menu" and install it.
 
 More: [Install](https://github.com/mcsdodo/zepp-ha-menu/blob/main/docs/03-install.md).
 

@@ -24,10 +24,10 @@ The phone does not use an administrator token. The page makes a normal HA user "
 
 ## For an install as a developer
 
-The watch app is not in the Zepp store. To install it, you need:
+The normal install is from the Zepp store ([Install](./03-install.md#the-watch-app)). To install your own build of the watch app, you need:
 
 - Node.js with npm.
 - A Zepp developer account for the Zeus CLI (`zeus login`).
 - The Developer Mode of the Zepp App.
 
-The steps are in [Install](./03-install.md).
+The steps are in [Install](./03-install.md#as-a-developer).

@@ -53,7 +53,16 @@ A new entry has an empty menu. Continue with [Set up](./04-set-up.md).
 
 ## The watch app
 
-The watch app is not in the Zepp store. Install it as a developer with the Zeus CLI:
+The watch app is in the Zepp store.
+
+1. In the Zepp App, open the app store of your watch.
+2. Search for "HA Menu" and install it.
+
+Continue with [Set up](./04-set-up.md).
+
+### As a developer
+
+To run your own build, install the watch app with the Zeus CLI ([what you need](./02-requirements.md#for-an-install-as-a-developer)):
 
 1. Turn on the Developer Mode of the Zepp App.
 2. Get the code of this repository.
