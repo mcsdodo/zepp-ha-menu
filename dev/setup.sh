@@ -60,7 +60,7 @@ uv python install "$PY" >/dev/null
 
 echo "== 2. venv with pytest-homeassistant==$HA_VERSION"
 [ -x "$STATE/venv/bin/python" ] || uv venv -q --python "$PY" "$STATE/venv"
-VIRTUAL_ENV="$STATE/venv" uv pip install -q "pytest-homeassistant==$HA_VERSION" home-assistant-frontend numpy playwright
+VIRTUAL_ENV="$STATE/venv" uv pip install -q "pytest-homeassistant[bluetooth]==$HA_VERSION" home-assistant-frontend numpy playwright
 "$STATE/venv/bin/python" -c "import homeassistant.const as c; print('   homeassistant', c.__version__)"
 PYV=$STATE/venv/bin/python
 # The demo camera imports turbojpeg when the demo integration loads. HA installs the camera

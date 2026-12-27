@@ -49,7 +49,7 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Install Home Assistant and the test packages
         run: |
-          uv pip install "pytest-homeassistant==$HA_VERSION" markdown==3.11.4 fonttools==4.69.1
+          uv pip install "pytest-homeassistant[bluetooth]==$HA_VERSION" markdown==3.11.4 fonttools==4.69.1
       - name: Install the frontend version that this Home Assistant names
         run: |
           uv pip install $(python -c 'import json, pathlib, homeassistant as h; print(*json.loads((pathlib.Path(h.__file__).parent / "components/frontend/manifest.json").read_text())["requirements"])')
