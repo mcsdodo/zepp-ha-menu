@@ -18,7 +18,8 @@ The script writes to DIR:
 The folders of the older releases stay as they are.
 
 The script stops (exit 1) if the part "New in X.Y.Z" of LANG.md is not for the version of
-watch-app/app/app.json: each store version needs its own text.
+watch-app/app/app.json: each store version needs its own text. It also stops if a text is longer than
+the Zepp form takes.
 
 --package reads the manifest.json of a `zeus build` package. The script stops (exit 1) if its
 version or its watches are not those of watch-app/app/app.json.
@@ -49,6 +50,7 @@ SS = 4             # supersampling of the circle
 LANGUAGES = ('en-US', 'sk-SK')
 PARTS = {'App name': 'name', 'Profile': 'profile', 'Details': 'details', 'New in': 'whats-new'}
 LABELS = {'name': 'App name', 'profile': 'App profile', 'details': 'App details', 'whats-new': 'New Version Introduction'}
+LIMITS = {'name': 30, 'profile': 100, 'details': 1500, 'whats-new': 200, 'privacy': 2000}    # the form cuts a longer text
 COMMON = {'privacy': 'Privacy statement', 'review-notes': 'Review notes', 'permissions': 'Calling permissions'}
 
 
@@ -199,6 +201,12 @@ def main():
             if shape(text) != shape(texts[LANGUAGES[0]][name]):
                 fail('%s.md and %s.md do not have the same lines in "%s"' % (LANGUAGES[0], lang, name))
 
+    for lang, files in texts.items():
+        for name, text in files.items():
+            if len(text) > LIMITS[name]:
+                fail('%s.md: "%s" has %d characters, the Zepp form takes %d. Shorten it.'
+                     % (lang, LABELS[name], len(text), LIMITS[name]))
+
     app = json.loads(read('watch-app', 'app', 'app.json'))
     want = app['app']['version']['name']
     for lang, version in versions.items():
@@ -206,6 +214,8 @@ def main():
             fail('%s.md has the part "New in %s", app.json has the version %s. Write what is new in %s.'
                  % (lang, version, want, want))
     privacy = plain(read('docs', 'privacy.md')).strip()
+    if len(privacy) > LIMITS['privacy']:
+        fail('docs/privacy.md has %d characters as plain text, the Zepp form takes %d. Shorten it.' % (len(privacy), LIMITS['privacy']))
     notes = sections('review-notes')['Text'].strip()
     if args.page:
         args.out = os.path.join(args.page, want)

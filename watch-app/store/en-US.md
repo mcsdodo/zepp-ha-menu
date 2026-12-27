@@ -21,20 +21,19 @@ On the watch:
 - 8 item types: action, toggle, info with a 6 h history, group, cover (open, stop, close), level, select and app.
 - A shortcut card with 3 tiles.
 - Confirms and PINs for doors, locks and alarms. Home Assistant checks them, not the watch.
-- Texts in English and Slovak.
 
 You need:
-- Home Assistant 2026.11 or newer, with the free integration "HA Menu" from the Marketplace of Home Assistant (HACS).
+- Home Assistant 2026.11 or newer, with the free integration "HA Menu" from the Marketplace (HACS).
 - A phone with the Zepp App that can reach your Home Assistant address.
 
 Setup:
-1. In Home Assistant, open Settings, Marketplace. Search for "HA Menu", install it and restart Home Assistant.
+1. In Home Assistant, open Settings, Marketplace. Search for "HA Menu", install it and restart.
 2. Open Settings, Devices and services, Add integration. Select "HA Menu".
-3. On the page "HA Menu" in Home Assistant, tab Settings, select "Make a watch token".
+3. On the page "HA Menu", tab Settings, select "Make a watch token".
 4. In the Zepp App, open the settings of HA Menu. Enter your Home Assistant address and the token.
-5. Make your menu on the page "HA Menu". The watch shows it at its next refresh.
+5. Make your menu on the page "HA Menu".
 
-The menu stays in your Home Assistant. The app talks only to your own server. It has no account, no analytics and no ads.
+The menu stays in your Home Assistant. The app talks only to your own server. No account, no analytics, no ads.
 
 Tested on the T-Rex 3 Pro (48mm). It also installs on other Amazfit watches with the same round screen.
 
@@ -48,4 +47,3 @@ A new settings page in the Zepp App.
 - A line at the top shows if the setup works.
 - Each error of the test shows how to fix it.
 - A new button removes the token from the phone.
-- "Reset cache" shows the time of the last request.

@@ -140,6 +140,20 @@ def test_a_change_in_one_language_only_is_refused(tmp_path: Path) -> None:
     assert not (tmp_path / "kit").exists()
 
 
+def test_a_text_over_the_limit_of_the_form_is_refused(tmp_path: Path) -> None:
+    """The form of the Zepp Console cuts a longer text and shows no error."""
+    app = tmp_path / "watch-app"
+    shutil.copytree(STORE, app / "store")
+    (app / "tools").mkdir()
+    tool = shutil.copy(REPO / "watch-app" / "tools" / "store_kit.py", app / "tools")
+    for lang in LANGUAGES:
+        text = app / "store" / f"{lang}.md"
+        text.write_text(text.read_text(encoding="utf-8").rstrip() + "x" * 200 + "\n", encoding="utf-8")
+    r = subprocess.run([sys.executable, "-I", tool, "--out", str(tmp_path / "kit")], capture_output=True, text=True, check=False)
+    assert r.returncode == 1 and "the Zepp form takes 200" in r.stderr
+    assert not (tmp_path / "kit").exists()
+
+
 def test_the_permissions_are_those_of_the_app() -> None:
     text = (STORE / "README.md").read_text(encoding="utf-8")
     row = next(line for line in text.splitlines() if line.startswith("| Calling permissions"))

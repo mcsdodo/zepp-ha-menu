@@ -22,7 +22,7 @@ This folder has the texts and the answers for the release form in the Zepp Conso
 | Calling permissions | `data:os.device.info`, `device:os.local_storage` | "Check the data permissions that the application needs to call" |
 | SDK | None. If the form asks for libraries: the package contains zml of Zepp Health, for the messages between the watch and the phone. | "If the SDK is included, please describe the name of the SDK and the purpose of use." |
 
-The Zepp page gives no length limit for a text. If the Console refuses a text because of its length, shorten the file in this folder, not only the form.
+The form in the Console has these limits, in characters: the app name 30, the profile (Short Description) 100, the details (Full Description) 1500, New Version Introduction 200, the privacy statement 2000. The form cuts a longer text and shows no error. The tool refuses a text over its limit: shorten the file in this folder, not only the form.
 
 ## The rules for the texts
 
@@ -89,4 +89,4 @@ After the approval:
 1. Install HA Menu from the store on a phone that never had it. Open its settings in the Zepp App: the page must show the address and the token field.
 2. Change the text "is not in the Zepp store" in [../../README.md](../../README.md), [../../docs/02-requirements.md](../../docs/02-requirements.md) and [../../docs/03-install.md](../../docs/03-install.md).
 
-A later version goes through "Version Upgrade" in the Console. Set `version.code` and `version.name` in [../app/app.json](../app/app.json) first, and write the part "New in X.Y.Z" of both languages.
+A later version goes through "Version Upgrade" in the Console. The form keeps the values of the last version, but New Version Introduction is empty. Compare the full description and the privacy statement with the files: the form does not get a change of this folder. Set `version.code` and `version.name` in [../app/app.json](../app/app.json) first, and write the part "New in X.Y.Z" of both languages.
