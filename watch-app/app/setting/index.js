@@ -139,12 +139,12 @@ AppSettingsPage({
         toggle(storage, current, 'haptics', t('haptics')),
         toggle(storage, current, 'screenOn', t('screenOn'))
       ]),
-      Section({ title: t('sectionSupport') }, [
+      Section({ title: t('sectionSupport') }, [].concat(
         Button({
           label: t('resetCache'),
           onClick: () => storage.setItem(SETTINGS_KEYS.resetCache, newButtonId(Date.now(), Math.random()))
         }),
-        ...(resetAt ? [note(t('resetCacheAt', { time: resetAt }), COLORS.hint)] : []),
+        resetAt ? [note(t('resetCacheAt', { time: resetAt }), COLORS.hint)] : [],
         note(t('resetCacheHint'), COLORS.hint),
         // Support text (E12): written by the Side Service. No clipboard API is
         // documented, so the user selects and copies it by hand (critique N12).
@@ -158,8 +158,8 @@ AppSettingsPage({
           }
         }),
         note(t('supportTextHint'), COLORS.hint),
-        ...removeToken(storage, current)
-      ])
+        removeToken(storage, current)
+      ))
     ])
   }
 })
