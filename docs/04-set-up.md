@@ -43,7 +43,7 @@ OK, 9 items
 
 If a red line under an address says "This address is not used. Write it as http(s)://host[:port], with no path.", correct that address. Until then, the phone uses only the other address.
 
-If a line of the Test shows an error, the fix is under it. For more, see [Troubleshooting](./08-troubleshooting.md).
+If a line of the Test shows an error, the fix is under it. If no address works, there is no last line. For more, see [Troubleshooting](./08-troubleshooting.md).
 
 Other parts of the Settings App:
 
