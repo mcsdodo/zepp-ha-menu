@@ -72,8 +72,8 @@ Each feature that the operator sees has one row here.
 | UC40 | Use HA Menu on another round 480 x 480 Amazfit watch, and see its model name on the Watches tab | all | "Goal" (Watches), "Keys and gestures" | planned |
 | UC41 | Set the humidity of a humidifier, and the temperature of a water heater | type `level` | "Item screens", screen "Level screen" | planned |
 | UC42 | Choose a mode of a thermostat, a fan, a humidifier or a water heater | type `select` | "Item screens", screen "Select list" | planned |
-| UC43 | See on the phone if the setup works, and how to fix each error | `GET /api/ha_menu/info`, `GET /api/ha_menu/menu` | "Settings (phone)", screens "Settings (phone)", "Settings (phone), error" | planned |
-| UC44 | Remove the token from the phone | no call | "Settings (phone)" | planned |
+| UC43 | See on the phone if the setup works, and how to fix each error | `GET /api/ha_menu/info`, `GET /api/ha_menu/menu` | "Settings (phone)", screens "Settings (phone)", "Settings (phone), error" | built |
+| UC44 | Remove the token from the phone | no call | "Settings (phone)" | built |
 
 **To check on the watch.** Each `built` row is a check for the operator. These checks have a fixed step:
 

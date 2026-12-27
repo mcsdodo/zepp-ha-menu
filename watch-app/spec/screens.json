@@ -341,7 +341,7 @@
     {
       "id": "settings",
       "name": "Settings (phone)",
-      "status": "planned",
+      "status": "built",
       "kind": "phone",
       "fields": [
         {"label": "Test OK, 6 položiek", "kind": "status", "tone": "ok"},
@@ -375,7 +375,7 @@
     {
       "id": "settings-error",
       "name": "Settings (phone), error",
-      "status": "planned",
+      "status": "built",
       "kind": "phone",
       "fields": [
         {"label": "Zlý token", "kind": "status", "tone": "bad"},
