@@ -42,10 +42,10 @@ Návod a podpora: https://github.com/mcsdodo/zepp-ha-menu
 
 HA Menu je nezávislý projekt. Nevytvoril ho ani neschválil Home Assistant, Open Home Foundation ani Nabu Casa a nie je s nimi nijako prepojený.
 
-## New in 1.1.0
+## New in 1.2.0
 
-Prvá verzia v obchode Zepp.
-- Vaše menu z Home Assistant na hodinkách: akcie, prepínače, brány a žalúzie, úrovne, výbery, informácie a skupiny.
-- Karta skratiek s 3 dlaždicami.
-- Potvrdenia a PIN pre dvere, zámky a alarmy.
-- Ukážka, ktorá nepotrebuje žiadne nastavenie.
+Nová stránka nastavení v aplikácii Zepp.
+- Riadok hore ukáže, či nastavenie funguje.
+- Pri každej chybe testu je návod, ako ju opraviť.
+- Nové tlačidlo odstráni token z telefónu.
+- "Vymazať cache" ukáže čas poslednej žiadosti.

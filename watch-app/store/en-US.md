@@ -42,10 +42,10 @@ User manual and support: https://github.com/mcsdodo/zepp-ha-menu
 
 HA Menu is an independent project. It is not made by, approved by or affiliated with Home Assistant, the Open Home Foundation or Nabu Casa.
 
-## New in 1.1.0
+## New in 1.2.0
 
-First version in the Zepp store.
-- Your Home Assistant menu on the watch: actions, toggles, covers, levels, selects, info and groups.
-- A shortcut card with 3 tiles.
-- Confirms and PINs for doors, locks and alarms.
-- A demo that needs no setup.
+A new settings page in the Zepp App.
+- A line at the top shows if the setup works.
+- Each error of the test shows how to fix it.
+- A new button removes the token from the phone.
+- "Reset cache" shows the time of the last request.
