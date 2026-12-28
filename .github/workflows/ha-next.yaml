@@ -38,9 +38,10 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       # A beta only for these 2 packages. A lower bound such as ">=2026.11.0b0"
       # gives the last stable HA, and --prerelease=allow also takes an rc of other packages.
+      # The extra "bluetooth" pins habluetooth to the version that the test package patches.
       - name: Install the newest Home Assistant and the test packages
         run: |
-          uv pip install --prerelease-package homeassistant=allow --prerelease-package pytest-homeassistant=allow pytest-homeassistant markdown fonttools
+          uv pip install --prerelease-package homeassistant=allow --prerelease-package pytest-homeassistant=allow "pytest-homeassistant[bluetooth]" markdown fonttools
       - name: Install the frontend version that this Home Assistant names
         run: |
           uv pip install $(python -c 'import json, pathlib, homeassistant as h; print(*json.loads((pathlib.Path(h.__file__).parent / "components/frontend/manifest.json").read_text())["requirements"])')
